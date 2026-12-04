@@ -11,7 +11,7 @@ node <skill_dir>/scripts/test-server-side.cjs
 node <skill_dir>/scripts/test-web-sdk.cjs
 ```
 
-公開更新の準備時に **32 + 36 + 22 + 11 = 101件成功**。現在のMarkdownコード例を抽出して検証し、外部サービスには送信しません。
+公開更新の準備時に **32 + 36 + 22 + 17 = 107件成功**。現在のMarkdownコード例を抽出して検証し、外部サービスには送信しません。
 
 ### 共通セグメント連携（32件）
 
@@ -47,23 +47,27 @@ node <skill_dir>/scripts/test-web-sdk.cjs
 - ブラウザ側の成功/失敗/時間切れ・遅延応答で一度だけ通知すること
 - 描画時にHTMLを解釈せず、未許可・オブジェクト値を表示しないこと
 
-### Web SDK開始・移行（11件）
+### Web SDK開始・移行（17件）
 
 - 匿名初期化、自動実行しないこと、未確定/拒否時にSigned化・SSC・PVを開始しないこと
 - 同意確定後の実行順・SSC成功/失敗/不使用・同意イベント重複時のPV1回
-- ready/SSC待機中の撤回で後続のPVや連携を開始しないこと
+- `td.ready()` を使わず、SDK本体の読み込み（`getUUID` の出現）を待ってからSSC・PVへ進むこと。読み込まれない場合は送らずに待機を終えること
+- 読み込み/SSC待機中の撤回で後続のPVや連携を開始しないこと。Signed化と広告Cookie収集を読み込み前にキューしないこと
+- 2インスタンス例が `cdpHost` を保持し、records用インスタンスを読み込み後にP13N側の `getUUID()` で作ること
+- `td_global_id` のセンチネルと、SSC成功時の `td_ssc_id` を `$global` へセットすること（1.0.1は自動付与しない）
+- Web SDK経路のコード例に `td.ready(` が無く、`sscServer` を初期化例で保持していること
 - TokyoのPAPIリージョン設定を移行例で維持すること
 - GA4イベント名と明示した商品/業務フィールドだけを抽出し、email・hashed PII・user_properties全体・不正数値を転送しないこと
 
-このテストもモックです。実CMPの撤回、PAPIの処理中や広告SDKのキュー投入後のキャンセルまでを包括的に検証したものではありません。
+モックはWeb SDK 1.0.1の実装（スタブに `getUUID` が無く `ready` が動かない）に合わせています。修正後の実行コードは、公式ローダーとCDN 1.0.1をブラウザで動かし、送信を捕捉して順序と項目を確認しました。このテストもモックです。実CMPの撤回、PAPIの処理中や広告SDKのキュー投入後のキャンセルまでを包括的に検証したものではありません。
 
 **検証の限界**: モックはSDK本体のネットワーク挙動、Cookie制御、TD側の認可/CORS、実際のSensitivityによる伏せ字、RT Personalizationの描画、広告ベンダー側の受信を検証しません。CORSは認証ではなく、公開alias名だけで値の機密性も証明できません。
 
 ## 実環境で確認する事項
 
-1. **Personalizationの取り込み経路** — SDK統合資料とRT 2.0のガイドには異なる粒度の説明があります。接続先のRT経路と分析用取り込みを確認し、従来のDB保存を保証したり、確認なくデュアル送信を追加しないでください。
+1. **Personalizationの取り込み経路** — SDK統合資料とRT 2.0のガイドには異なる粒度の説明があります。bundle 1.0.1では、`personalization` を設定したインスタンスの計測イベントは records に送られません（施策の表示・クリックだけは `td_c360_personalization` へ送られます）。DB保存が要るなら2インスタンス構成（`web-sdk/migration-from-js-sdk.md` §3-5）を検討します。接続先のRT経路と分析用取り込みを確認し、従来のDB保存を保証したり、確認なくデュアル送信を追加しないでください。
 2. **Web SDKの版と対応範囲** — 参照時のbundleは1.0.1、資料ではBetaです。利用時は公式情報・CDN・アカウント担当で更新を確認します。
-3. **ID継承・SSC** — 旧タグのCookie・ID継承、SSC構成、`sscServer`、`cdpHost` のリージョン、成功時の項目を確認します。Web SDKのProfiles APIは既定USのため、US以外では適切なリージョンを明示します。
+3. **ID継承・SSC** — 旧タグのCookie・ID継承、SSC構成、`sscServer`、`cdpHost` のリージョン、成功時の項目を確認します。1.0.1では `getUUID` が `_td` Cookie を読むこと、`sscServer` が使われること、`td_ssc_id` が自動付与されないことを実測済みです。Web SDKのProfiles APIは既定USのため、US以外では適切なリージョンを明示します。
 4. **ID Syncのaccount・PID** — 接頭辞は元ジェネレーターに基づきます。v4 / Web SDKや各リージョンの広告連携仕様を確認します。初期PIDは契約上の有効性を保証しません。
 5. **Criteo postback** — write keyをURLへ渡す方式は仕様として扱いますが、対象ホスト・HTTPメソッド・パスの受信可否は実連携で確認します。
 6. **GAM** — `enableServices()` の担当、値の形式、初回広告への適用、PAPIタイムアウトを確認します。サンプルの呼び出しを未確認で重複設置しません。
