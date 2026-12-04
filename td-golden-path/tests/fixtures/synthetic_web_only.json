@@ -1,0 +1,129 @@
+{
+  "schema_version": 1,
+  "release_stage": "design",
+  "project": {
+    "slug": "synthetic_web_only",
+    "timezone": "Asia/Tokyo",
+    "normalization_database": "synthetic_norm",
+    "mart_database": "synthetic_mart"
+  },
+  "source_mode": "web_only",
+  "web": {
+    "table": "synthetic_web.pageview",
+    "namespace": "web_synthetic",
+    "partition_time_role": "business_time",
+    "snapshot_kind": "append_only",
+    "partition_time_expr": "src.time",
+    "event_time_expr": "src.time",
+    "event_time_verified": true,
+    "updated_at_expr": null,
+    "event_id_expr": "src.event_id",
+    "event_order_expr": null,
+    "browser_id_expr": "src.td_client_id",
+    "member_id_expr": "src.member_id",
+    "session_id_expr": null,
+    "pageview_condition": "src.event_type = 'pageview'",
+    "url_expr": "src.td_url",
+    "referrer_expr": "src.td_referrer",
+    "valid_condition": "src.td_client_id IS NOT NULL",
+    "internal_hosts": [
+      "shop.example.com"
+    ],
+    "excluded_referrer_hosts": [
+      "pay.example.com"
+    ],
+    "product_id_expr": null,
+    "product_path_capture_regex": "^/item/([^/?#]+)",
+    "category_id_expr": null,
+    "cv": {
+      "condition": "src.event_type = 'purchase'",
+      "order_id_expr": "src.order_ref",
+      "order_namespace": "shop_synthetic",
+      "amount_expr": null,
+      "items_json_expr": null,
+      "items_array_path": null,
+      "item_id_path": null,
+      "item_quantity_path": null,
+      "item_line_amount_path": null,
+      "product_completeness_confirmed": false,
+      "dedupe_minutes_without_order_id": 30
+    }
+  },
+  "purchase": {
+    "table": "synthetic_shop.purchase_lines",
+    "layout": "line_rows",
+    "snapshot_kind": "append_only",
+    "partition_time_role": "business_time",
+    "partition_time_expr": "src.time",
+    "purchase_time_expr": "src.time",
+    "purchase_time_verified": true,
+    "updated_at_expr": null,
+    "order_id_expr": "src.order_id",
+    "order_namespace": "shop_synthetic",
+    "line_id_expr": "src.line_id",
+    "customer_id_expr": "src.member_id",
+    "product_id_expr": "src.product_code",
+    "quantity_expr": "src.quantity",
+    "line_amount_expr": "src.line_amount",
+    "order_amount_expr": "src.order_total",
+    "order_amount_policy": "repeated_order_total",
+    "currency": "JPY",
+    "valid_order_condition": "src.order_status = 'completed'",
+    "valid_line_condition": "src.line_status = 'completed'",
+    "return_handling": "effective_snapshot"
+  },
+  "product": {
+    "comparison_level": "product",
+    "key_mapping": "identity",
+    "mapping_table": null,
+    "master_table": null
+  },
+  "identity": {
+    "order_id_match_confirmed": true,
+    "member_id_match_confirmed": false,
+    "same_session_unique_enrichment": true,
+    "cross_session_cookie_stitching": false,
+    "session_timeout_seconds": 1800
+  },
+  "history": {
+    "lifetime_purchase_history_confirmed": true,
+    "confirmed_prior_order_count_expr": null
+  },
+  "run": {
+    "mode": "initial",
+    "logical_date": null,
+    "refresh_days": 7,
+    "analysis_days": 90,
+    "lookback_days": [
+      7,
+      30
+    ],
+    "session_context_days": 1,
+    "history_scope": "all_available",
+    "rebuild_start": "2026-10-01",
+    "rebuild_end": "2026-12-01",
+    "late_change_policy": "detect_and_expand_or_stop",
+    "publish": false
+  },
+  "qa": {
+    "minimum_pair_orders": 20,
+    "link_coverage_warn_below": 0.5,
+    "classifiable_coverage_warn_below": 0.5,
+    "minimum_coverage_is_hard_failure": false
+  },
+  "optional_analysis": {
+    "frequency_transitions": [
+      [
+        1,
+        2
+      ],
+      [
+        4,
+        5
+      ]
+    ],
+    "followup_days": 90,
+    "automatic_clustering": false,
+    "automatic_activation": false
+  }
+}

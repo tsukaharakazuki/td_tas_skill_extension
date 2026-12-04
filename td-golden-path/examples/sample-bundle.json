@@ -1,0 +1,65 @@
+{
+  "meta": {
+    "schema_version": 1,
+    "run_id": "synthetic-example-v1",
+    "status": "published",
+    "source_mode": "purchase_join",
+    "purchase_source_label": "合成データの購買ソース（実データではありません）",
+    "count_unit": "order",
+    "timezone": "Asia/Tokyo",
+    "purchase_start": "2026-11-01",
+    "purchase_end": "2026-12-01",
+    "data_as_of": "2026-12-01T00:00:00+09:00",
+    "generated_at": "2026-12-04T12:00:00+09:00",
+    "product_grain": "合成商品ラベル",
+    "config_digest": "synthetic-example-not-a-td-run",
+    "validation_level": "synthetic",
+    "mock": true
+  },
+  "datasets": {
+    "window_summary": [
+      {
+        "run_id": "synthetic-example-v1", "window_days": 7,
+        "total_orders": 10, "linked_orders": 8, "classifiable_orders": 6,
+        "unclassified_orders": 4, "unlinked_orders": 2,
+        "linked_information_unknown": 1, "linked_path_incomplete": 1,
+        "interest_only": 3, "interest_plus_other": 2, "other_only": 1,
+        "single_product_orders": 3, "multi_product_orders": 3,
+        "purchase_complete_orders": 8, "purchase_partial_orders": 1, "purchase_unknown_orders": 1
+      },
+      {
+        "run_id": "synthetic-example-v1", "window_days": 30,
+        "total_orders": 10, "linked_orders": 9, "classifiable_orders": 7,
+        "unclassified_orders": 3, "unlinked_orders": 1,
+        "linked_information_unknown": 1, "linked_path_incomplete": 1,
+        "interest_only": 4, "interest_plus_other": 2, "other_only": 1,
+        "single_product_orders": 2, "multi_product_orders": 5,
+        "purchase_complete_orders": 8, "purchase_partial_orders": 1, "purchase_unknown_orders": 1
+      }
+    ],
+    "source_summary": [],
+    "customer_summary": [],
+    "path_summary": [],
+    "interest_purchase_matrix": [
+      {"run_id": "synthetic-example-v1", "window_days": 7, "product_a": "トレイルバッグ", "product_b": "トレイルバッグ", "joint_orders": 4},
+      {"run_id": "synthetic-example-v1", "window_days": 7, "product_a": "トレイルバッグ", "product_b": "ボトル & マグ", "joint_orders": 2},
+      {"run_id": "synthetic-example-v1", "window_days": 7, "product_a": "ボトル & マグ", "product_b": "ボトル & マグ", "joint_orders": 1},
+      {"run_id": "synthetic-example-v1", "window_days": 7, "product_a": "ボトル & マグ", "product_b": "トレイルバッグ", "joint_orders": 1},
+      {"run_id": "synthetic-example-v1", "window_days": 30, "product_a": "トレイルバッグ", "product_b": "トレイルバッグ", "joint_orders": 5},
+      {"run_id": "synthetic-example-v1", "window_days": 30, "product_a": "トレイルバッグ", "product_b": "ボトル & マグ", "joint_orders": 2},
+      {"run_id": "synthetic-example-v1", "window_days": 30, "product_a": "ボトル & マグ", "product_b": "ボトル & マグ", "joint_orders": 1},
+      {"run_id": "synthetic-example-v1", "window_days": 30, "product_a": "ボトル & マグ", "product_b": "トレイルバッグ", "joint_orders": 1}
+    ],
+    "view_purchase_pairs": [
+      {"run_id": "synthetic-example-v1", "window_days": 7, "product_a": "トレイルバッグ", "product_b": "トレイルバッグ", "joint_orders": 5, "antecedent_orders": 6, "consequent_orders": 5, "universe_orders": 7, "support": 0.7142857142857143, "confidence": 0.8333333333333334, "lift": 1.1666666666666667, "low_support": true},
+      {"run_id": "synthetic-example-v1", "window_days": 30, "product_a": "トレイルバッグ", "product_b": "トレイルバッグ", "joint_orders": 6, "antecedent_orders": 7, "consequent_orders": 6, "universe_orders": 8, "support": 0.75, "confidence": 0.8571428571428571, "lift": 1.1428571428571428, "low_support": true}
+    ],
+    "copurchase_pairs": [
+      {"run_id": "synthetic-example-v1", "window_days": 0, "product_a": "トレイルバッグ", "product_b": "ボトル & マグ", "joint_orders": 2, "antecedent_orders": 6, "consequent_orders": 4, "universe_orders": 8, "support": 0.25, "confidence": 0.3333333333333333, "lift": 0.6666666666666666, "low_support": true}
+    ],
+    "qa_results": [
+      {"run_id": "synthetic-example-v1", "check_id": "synthetic_aggregate_invariants", "status": "pass", "severity": "hard", "actual": true, "expected": true, "reason": "合成集計の算術のみ検査。TD SQL/WF・元購買・JOIN・履歴・日時境界は未検証です。"},
+      {"run_id": "synthetic-example-v1", "check_id": "td_execution", "status": "not_run", "severity": "warning", "actual": null, "expected": "TD実機検証は別途必要", "reason": "この例はローカルレンダラーの合成テスト用です。"}
+    ]
+  }
+}
