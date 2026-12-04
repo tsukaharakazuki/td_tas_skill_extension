@@ -1,0 +1,30 @@
+# Independent session: do not call every batch from a parent workflow.
+timezone: Asia/Tokyo
+
+_export:
+  migration:
+    !include : config/common.yml
+  batch:
+    !include : config/batches/batch_001.yml
+
++approval_guard:
+  if>: ${!migration.transfer_enabled || !migration.source_frozen_confirmed || !migration.destination_empty_confirmed || !migration.connector_destination_confirmed || migration.source_region != 'us01' || migration.destination_region != 'jp01'}
+  _do:
+    fail>: "Transfer is disabled or prerequisites are unconfirmed. Review config/common.yml and the approved scope."
+
++show_batch:
+  echo>: "migration=${migration.migration_id} batch=${batch.batch_id} tables=${batch.targets.length} connection=${migration.result_connection} source=${migration.source_account_id}/us01 destination=${migration.destination_account_id}/jp01"
+
++initialize_log:
+  td>: queries/initialize_log.sql
+  engine: hive
+  database: ${migration.log_database}
+  insert_into: td2td_result_log
+  job_retry: 0
+
++tables:
+  for_each>:
+    target: ${batch.targets}
+  _do:
+    +migrate_table:
+      call>: tasks/migrate_table.dig

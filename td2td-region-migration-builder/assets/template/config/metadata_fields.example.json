@@ -1,0 +1,9 @@
+{
+  "database": "table_schema",
+  "table": "table_name",
+  "record_count": null,
+  "size_bytes": null,
+  "last_import_at": null,
+  "last_import_format": null,
+  "last_import_semantics": "unknown"
+}

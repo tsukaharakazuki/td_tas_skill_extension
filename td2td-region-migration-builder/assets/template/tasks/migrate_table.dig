@@ -1,0 +1,55 @@
+# Internal subworkflow. Do not run directly; target is supplied by a batch.
++read_state:
+  td>: queries/read_state.sql
+  engine: hive
+  database: ${migration.log_database}
+  store_last_results: true
+  job_retry: 0
+
++route:
+  if>: ${td.last_results.success_count > 0}
+  _do:
+    +skip_completed:
+      echo>: "SKIP completed ${target.source_database}.${target.source_table} -> ${target.destination_database}.${target.destination_table}"
+  _else_do:
+    +unresolved_guard:
+      if>: ${td.last_results.started_count > 0}
+      _do:
+        fail>: "STARTED without success: do NOT resend. Reconcile the destination and job history using the recovery runbook."
+
+    +write_started:
+      td>: queries/write_started.sql
+      engine: hive
+      database: ${migration.log_database}
+      insert_into: td2td_result_log
+      job_retry: 0
+
+    +send_data:
+      td>: queries/send_data.sql
+      engine: hive
+      database: ${target.source_database}
+      result_connection: ${migration.result_connection}
+      result_settings:
+        user_database_name: ${target.destination_database}
+        user_table_name: ${target.destination_table}
+        mode: append
+      job_retry: 0
+
+    +write_success:
+      td>: queries/write_success.sql
+      engine: hive
+      database: ${migration.log_database}
+      insert_into: td2td_result_log
+      job_retry: 0
+
+    +verify_success:
+      td>: queries/verify_success.sql
+      engine: hive
+      database: ${migration.log_database}
+      store_last_results: true
+      job_retry: 0
+
+    +completion_guard:
+      if>: ${td.last_results.success_count < 1}
+      _do:
+        fail>: "No count-matched completion checkpoint is visible. Stop and reconcile; do NOT resend."

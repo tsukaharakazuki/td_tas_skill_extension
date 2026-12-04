@@ -1,0 +1,13 @@
+{
+  "migration_id": "us_to_tokyo_example_001",
+  "source_region": "us01",
+  "source_account_id": "SOURCE_ACCOUNT_ID",
+  "destination_region": "jp01",
+  "destination_account_id": "DESTINATION_ACCOUNT_ID",
+  "result_connection": "REPLACE_WITH_TD2TD_CONNECTION",
+  "log_database": "migration_control",
+  "transfer_enabled": false,
+  "source_frozen_confirmed": false,
+  "destination_empty_confirmed": false,
+  "connector_destination_confirmed": false
+}

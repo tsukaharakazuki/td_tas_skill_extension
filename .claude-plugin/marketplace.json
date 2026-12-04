@@ -5,8 +5,8 @@
     "email": "kazuki.tsukahara@treasuredata.com"
   },
   "metadata": {
-    "version": "1.16.0",
-    "description": "Treasure Data skill extensions — tdx CLI connection, read-only connection, Excel, Engage, workflow, recommendation, datafeed, cart-abandonment, CRM PDCA automation, ad acquisition/purchase analytics, unified TD SQL/Workflow reference, CJO journey + Engage Studio setup, and Engage Studio delivery analytics"
+    "version": "1.17.0",
+    "description": "Treasure Data skill extensions — tdx CLI connection, read-only connection, Excel, Engage, workflow, recommendation, datafeed, cart-abandonment, CRM PDCA automation, ad acquisition/purchase analytics, unified TD SQL/Workflow reference, US→Tokyo table migration builder, CJO journey + Engage Studio setup, and Engage Studio delivery analytics"
   },
   "plugins": [
     {
@@ -133,6 +133,15 @@
       "strict": false,
       "skills": [
         "./td-sql-workflow-reference"
+      ]
+    },
+    {
+      "name": "td2td-region-migration-builder",
+      "description": "Use when the user wants to migrate Treasure Data tables from US to Tokyo with a pre-created TD2TD Data Exchange connection. Covers candidate table discovery with Last Import checks, Hive full-table transfer, independent 25-table batches under the 1,000-task limit, td2td_result_log completion tracking, and safe recovery. Transfers require explicit approval and are disabled by default.",
+      "source": "./",
+      "strict": false,
+      "skills": [
+        "./td2td-region-migration-builder"
       ]
     },
     {

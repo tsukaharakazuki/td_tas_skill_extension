@@ -1,0 +1,21 @@
+{
+  "batch_id": "batch_001",
+  "targets": [
+    {
+      "source_database": "example_source",
+      "source_table": "customers",
+      "destination_database": "example_destination",
+      "destination_table": "customers",
+      "transfer_key": "c1be6cf21b66ac2d93e32fecfa512758",
+      "last_import_at_jst": null
+    },
+    {
+      "source_database": "example_source",
+      "source_table": "events",
+      "destination_database": "example_destination",
+      "destination_table": "events",
+      "transfer_key": "d01ba8bc448145ac09691c449ec59091",
+      "last_import_at_jst": null
+    }
+  ]
+}

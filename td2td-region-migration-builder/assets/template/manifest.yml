@@ -1,0 +1,10 @@
+{
+  "name": "td2td-region-migration",
+  "project": "td2td_region_migration",
+  "workflow": "migration_batch_001",
+  "purpose": "US to Tokyo Hive migration template; transfer disabled by default",
+  "tags": [
+    "migrations",
+    "templates"
+  ]
+}

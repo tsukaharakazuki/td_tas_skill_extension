@@ -17,6 +17,7 @@ Treasure Data / Treasure AI Studio 向けの Claude スキル・プラグイン�
 | [td-ad-purchase-analytics](./td-ad-purchase-analytics) | 広告からの新規Cookie獲得・会員化・長期購買を追跡し、TD WorkflowとブランドHTMLダッシュボードを構築するSkill |
 | [cart-browser-abandonment-workflow](./cart-browser-abandonment-workflow) | カート放棄のみ／ブラウザ放棄のみ／両方をヒアリングで選び、共通設定・購入除外・頻度キャップを備えたメール配信Workflowを構築するSkill |
 | [td-sql-workflow-reference](./td-sql-workflow-reference) | TD SQL作成・Trino/Hive移行・メモリエラー・Digdagデバッグを統合し、意味互換QAとオフライン補助チェックを備えるSkill |
+| [td2td-region-migration-builder](./td2td-region-migration-builder) | US (us01) → Tokyo (jp01) のテーブル移行を支援するSkill。移行候補とLast Importの確認、Hiveによる全件転送、25表単位の独立バッチ生成（1,000タスク上限対策）、移行完了ログと安全な復旧手順を含む（転送は承認制・既定で無効） |
 | [td-tas-cjo-engage](./td-tas-cjo-engage) | Treasure AI StudioでCJOジャーニーの新規作成・改修（テストジャーニー必須）とEngage Studioの契約確認・セットアップ・メール（AOC / テンプレート / プレーンテキスト）を行うSkill |
 | [td-engage-studio-analytics-builder](./td-engage-studio-analytics-builder) | Engage Studio（メール / LINE）の配信結果を全体・メッセージ単位で集計するWFを構築し、TDブランドのHTMLダッシュボードと日次HTMLメールレポートを作るSkill |
 | [td-js-sdk-creator](./td-js-sdk-creator) | Personalization Studio・独自RT 2.0・通常計測の用途を確認し、td-js-sdk／td-web-sdk／Publicブラウザ直接API／サーバー中継を選択。GTMタグ・ID Sync・PAPI連携・SDK移行を支援するSkill |
