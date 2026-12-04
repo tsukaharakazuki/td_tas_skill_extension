@@ -1,0 +1,31 @@
+{
+  "migration": {
+    "migration_id": "us_to_tokyo_example_001",
+    "source_region": "us01",
+    "source_account_id": "SOURCE_ACCOUNT_ID",
+    "destination_region": "jp01",
+    "destination_account_id": "DESTINATION_ACCOUNT_ID",
+    "result_connection": "REPLACE_WITH_TD2TD_CONNECTION",
+    "log_database": "migration_control",
+    "transfer_enabled": false,
+    "source_frozen_confirmed": false,
+    "destination_empty_confirmed": false,
+    "connector_destination_confirmed": false
+  },
+  "targets": [
+    {
+      "source_database": "example_source",
+      "source_table": "customers",
+      "destination_database": "example_destination",
+      "destination_table": "customers",
+      "last_import_at_jst": null
+    },
+    {
+      "source_database": "example_source",
+      "source_table": "events",
+      "destination_database": "example_destination",
+      "destination_table": "events",
+      "last_import_at_jst": null
+    }
+  ]
+}

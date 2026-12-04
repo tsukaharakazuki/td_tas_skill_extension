@@ -1,0 +1,25 @@
+-- Append one control event, never truncate prior migration history.
+-- Typed NULLs define log schema even before the first table is sent.
+SELECT
+  CAST(unix_timestamp() AS BIGINT) AS time,
+  '${migration.migration_id}' AS migration_id,
+  '${batch.batch_id}' AS batch_id,
+  CAST(NULL AS STRING) AS transfer_key,
+  '${migration.source_region}' AS source_region,
+  '${migration.source_account_id}' AS source_account_id,
+  CAST(NULL AS STRING) AS source_database,
+  CAST(NULL AS STRING) AS source_table,
+  '${migration.destination_region}' AS destination_region,
+  '${migration.destination_account_id}' AS destination_account_id,
+  CAST(NULL AS STRING) AS destination_database,
+  CAST(NULL AS STRING) AS destination_table,
+  '${migration.result_connection}' AS result_connection,
+  CAST(NULL AS BIGINT) AS source_record_count,
+  CAST(NULL AS BIGINT) AS export_record_count,
+  CAST(NULL AS STRING) AS export_job_id,
+  CAST(NULL AS BIGINT) AS completed_at,
+  CAST(NULL AS STRING) AS completed_at_jst,
+  'BATCH_OPENED' AS status,
+  '${session_uuid}' AS session_uuid,
+  '${attempt_id}' AS attempt_id,
+  'Control event only; not a table transfer' AS note
