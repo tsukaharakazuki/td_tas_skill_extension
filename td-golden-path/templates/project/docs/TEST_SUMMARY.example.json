@@ -1,0 +1,107 @@
+{
+  "report_schema_version": 1,
+  "is_template": true,
+  "test_id": null,
+  "created_at": null,
+  "runtime": "treasure_ai_studio",
+  "source_mode": null,
+  "skill": {
+    "source_url": "https://github.com/tsukaharakazuki/td_tas_skill_extension/tree/main/td-golden-path",
+    "base_commit": null,
+    "retrieved_at": null,
+    "has_local_changes": null,
+    "fixed_revision": null
+  },
+  "environment": {
+    "td_region": null,
+    "tdx_version": null,
+    "python_version": null,
+    "job_engine": null,
+    "job_engine_version": null
+  },
+  "scope": {
+    "timezone": null,
+    "purchase_start": null,
+    "purchase_end_exclusive": null,
+    "replace_start": null,
+    "replace_end_exclusive": null,
+    "lookback_days": [7, 30],
+    "purchase_layout": null,
+    "source_time_role": null,
+    "business_time_expression_redacted": null,
+    "source_snapshot_basis": null,
+    "input_fixed_for_rerun": null,
+    "schedule_enabled": false
+  },
+  "result": {
+    "status": "not_run",
+    "last_stage": "not_started",
+    "e2e_verified": false,
+    "unresolved_blockers": null,
+    "unresolved_other_issues": null,
+    "limitations": []
+  },
+  "checks": [
+    {"id": "E01", "status": "not_run", "expected": null, "actual": null, "evidence": [], "reason": null},
+    {"id": "E02", "status": "not_run", "expected": null, "actual": null, "evidence": [], "reason": null},
+    {"id": "E03", "status": "not_run", "expected": null, "actual": null, "evidence": [], "reason": null},
+    {"id": "E04", "status": "not_run", "expected": null, "actual": null, "evidence": [], "reason": null},
+    {"id": "E05", "status": "not_run", "expected": null, "actual": null, "evidence": [], "reason": null},
+    {"id": "E06", "status": "not_run", "expected": null, "actual": null, "evidence": [], "reason": null},
+    {"id": "E07", "status": "not_run", "expected": null, "actual": null, "evidence": [], "reason": null},
+    {"id": "E08", "status": "not_run", "expected": null, "actual": null, "evidence": [], "reason": null},
+    {"id": "E09", "status": "not_run", "expected": null, "actual": null, "evidence": [], "reason": null},
+    {"id": "E10", "status": "not_run", "expected": null, "actual": null, "evidence": [], "reason": null},
+    {"id": "E11", "status": "not_run", "expected": null, "actual": null, "evidence": [], "reason": null},
+    {"id": "E12", "status": "not_run", "expected": null, "actual": null, "evidence": [], "reason": null}
+  ],
+  "issues": [],
+  "issue_template": {
+    "id": "ISSUE-001",
+    "title": null,
+    "severity": null,
+    "status": "open",
+    "failure_layer": null,
+    "task_path": null,
+    "attempt_alias": null,
+    "job_alias": null,
+    "engine": null,
+    "error_code": null,
+    "expected": null,
+    "actual": null,
+    "confirmed_cause": null,
+    "hypotheses": [],
+    "reproduction_steps": [],
+    "fix_scope": null,
+    "source_files": [],
+    "generated_files": [],
+    "patch_path": null,
+    "retest": {
+      "status": "not_run",
+      "input_fixed": null,
+      "last_stage": null,
+      "evidence": []
+    }
+  },
+  "partial_state": {
+    "last_successful_task": null,
+    "mutated_tables_and_ranges": [],
+    "staging_available": null,
+    "published_record_written": null,
+    "previous_html_preserved": null,
+    "external_side_effects": "unknown",
+    "safe_resume_point": null,
+    "recovery_or_approval_needed": null
+  },
+  "artifacts": [],
+  "missing_artifacts": [],
+  "privacy_review": {
+    "status": "pending",
+    "reviewer_role": null,
+    "reviewed_at": null,
+    "sensitive_fields_removed": null,
+    "ready_to_share": false,
+    "external_sharing_approved": false,
+    "external_upload_performed": false
+  }
+}

@@ -1,0 +1,11 @@
+__pycache__/
+*.pyc
+.venv/
+node_modules/
+# Runtime projects and real-data exports must stay outside the distributable Skill.
+runtime/
+reports/
+exports/
+.env
+.env.*
+.DS_Store

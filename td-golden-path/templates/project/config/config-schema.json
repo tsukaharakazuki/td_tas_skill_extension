@@ -1,0 +1,691 @@
+{
+  "type": "object",
+  "required": [
+    "schema_version",
+    "release_stage",
+    "project",
+    "source_mode",
+    "web",
+    "purchase",
+    "product",
+    "identity",
+    "history",
+    "run",
+    "qa",
+    "optional_analysis"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "schema_version": {
+      "type": "integer",
+      "const": 1
+    },
+    "release_stage": {
+      "type": "string",
+      "minLength": 1,
+      "enum": [
+        "design",
+        "implementation_ready"
+      ]
+    },
+    "project": {
+      "type": "object",
+      "required": [
+        "slug",
+        "timezone",
+        "normalization_database",
+        "mart_database"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "slug": {
+          "type": "string",
+          "minLength": 1,
+          "pattern": "^[a-z][a-z0-9_]{0,63}$"
+        },
+        "timezone": {
+          "type": "string",
+          "minLength": 1
+        },
+        "normalization_database": {
+          "type": "string",
+          "minLength": 1,
+          "pattern": "^(__SET_ME__|[a-z][a-z0-9_]{0,127})$"
+        },
+        "mart_database": {
+          "type": "string",
+          "minLength": 1,
+          "pattern": "^(__SET_ME__|[a-z][a-z0-9_]{0,127})$"
+        }
+      }
+    },
+    "source_mode": {
+      "type": "string",
+      "minLength": 1,
+      "enum": [
+        "web_only",
+        "purchase_join"
+      ]
+    },
+    "web": {
+      "type": "object",
+      "required": [
+        "table",
+        "namespace",
+        "partition_time_role",
+        "snapshot_kind",
+        "partition_time_expr",
+        "event_time_expr",
+        "event_time_verified",
+        "updated_at_expr",
+        "event_id_expr",
+        "event_order_expr",
+        "browser_id_expr",
+        "member_id_expr",
+        "session_id_expr",
+        "pageview_condition",
+        "url_expr",
+        "referrer_expr",
+        "valid_condition",
+        "internal_hosts",
+        "excluded_referrer_hosts",
+        "product_id_expr",
+        "product_path_capture_regex",
+        "category_id_expr",
+        "cv"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "table": {
+          "type": "string",
+          "minLength": 1
+        },
+        "namespace": {
+          "type": "string",
+          "minLength": 1
+        },
+        "partition_time_role": {
+          "type": "string",
+          "minLength": 1,
+          "enum": [
+            "business_time",
+            "ingestion_time",
+            "other",
+            "unconfirmed"
+          ]
+        },
+        "snapshot_kind": {
+          "type": "string",
+          "minLength": 1,
+          "enum": [
+            "append_only",
+            "latest_snapshot",
+            "cdc",
+            "unconfirmed"
+          ]
+        },
+        "partition_time_expr": {
+          "type": "string",
+          "minLength": 1
+        },
+        "event_time_expr": {
+          "type": "string",
+          "minLength": 1
+        },
+        "event_time_verified": {
+          "type": "boolean"
+        },
+        "updated_at_expr": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "event_id_expr": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "event_order_expr": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "browser_id_expr": {
+          "type": "string",
+          "minLength": 1
+        },
+        "member_id_expr": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "session_id_expr": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "pageview_condition": {
+          "type": "string",
+          "minLength": 1
+        },
+        "url_expr": {
+          "type": "string",
+          "minLength": 1
+        },
+        "referrer_expr": {
+          "type": "string",
+          "minLength": 1
+        },
+        "valid_condition": {
+          "type": "string",
+          "minLength": 1
+        },
+        "internal_hosts": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "excluded_referrer_hosts": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "product_id_expr": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "product_path_capture_regex": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "category_id_expr": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "cv": {
+          "type": "object",
+          "required": [
+            "condition",
+            "order_id_expr",
+            "order_namespace",
+            "amount_expr",
+            "items_json_expr",
+            "items_array_path",
+            "item_id_path",
+            "item_quantity_path",
+            "item_line_amount_path",
+            "product_completeness_confirmed",
+            "dedupe_minutes_without_order_id"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "condition": {
+              "type": "string",
+              "minLength": 1
+            },
+            "order_id_expr": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "order_namespace": {
+              "type": "string",
+              "minLength": 1
+            },
+            "amount_expr": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "items_json_expr": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "items_array_path": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "item_id_path": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "item_quantity_path": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "item_line_amount_path": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "product_completeness_confirmed": {
+              "type": "boolean"
+            },
+            "dedupe_minutes_without_order_id": {
+              "type": "integer",
+              "minimum": 1
+            }
+          }
+        }
+      }
+    },
+    "purchase": {
+      "type": "object",
+      "required": [
+        "table",
+        "layout",
+        "snapshot_kind",
+        "partition_time_role",
+        "partition_time_expr",
+        "purchase_time_expr",
+        "purchase_time_verified",
+        "updated_at_expr",
+        "order_id_expr",
+        "order_namespace",
+        "line_id_expr",
+        "customer_id_expr",
+        "product_id_expr",
+        "quantity_expr",
+        "line_amount_expr",
+        "order_amount_expr",
+        "order_amount_policy",
+        "currency",
+        "valid_order_condition",
+        "valid_line_condition",
+        "return_handling"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "table": {
+          "type": "string",
+          "minLength": 1
+        },
+        "layout": {
+          "type": "string",
+          "minLength": 1,
+          "enum": [
+            "line_rows",
+            "order_rows",
+            "item_array"
+          ]
+        },
+        "snapshot_kind": {
+          "type": "string",
+          "minLength": 1,
+          "enum": [
+            "append_only",
+            "latest_snapshot",
+            "cdc",
+            "unconfirmed"
+          ]
+        },
+        "partition_time_role": {
+          "type": "string",
+          "minLength": 1,
+          "enum": [
+            "business_time",
+            "ingestion_time",
+            "other",
+            "unconfirmed"
+          ]
+        },
+        "partition_time_expr": {
+          "type": "string",
+          "minLength": 1
+        },
+        "purchase_time_expr": {
+          "type": "string",
+          "minLength": 1
+        },
+        "purchase_time_verified": {
+          "type": "boolean"
+        },
+        "updated_at_expr": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "order_id_expr": {
+          "type": "string",
+          "minLength": 1
+        },
+        "order_namespace": {
+          "type": "string",
+          "minLength": 1
+        },
+        "line_id_expr": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "customer_id_expr": {
+          "type": "string",
+          "minLength": 1
+        },
+        "product_id_expr": {
+          "type": "string",
+          "minLength": 1
+        },
+        "quantity_expr": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "line_amount_expr": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "order_amount_expr": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "order_amount_policy": {
+          "type": "string",
+          "minLength": 1,
+          "enum": [
+            "sum_line_amount",
+            "repeated_order_total",
+            "header_amount",
+            "unavailable",
+            "unconfirmed"
+          ]
+        },
+        "currency": {
+          "type": "string",
+          "minLength": 1
+        },
+        "valid_order_condition": {
+          "type": "string",
+          "minLength": 1
+        },
+        "valid_line_condition": {
+          "type": "string",
+          "minLength": 1
+        },
+        "return_handling": {
+          "type": "string",
+          "minLength": 1,
+          "enum": [
+            "effective_snapshot",
+            "adapter_required",
+            "unconfirmed"
+          ]
+        }
+      }
+    },
+    "product": {
+      "type": "object",
+      "required": [
+        "comparison_level",
+        "key_mapping",
+        "mapping_table",
+        "master_table"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "comparison_level": {
+          "type": "string",
+          "minLength": 1,
+          "enum": [
+            "product",
+            "category"
+          ]
+        },
+        "key_mapping": {
+          "type": "string",
+          "minLength": 1,
+          "enum": [
+            "identity",
+            "mapping_table",
+            "adapter",
+            "unconfirmed"
+          ]
+        },
+        "mapping_table": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "master_table": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      }
+    },
+    "identity": {
+      "type": "object",
+      "required": [
+        "order_id_match_confirmed",
+        "member_id_match_confirmed",
+        "same_session_unique_enrichment",
+        "cross_session_cookie_stitching",
+        "session_timeout_seconds"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "order_id_match_confirmed": {
+          "type": "boolean"
+        },
+        "member_id_match_confirmed": {
+          "type": "boolean"
+        },
+        "same_session_unique_enrichment": {
+          "type": "boolean"
+        },
+        "cross_session_cookie_stitching": {
+          "type": "boolean",
+          "const": false
+        },
+        "session_timeout_seconds": {
+          "type": "integer",
+          "minimum": 1
+        }
+      }
+    },
+    "history": {
+      "type": "object",
+      "required": [
+        "lifetime_purchase_history_confirmed",
+        "confirmed_prior_order_count_expr"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "lifetime_purchase_history_confirmed": {
+          "type": "boolean"
+        },
+        "confirmed_prior_order_count_expr": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      }
+    },
+    "run": {
+      "type": "object",
+      "required": [
+        "mode",
+        "logical_date",
+        "refresh_days",
+        "analysis_days",
+        "lookback_days",
+        "session_context_days",
+        "history_scope",
+        "rebuild_start",
+        "rebuild_end",
+        "late_change_policy",
+        "publish"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "mode": {
+          "type": "string",
+          "minLength": 1,
+          "enum": [
+            "initial",
+            "daily",
+            "rebuild"
+          ]
+        },
+        "logical_date": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "refresh_days": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "analysis_days": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "lookback_days": {
+          "type": "array",
+          "items": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "minItems": 1,
+          "uniqueItems": true
+        },
+        "session_context_days": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "history_scope": {
+          "type": "string",
+          "minLength": 1,
+          "enum": [
+            "all_available"
+          ]
+        },
+        "rebuild_start": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "rebuild_end": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "late_change_policy": {
+          "type": "string",
+          "minLength": 1,
+          "enum": [
+            "detect_and_expand_or_stop"
+          ]
+        },
+        "publish": {
+          "type": "boolean"
+        }
+      }
+    },
+    "qa": {
+      "type": "object",
+      "required": [
+        "minimum_pair_orders",
+        "link_coverage_warn_below",
+        "classifiable_coverage_warn_below",
+        "minimum_coverage_is_hard_failure"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "minimum_pair_orders": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "link_coverage_warn_below": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "classifiable_coverage_warn_below": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "minimum_coverage_is_hard_failure": {
+          "type": "boolean"
+        }
+      }
+    },
+    "optional_analysis": {
+      "type": "object",
+      "required": [
+        "frequency_transitions",
+        "followup_days",
+        "automatic_clustering",
+        "automatic_activation"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "frequency_transitions": {
+          "type": "array",
+          "items": {
+            "type": "array",
+            "minItems": 2,
+            "maxItems": 2,
+            "items": {
+              "type": "integer",
+              "minimum": 1
+            }
+          }
+        },
+        "followup_days": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "automatic_clustering": {
+          "type": "boolean",
+          "const": false
+        },
+        "automatic_activation": {
+          "type": "boolean",
+          "const": false
+        }
+      }
+    }
+  },
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "td-golden-path project configuration v1",
+  "description": "Structure only. Operational readiness requires adapter, SQL, TD QA and separate approvals."
+}

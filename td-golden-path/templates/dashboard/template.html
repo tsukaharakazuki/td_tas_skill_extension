@@ -1,0 +1,217 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="description" content="Golden Pathのローカル集計バンドル。ライブAPI接続や外部公開は行いません。">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src data:; connect-src 'none'; base-uri 'none'; form-action 'none'">
+<link rel="icon" href="data:,">
+<title>Golden Path — ローカル集計 | Treasure AI</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:ital,wght@0,400;0,600;0,700;1,400&family=Manrope:wght@500;700&display=swap" rel="stylesheet">
+<style>
+  :root {
+    /* Brand palette: HEX values from Treasure AI Brand Guidelines 2026 v0.1 (p.11) */
+    --tas-primary-1: #494FFF;
+    --tas-primary-2: #8753FF;
+    --tas-secondary-1: #847BF2;
+    --tas-secondary-2: #C466D4;
+    --tas-accent-1: #9DCC4C;
+    --tas-accent-2: #D9E47C;
+    --tas-accent-3: #EE2328;
+    --tas-accent-4: #F15C60;
+    --tas-accent-5: #F69068;
+    --tas-neutral-1: #FFFFFF;
+    --tas-neutral-2: #000000;
+    /* Derived tints built from the palette (the guide does not define these) */
+    --tas-surface: rgba(73, 79, 255, 0.06);
+    --tas-muted: rgba(0, 0, 0, 0.64);
+    --tas-border: rgba(0, 0, 0, 0.12);
+    --tas-font-display: "Manrope", "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Noto Sans JP", "Yu Gothic", "Meiryo", sans-serif;
+    --tas-font-body: "Inter", "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Noto Sans JP", "Yu Gothic", "Meiryo", sans-serif;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--tas-neutral-1); color: var(--tas-neutral-2); font: 15px/1.65 var(--tas-font-body); }
+  .tas-header { display: flex; align-items: center; justify-content: space-between; gap: 20px; padding: 30px 40px; border-bottom: 1px solid var(--tas-border); }
+  .tas-logo { display: block; width: 200px; height: auto; }
+  .badge { border: 1px solid var(--tas-border); padding: 6px 10px; font-size: 11px; color: var(--tas-muted); }
+  .tas-main { max-width: 1240px; margin: auto; padding: 36px 40px; }
+  h1 { font: 700 38px/1.2 var(--tas-font-display); letter-spacing: -1px; margin: 10px 0 18px; }
+  h2 { font: 700 21px/1.4 var(--tas-font-display); margin: 32px 0 14px; }
+  .eyebrow { font-size: 12px; font-weight: 700; letter-spacing: 1.7px; color: var(--tas-primary-1); }
+  .lead, .note { color: var(--tas-muted); }
+  .note { font-size: 12px; }
+  .meta { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px 24px; font-size: 12px; margin: 22px 0; }
+  .meta dt { color: var(--tas-muted); }
+  .meta dd { margin: 0; overflow-wrap: anywhere; }
+  .notice { padding: 14px 18px; border-left: 4px solid var(--tas-primary-2); background: var(--tas-surface); margin: 22px 0; font-size: 13px; font-weight: 600; }
+  .warning { padding-left: 14px; border-left: 3px solid var(--tas-accent-3); font-size: 13px; }
+  .toolbar { margin: 24px 0; }
+  .window-control { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; font-size: 13px; }
+  .segments { display: flex; flex-wrap: wrap; gap: 4px; border: 1px solid var(--tas-border); padding: 3px; border-radius: 6px; }
+  button { cursor: pointer; font: inherit; border: 0; background: var(--tas-neutral-1); color: var(--tas-muted); }
+  .segments button { padding: 8px 18px; border-radius: 3px; }
+  .segments button[aria-pressed="true"] { background: var(--tas-primary-1); color: var(--tas-neutral-1); }
+  .tabs { display: flex; gap: 28px; border-bottom: 1px solid var(--tas-border); margin: 24px 0; }
+  .tabs button { font-size: 14px; font-weight: 700; border-bottom: 3px solid var(--tas-neutral-1); padding: 12px 0; }
+  .tabs button[aria-selected="true"] { color: var(--tas-primary-1); border-bottom-color: var(--tas-primary-1); }
+  button:focus-visible, [tabindex="0"]:focus-visible { outline: 3px solid var(--tas-primary-2); outline-offset: 3px; }
+  [hidden] { display: none !important; }
+  .tas-kpis { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+  .tas-kpi { border: 1px solid var(--tas-border); padding: 18px; border-radius: 7px; }
+  .tas-kpi:first-child { background: var(--tas-surface); border-color: var(--tas-primary-1); }
+  .tas-kpi-label { color: var(--tas-muted); font-size: 12px; font-weight: 600; }
+  .tas-kpi-value { color: var(--tas-primary-1); font: 700 34px/1.3 var(--tas-font-display); margin: 10px 0; }
+  .table-wrap { width: 100%; overflow-x: auto; margin-bottom: 16px; }
+  .tas-table { width: 100%; min-width: 560px; border-collapse: collapse; font-size: 12px; }
+  .tas-table th { text-align: left; background: var(--tas-primary-1); color: var(--tas-neutral-1); padding: 11px 12px; }
+  .tas-table td { padding: 12px; border-bottom: 1px solid var(--tas-border); overflow-wrap: anywhere; max-width: 260px; }
+  .tas-table caption { text-align: left; color: var(--tas-muted); padding: 8px 0; }
+  .unavailable { padding: 18px; background: var(--tas-surface); color: var(--tas-muted); }
+  .qa { border-top: 2px solid var(--tas-neutral-2); margin-top: 36px; }
+  .tas-footer { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 14px; border-top: 1px solid var(--tas-border); padding: 20px 40px; font-size: 12px; color: var(--tas-muted); }
+  .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; border: 0; }
+  @media (max-width: 800px) { .tas-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); } .meta { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+  @media (max-width: 640px) { .tas-header, .tas-footer { padding: 22px 16px; } .tas-logo { width: 155px; } .badge { font-size: 9px; overflow-wrap: anywhere; } .tas-main { padding: 26px 16px; } h1 { font-size: 30px; } .meta { grid-template-columns: 1fr; } .tabs { gap: 18px; } .tabs button { font-size: 12px; } .tas-kpi { padding: 12px; } .tas-kpi-value { font-size: 28px; } }
+  @media print { [hidden] { display: block !important; } .tabs, .toolbar { display: none; } .notice { border: 3px solid var(--tas-primary-2); } }
+</style>
+</head>
+<body>
+<header class="tas-header">
+  <svg class="tas-logo" role="img" aria-label="Treasure AI" id="tas-logo-horizontal" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" version="1.1" viewBox="731.60 508.90 456.40 62.40">
+  <!-- Generator: Adobe Illustrator 30.2.1, SVG Export Plug-In . SVG Version: 2.1.1 Build 1)  -->
+  <defs>
+    <style>
+      .st0 {
+        fill: url(#linear-gradient3);
+      }
+
+      .st1 {
+        fill: url(#linear-gradient2);
+        opacity: .6;
+      }
+
+      .st2 {
+        fill: url(#linear-gradient1);
+        opacity: .4;
+      }
+
+      .st3 {
+        fill: url(#linear-gradient);
+      }
+
+      .st4 {
+        fill: #2e40aa;
+      }
+    </style>
+    <linearGradient id="linear-gradient" x1="748.6" y1="554.3" x2="798.1" y2="504.8" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#ff86b4"/>
+      <stop offset="0" stop-color="#fa84b7"/>
+      <stop offset=".2" stop-color="#c572dd"/>
+      <stop offset=".3" stop-color="#a468f5"/>
+      <stop offset=".3" stop-color="#9864ff"/>
+      <stop offset=".4" stop-color="#8470ff"/>
+      <stop offset=".7" stop-color="#3d9cff"/>
+      <stop offset=".9" stop-color="#11b8ff"/>
+      <stop offset="1" stop-color="#00c3ff"/>
+    </linearGradient>
+    <linearGradient id="linear-gradient1" x1="782.4" y1="520.6" x2="782.4" y2="504.3" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#fff"/>
+      <stop offset=".9" stop-color="#00baff"/>
+    </linearGradient>
+    <linearGradient id="linear-gradient2" x1="800.8" y1="519.6" x2="828.2" y2="519.6" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#fff"/>
+      <stop offset=".9" stop-color="#30c4ff"/>
+    </linearGradient>
+    <linearGradient id="linear-gradient3" x1="780.6" y1="543.9" x2="813.4" y2="550.1" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#7b32dc"/>
+      <stop offset="1" stop-color="#32bdff"/>
+    </linearGradient>
+  </defs>
+  <g>
+    <path class="st4" d="M862.6,524.6h-14.3v-7.3h36.5v7.3h-14.3v37.6h-7.9v-37.6Z"/>
+    <path class="st4" d="M885.6,528.4h7.8v7.6c2.1-5.1,6-8.5,12-8.3v8.2h-.4c-6.8,0-11.5,4.4-11.5,13.4v12.9h-7.8v-33.9Z"/>
+    <path class="st4" d="M908.7,545.4h0c0-9.8,6.9-17.8,16.5-17.8s16.2,8.5,16.2,18.2,0,1.4-.1,2.2h-24.9c.8,5.5,4.7,8.6,9.7,8.6s6.5-1.4,9.2-4l4.6,4c-3.2,3.8-7.6,6.3-13.9,6.3-9.8,0-17.4-7.1-17.4-17.6ZM933.8,542.9c-.5-5-3.5-8.9-8.6-8.9s-8.1,3.7-8.8,8.9h17.4Z"/>
+    <path class="st4" d="M945.9,552.5h0c0-7.4,5.8-11,14-11s6.5.6,9.1,1.4v-.8c0-4.8-3-7.4-8.4-7.4s-6.6.8-9.7,2.1l-2.1-6.1c3.8-1.7,7.4-2.8,12.8-2.8s8.9,1.3,11.2,3.8c2.5,2.4,3.7,6,3.7,10.5v20.1h-7.6v-4.2c-2.3,2.8-5.8,4.9-11,4.9s-12.1-3.7-12.1-10.5ZM969.2,550v-2.3c-2-.8-4.6-1.3-7.7-1.3-5,0-8,2.1-8,5.6h0c0,3.4,2.9,5.3,6.6,5.3s9-3,9-7.2Z"/>
+    <path class="st4" d="M982.3,557.8l3.5-5.3c3.7,2.8,7.6,4.2,11.1,4.2s5.3-1.4,5.3-3.7h0c0-2.8-3.6-3.7-7.6-4.9-5-1.4-10.6-3.5-10.6-9.9h0c0-6.6,5.3-10.5,12.1-10.5s8.9,1.5,12.4,3.8l-3.1,5.5c-3.3-2-6.7-3.2-9.6-3.2s-4.7,1.5-4.7,3.3h0c0,2.6,3.7,3.7,7.6,4.9,4.9,1.5,10.5,3.8,10.5,9.9h0c0,7.2-5.5,10.8-12.6,10.8s-10.1-1.7-14.4-5.1Z"/>
+    <path class="st4" d="M1015.7,549.9v-21.5h7.8v19.2c0,5.3,2.6,8.2,7.2,8.2s7.6-3.1,7.6-8.3v-19.1h7.8v33.9h-7.8v-5.3c-2.2,3.2-5.3,6-10.6,6-7.6,0-12.1-5.1-12.1-13Z"/>
+    <path class="st4" d="M1055,528.4h7.8v7.6c2.1-5.1,6-8.5,12-8.3v8.2h-.4c-6.8,0-11.5,4.4-11.5,13.4v12.9h-7.8v-33.9Z"/>
+    <path class="st4" d="M1078.1,545.4h0c0-9.8,6.9-17.8,16.5-17.8s16.2,8.5,16.2,18.2,0,1.4-.1,2.2h-24.9c.8,5.5,4.7,8.6,9.7,8.6s6.5-1.4,9.2-4l4.6,4c-3.2,3.8-7.6,6.3-13.9,6.3-9.8,0-17.4-7.1-17.4-17.6ZM1103.2,542.9c-.5-5-3.5-8.9-8.6-8.9s-8.1,3.7-8.8,8.9h17.4Z"/>
+    <path class="st4" d="M1142.7,517h7.3l19.8,45.2h-8.3l-4.6-10.8h-21.2l-4.6,10.8h-8.1l19.8-45.2ZM1154,544.4l-7.8-18-7.7,18h15.5Z"/>
+    <path class="st4" d="M1178.1,517.3h7.9v44.9h-7.9v-44.9Z"/>
+  </g>
+  <g>
+    <path class="st3" d="M779.8,567.7l38.7-38.7c1.6-1.6,1.6-4.2,0-5.9l-10.2-10.2c-1.3-1.3-3-2-4.7-2h-53.5c-1.8,0-3.5.7-4.7,2l-10.2,10.2c-1.6,1.6-1.6,4.2,0,5.9l38.7,38.7c1.6,1.6,4.2,1.6,5.9,0Z"/>
+    <path class="st2" d="M745.1,513.3c1.4-1.4,3.4-2,5.3-1.6l67.2,13.7c1.3.3,2,1.7,1.5,2.8.9-1.6.7-3.6-.7-5l-10.2-10.2c-1.3-1.3-3-2-4.7-2h-53.5c-1.8,0-3.5.7-4.7,2l-.3.3Z"/>
+    <path class="st1" d="M804.9,514l-3.9,7.9,16.7,3.4c1.3.3,2,1.7,1.5,2.8.9-1.6.7-3.6-.7-5l-10.2-10.2c-1.3-1.3-3-2-4.7-2h-.5c1.5,0,2.5,1.6,1.8,2.9Z"/>
+    <path class="st0" d="M819.1,528.2c.5-1.1-.1-2.6-1.5-2.8l-16.7-3.4-22.4,45.3c-.6,1.3-2.1,1.8-3.3,1.4,1.5.6,3.3.3,4.5-.9l38.7-38.7c.3-.3.5-.6.7-.9h0Z"/>
+  </g>
+</svg>
+  <span class="badge">@@BADGE@@</span>
+</header>
+<main class="tas-main">
+  <p class="eyebrow">CUSTOMER JOURNEY / GOLDEN PATH</p>
+  <h1>購入に至った、道すじを知る。</h1>
+  <p class="lead">どこから来て、何に関心を持ち、何を購入したのか。購入済み対象内の商品間の関連を、異なる母集団を分けて確認します。</p>
+  @@META@@
+  @@NOTICE@@
+  <div class="toolbar"><div class="window-control"><strong>購入前の参照期間</strong><div class="segments" role="group" aria-label="購入前ウィンドウ">@@WINDOWS@@</div></div><p class="note">@@COHORT@@</p></div>
+  <div class="tabs" role="tablist" aria-label="分析タブ">
+    <button type="button" role="tab" id="tab-overview" aria-controls="overview" aria-selected="true" tabindex="0">全体像</button>
+    <button type="button" role="tab" id="tab-products" aria-controls="products" aria-selected="false" tabindex="-1">商品のつながり</button>
+    <button type="button" role="tab" id="tab-customers" aria-controls="customers" aria-selected="false" tabindex="-1">新規・既存</button>
+  </div>
+  <p class="warning"><strong>構成比・商品間の関係はCVRではありません。</strong> 購入しなかった訪問者を含まないため、購入率や施策の因果効果は判断できません。</p>
+  <div id="change-status" class="sr-only" role="status" aria-live="polite"></div>
+  <section id="overview" role="tabpanel" aria-labelledby="tab-overview" tabindex="0">@@OVERVIEW@@</section>
+  <section id="products" role="tabpanel" aria-labelledby="tab-products" tabindex="0" hidden>@@PRODUCTS@@</section>
+  <section id="customers" role="tabpanel" aria-labelledby="tab-customers" tabindex="0" hidden>@@CUSTOMERS@@</section>
+  <section class="qa" aria-labelledby="qa-title"><h2 id="qa-title">QA / 数字の前提を確認（タブ共通）</h2>@@QA@@</section>
+  <noscript><p class="warning">タブと参照期間の切替にはJavaScriptが必要です。初期タブの集計は表示できます。外部ライブラリは使いません。</p></noscript>
+</main>
+<footer class="tas-footer"><span>Prepared by Treasure Data</span><span>生成日時: @@FOOTER@@ · Local aggregate bundle</span><span>Generated with Treasure Work</span></footer>
+<script>
+'use strict';
+// Data is server-rendered as escaped text, never embedded in executable JS/JSON.
+// No fetch, external scripts, analytics tags, credentials, or live API calls.
+const tabs = Array.from(document.querySelectorAll('[role="tab"]'));
+const status = document.getElementById('change-status');
+function activateTab(tab, focus) {
+  tabs.forEach(function (item) {
+    const selected = item === tab;
+    item.setAttribute('aria-selected', String(selected));
+    item.tabIndex = selected ? 0 : -1;
+    document.getElementById(item.getAttribute('aria-controls')).hidden = !selected;
+  });
+  if (focus) tab.focus();
+  status.textContent = tab.textContent + 'を表示';
+}
+tabs.forEach(function (tab, index) {
+  tab.addEventListener('click', function () { activateTab(tab, false); });
+  tab.addEventListener('keydown', function (event) {
+    let next = index;
+    if (event.key === 'ArrowRight') next = (index + 1) % tabs.length;
+    else if (event.key === 'ArrowLeft') next = (index + tabs.length - 1) % tabs.length;
+    else if (event.key === 'Home') next = 0;
+    else if (event.key === 'End') next = tabs.length - 1;
+    else return;
+    event.preventDefault();
+    activateTab(tabs[next], true);
+  });
+});
+document.querySelectorAll('[data-window]').forEach(function (button) {
+  button.addEventListener('click', function () {
+    const windowDays = button.dataset.window;
+    document.querySelectorAll('[data-window]').forEach(function (item) {
+      item.setAttribute('aria-pressed', String(item === button));
+    });
+    document.querySelectorAll('[data-window-panel]').forEach(function (panel) {
+      panel.hidden = panel.dataset.windowPanel !== windowDays;
+    });
+    status.textContent = '購入前' + windowDays + '日を表示。購入対象期間と購入併買の母集団は不変です。';
+  });
+});
+</script>
+</body>
+</html>

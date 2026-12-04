@@ -1,0 +1,7 @@
+{
+  "name": "td-golden-path",
+  "description": "Use when analyzing inflow, first product interest, browsing and purchases in Treasure Data. Supports web-only CV or purchase joins, 7/30-day paths, view/purchase baskets, new/existing comparisons, and on-demand F-transition and cluster suggestions. Design preview; production Workflow implementation pending.",
+  "source": "./",
+  "skills": ["./td-golden-path"],
+  "strict": false
+}

@@ -1,0 +1,461 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<!--
+  Treasure AI dashboard template (td-tas-dashboard-template)
+  KEEP: the <head> fonts and :root tokens, the header logo, and the footer credit.
+  REPLACE: <title>, page title, lead, KPI cards, table, bars, callout, and notes.
+  Use var(--tas-*) for every color. Do not add new hex values.
+  All numbers and labels below are sample placeholders.
+-->
+<title>Golden Path — デザインモック（架空データ） | Treasure AI</title>
+<link rel="icon" href="data:,">
+<meta name="description" content="Golden Pathの画面設計用プロトタイプ。すべて架空の集計データ。実データ接続・公開機能はありません。">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:ital,wght@0,400;0,600;0,700;1,400&family=Manrope:wght@500;700&display=swap" rel="stylesheet">
+<style>
+  :root {
+    /* Brand palette: HEX values from Treasure AI Brand Guidelines 2026 v0.1 (p.11) */
+    --tas-primary-1: #494FFF;
+    --tas-primary-2: #8753FF;
+    --tas-secondary-1: #847BF2;
+    --tas-secondary-2: #C466D4;
+    --tas-accent-1: #9DCC4C;
+    --tas-accent-2: #D9E47C;
+    --tas-accent-3: #EE2328;
+    --tas-accent-4: #F15C60;
+    --tas-accent-5: #F69068;
+    --tas-neutral-1: #FFFFFF;
+    --tas-neutral-2: #000000;
+    /* Derived tints built from the palette (the guide does not define these) */
+    --tas-surface: rgba(73, 79, 255, 0.06);
+    --tas-muted: rgba(0, 0, 0, 0.64);
+    --tas-border: rgba(0, 0, 0, 0.12);
+    --tas-font-display: "Manrope", "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Noto Sans JP", "Yu Gothic", "Meiryo", sans-serif;
+    --tas-font-body: "Inter", "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Noto Sans JP", "Yu Gothic", "Meiryo", sans-serif;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--tas-neutral-1); color: var(--tas-neutral-2); font-family: var(--tas-font-body); font-size: 15px; line-height: 1.6; text-align: left; }
+  .tas-header { display: flex; align-items: center; padding: 24px 40px; border-bottom: 1px solid var(--tas-border); }
+  .tas-logo { width: 200px; height: auto; display: block; }
+  .tas-main { max-width: 1120px; margin: 0 auto; padding: 40px; }
+  .tas-page-title { font-family: var(--tas-font-display); font-weight: 700; font-size: 40px; line-height: 1.15; margin: 0 0 8px; }
+  .tas-lead { color: var(--tas-muted); margin: 0 0 32px; max-width: 720px; }
+  .tas-section-title { font-family: var(--tas-font-display); font-weight: 700; font-size: 24px; line-height: 1.25; margin: 40px 0 16px; }
+  .tas-kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 16px; }
+  .tas-kpi { background: var(--tas-surface); border-radius: 12px; padding: 20px; }
+  .tas-kpi-label { font-weight: 600; font-size: 13px; color: var(--tas-muted); }
+  .tas-kpi-value { font-family: var(--tas-font-display); font-weight: 700; font-size: 32px; line-height: 1.1; color: var(--tas-primary-1); margin-top: 6px; }
+  .tas-kpi-note { font-size: 13px; margin-top: 6px; }
+  .tas-table { width: 100%; border-collapse: collapse; font-size: 14px; }
+  .tas-table th { background: var(--tas-primary-1); color: var(--tas-neutral-1); font-weight: 700; text-align: left; padding: 10px 12px; }
+  .tas-table td { padding: 10px 12px; border-bottom: 1px solid var(--tas-border); }
+  .tas-table .tas-num { text-align: right; font-variant-numeric: tabular-nums; }
+  .tas-bars { display: grid; gap: 10px; }
+  .tas-bar-row { display: grid; grid-template-columns: 140px 1fr 72px; align-items: center; gap: 12px; font-size: 14px; }
+  .tas-bar-track { background: var(--tas-surface); border-radius: 6px; height: 16px; overflow: hidden; }
+  .tas-bar-fill { height: 100%; border-radius: 6px; }
+  .tas-callout { border-left: 4px solid var(--tas-primary-2); padding: 12px 20px; margin: 32px 0; font-style: italic; font-size: 17px; line-height: 1.35; }
+  .tas-footer { display: flex; justify-content: space-between; padding: 20px 40px; border-top: 1px solid var(--tas-border); font-size: 12px; color: var(--tas-muted); }
+  @media (max-width: 640px) {
+    .tas-header { padding: 16px; }
+    .tas-main { padding: 24px 16px; }
+    .tas-page-title { font-size: 30px; }
+    .tas-bar-row { grid-template-columns: 96px 1fr 56px; }
+  }
+  /* Golden Path extension: the template tokens and official SVG below are unchanged. */
+  .tas-header { justify-content: space-between; gap: 40px; padding: 32px 40px; }
+  .tas-main { max-width: 1240px; padding-top: 36px; }
+  .tas-lead { max-width: 920px; margin-bottom: 20px; }
+  .tas-page-title { letter-spacing: -1.2px; margin-bottom: 12px; }
+  .eyebrow { color: var(--tas-primary-1); font: 700 12px var(--tas-font-display); letter-spacing: 1.8px; margin: 0 0 12px; }
+  .badge { display: inline-block; padding: 5px 10px; border: 1px solid var(--tas-border); border-radius: 4px; font-size: 11px; font-weight: 700; color: var(--tas-muted); white-space: nowrap; }
+  .mock-notice { border-left: 3px solid var(--tas-primary-2); background: var(--tas-surface); padding: 12px 16px; font-size: 13px; margin: 24px 0; }
+  .meta { display: flex; flex-wrap: wrap; gap: 6px 24px; color: var(--tas-muted); font-size: 12px; margin: 14px 0; }
+  .toolbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; margin: 26px 0 24px; }
+  .window-control { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; font-size: 13px; }
+  .segments { display: inline-flex; border: 1px solid var(--tas-border); padding: 3px; border-radius: 7px; gap: 4px; }
+  button { font: inherit; cursor: pointer; background: var(--tas-neutral-1); color: var(--tas-muted); border: 0; }
+  .segments button { padding: 8px 19px; border-radius: 4px; font-size: 13px; font-weight: 600; }
+  .segments button[aria-pressed="true"] { background: var(--tas-primary-1); color: var(--tas-neutral-1); }
+  button:focus-visible, [tabindex="0"]:focus-visible { outline: 3px solid var(--tas-primary-2); outline-offset: 3px; }
+  .tabs { display: flex; border-bottom: 1px solid var(--tas-border); gap: 28px; margin-bottom: 28px; }
+  .tabs button { padding: 14px 0; border-bottom: 3px solid var(--tas-neutral-1); font-size: 14px; font-weight: 700; }
+  .tabs button[aria-selected="true"] { color: var(--tas-primary-1); border-bottom-color: var(--tas-primary-1); }
+  [hidden] { display: none !important; }
+  .tas-kpis { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+  .tas-kpi { border: 1px solid var(--tas-border); border-radius: 7px; background: var(--tas-neutral-1); padding: 18px; }
+  .tas-kpi.featured { background: var(--tas-surface); border-color: var(--tas-primary-1); }
+  .tas-kpi-value { margin: 10px 0; font-size: 34px; }
+  .tas-kpi-note { color: var(--tas-muted); font-size: 12px; }
+  .unit { font: 400 13px var(--tas-font-body); color: var(--tas-muted); margin-left: 5px; }
+  .section-top { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 8px; margin: 32px 0 16px; }
+  .section-top h2, .section-top h3 { margin: 0; font-family: var(--tas-font-display); font-size: 20px; letter-spacing: -.4px; }
+  .subtle { font-size: 12px; color: var(--tas-muted); }
+  .panel { border: 1px solid var(--tas-border); border-radius: 7px; padding: 22px; margin-bottom: 20px; }
+  .panel h3 { margin: 0 0 8px; font-size: 16px; }
+  .panel p { margin: 8px 0 16px; }
+  .note { color: var(--tas-muted); font-size: 12px; line-height: 1.7; }
+  .warning { padding-left: 12px; border-left: 3px solid var(--tas-accent-3); font-size: 13px; margin: 20px 0; }
+  .split { display: grid; grid-template-columns: 1.1fr 1fr; gap: 20px; }
+  .outcome-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 24px; }
+  .outcome { padding-top: 14px; border-top: 3px solid var(--tas-primary-1); }
+  .outcome.plus { border-color: var(--tas-primary-2); }
+  .outcome.other { border-color: var(--tas-secondary-2); }
+  .outcome .label { font-size: 13px; font-weight: 600; }
+  .outcome .value { font: 700 30px var(--tas-font-display); margin: 6px 0; }
+  .outcome .formula { font-size: 12px; color: var(--tas-muted); }
+  .stack { display: flex; height: 15px; border-radius: 3px; overflow: hidden; background: var(--tas-surface); margin: 24px 0 10px; }
+  .stack > span { display: block; }
+  .legend { display: flex; flex-wrap: wrap; gap: 8px 18px; font-size: 12px; color: var(--tas-muted); }
+  .dot { display: inline-block; width: 8px; height: 8px; margin-right: 5px; border-radius: 2px; background: var(--tas-primary-1); }
+  .dot.plus { background: var(--tas-primary-2); }
+  .dot.other { background: var(--tas-secondary-2); }
+  .browse-row { padding: 12px 0; border-bottom: 1px solid var(--tas-border); }
+  .browse-row:last-child { border-bottom: 0; }
+  .browse-top { display: flex; justify-content: space-between; gap: 12px; font-size: 13px; margin-bottom: 8px; }
+  .browse-track { background: var(--tas-surface); height: 7px; border-radius: 2px; overflow: hidden; }
+  .browse-fill { height: 100%; background: var(--tas-primary-1); }
+  .browse-fill.multi { background: var(--tas-primary-2); }
+  .table-wrap { width: 100%; overflow-x: auto; }
+  .tas-table { min-width: 520px; font-size: 12px; }
+  .tas-table th { padding: 11px 10px; }
+  .tas-table td { padding: 13px 10px; }
+  .tas-table tbody th { background: var(--tas-neutral-1); color: var(--tas-neutral-2); border-bottom: 1px solid var(--tas-border); font-weight: 600; }
+  .tas-table caption { text-align: left; font-size: 12px; color: var(--tas-muted); padding-bottom: 12px; }
+  .tas-table small { display: block; font-size: 11px; font-weight: 400; }
+  .mini-stack { display: flex; width: 108px; height: 7px; margin-top: 7px; overflow: hidden; background: var(--tas-surface); }
+  .matrix { table-layout: fixed; min-width: 480px; }
+  .matrix td { text-align: center; font: 700 24px var(--tas-font-display); border: 4px solid var(--tas-neutral-1); height: 82px; }
+  .matrix th { text-align: center; }
+  .matrix .heat-1 { background: var(--tas-surface); color: var(--tas-neutral-2); }
+  .matrix .heat-2 { background: var(--tas-secondary-1); color: var(--tas-neutral-2); }
+  .matrix .heat-3 { background: var(--tas-primary-1); color: var(--tas-neutral-1); }
+  .qa { margin-top: 36px; border-top: 2px solid var(--tas-neutral-2); padding-top: 22px; }
+  .qa-head { display: flex; flex-wrap: wrap; gap: 12px; justify-content: space-between; align-items: center; }
+  .qa-head h2 { font: 700 18px var(--tas-font-display); margin: 0; }
+  .qa-counts { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin: 18px 0; }
+  .qa-counts > div { border-left: 2px solid var(--tas-border); padding-left: 12px; }
+  .qa-counts strong { display: block; font: 700 22px var(--tas-font-display); }
+  .qa-counts span { font-size: 11px; color: var(--tas-muted); }
+  .qa-line { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 12px; padding: 10px 0; border-bottom: 1px solid var(--tas-border); font-size: 12px; }
+  .pass { color: var(--tas-primary-1); font-weight: 700; }
+  .attention { color: var(--tas-accent-3); font-weight: 600; }
+  .extra { background: var(--tas-surface); padding: 16px 20px; font-size: 12px; margin-top: 24px; }
+  .extra strong { display: block; margin-bottom: 4px; }
+  .tas-footer { gap: 14px; flex-wrap: wrap; }
+  .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; border: 0; }
+  @media (max-width: 800px) { .split { grid-template-columns: 1fr; gap: 0; } .tas-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+  @media (max-width: 640px) {
+    .tas-header { padding: 30px 16px; gap: 24px; }
+    .tas-logo { width: 168px; }
+    .badge { font-size: 9px; padding: 4px 7px; }
+    .tas-main { padding: 28px 16px; }
+    .tas-page-title { font-size: 34px; }
+    .tabs { gap: 20px; }
+    .tabs button { font-size: 12px; }
+    .tas-kpi { padding: 14px; }
+    .tas-kpi-label { font-size: 11px; }
+    .tas-kpi-value { font-size: 29px; }
+    .panel { padding: 16px; }
+    .outcome-grid { gap: 10px; }
+    .outcome .label { font-size: 11px; }
+    .outcome .value { font-size: 24px; }
+    .outcome .formula { font-size: 10px; }
+    .qa-counts { grid-template-columns: repeat(2, 1fr); row-gap: 18px; }
+    .tas-footer { padding: 20px 16px; }
+  }
+</style>
+</head>
+<body>
+<header class="tas-header">
+  <svg class="tas-logo" role="img" aria-label="Treasure AI" id="tas-logo-horizontal" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" version="1.1" viewBox="731.60 508.90 456.40 62.40">
+  <!-- Generator: Adobe Illustrator 30.2.1, SVG Export Plug-In . SVG Version: 2.1.1 Build 1)  -->
+  <defs>
+    <style>
+      .st0 {
+        fill: url(#linear-gradient3);
+      }
+
+      .st1 {
+        fill: url(#linear-gradient2);
+        opacity: .6;
+      }
+
+      .st2 {
+        fill: url(#linear-gradient1);
+        opacity: .4;
+      }
+
+      .st3 {
+        fill: url(#linear-gradient);
+      }
+
+      .st4 {
+        fill: #2e40aa;
+      }
+    </style>
+    <linearGradient id="linear-gradient" x1="748.6" y1="554.3" x2="798.1" y2="504.8" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#ff86b4"/>
+      <stop offset="0" stop-color="#fa84b7"/>
+      <stop offset=".2" stop-color="#c572dd"/>
+      <stop offset=".3" stop-color="#a468f5"/>
+      <stop offset=".3" stop-color="#9864ff"/>
+      <stop offset=".4" stop-color="#8470ff"/>
+      <stop offset=".7" stop-color="#3d9cff"/>
+      <stop offset=".9" stop-color="#11b8ff"/>
+      <stop offset="1" stop-color="#00c3ff"/>
+    </linearGradient>
+    <linearGradient id="linear-gradient1" x1="782.4" y1="520.6" x2="782.4" y2="504.3" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#fff"/>
+      <stop offset=".9" stop-color="#00baff"/>
+    </linearGradient>
+    <linearGradient id="linear-gradient2" x1="800.8" y1="519.6" x2="828.2" y2="519.6" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#fff"/>
+      <stop offset=".9" stop-color="#30c4ff"/>
+    </linearGradient>
+    <linearGradient id="linear-gradient3" x1="780.6" y1="543.9" x2="813.4" y2="550.1" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#7b32dc"/>
+      <stop offset="1" stop-color="#32bdff"/>
+    </linearGradient>
+  </defs>
+  <g>
+    <path class="st4" d="M862.6,524.6h-14.3v-7.3h36.5v7.3h-14.3v37.6h-7.9v-37.6Z"/>
+    <path class="st4" d="M885.6,528.4h7.8v7.6c2.1-5.1,6-8.5,12-8.3v8.2h-.4c-6.8,0-11.5,4.4-11.5,13.4v12.9h-7.8v-33.9Z"/>
+    <path class="st4" d="M908.7,545.4h0c0-9.8,6.9-17.8,16.5-17.8s16.2,8.5,16.2,18.2,0,1.4-.1,2.2h-24.9c.8,5.5,4.7,8.6,9.7,8.6s6.5-1.4,9.2-4l4.6,4c-3.2,3.8-7.6,6.3-13.9,6.3-9.8,0-17.4-7.1-17.4-17.6ZM933.8,542.9c-.5-5-3.5-8.9-8.6-8.9s-8.1,3.7-8.8,8.9h17.4Z"/>
+    <path class="st4" d="M945.9,552.5h0c0-7.4,5.8-11,14-11s6.5.6,9.1,1.4v-.8c0-4.8-3-7.4-8.4-7.4s-6.6.8-9.7,2.1l-2.1-6.1c3.8-1.7,7.4-2.8,12.8-2.8s8.9,1.3,11.2,3.8c2.5,2.4,3.7,6,3.7,10.5v20.1h-7.6v-4.2c-2.3,2.8-5.8,4.9-11,4.9s-12.1-3.7-12.1-10.5ZM969.2,550v-2.3c-2-.8-4.6-1.3-7.7-1.3-5,0-8,2.1-8,5.6h0c0,3.4,2.9,5.3,6.6,5.3s9-3,9-7.2Z"/>
+    <path class="st4" d="M982.3,557.8l3.5-5.3c3.7,2.8,7.6,4.2,11.1,4.2s5.3-1.4,5.3-3.7h0c0-2.8-3.6-3.7-7.6-4.9-5-1.4-10.6-3.5-10.6-9.9h0c0-6.6,5.3-10.5,12.1-10.5s8.9,1.5,12.4,3.8l-3.1,5.5c-3.3-2-6.7-3.2-9.6-3.2s-4.7,1.5-4.7,3.3h0c0,2.6,3.7,3.7,7.6,4.9,4.9,1.5,10.5,3.8,10.5,9.9h0c0,7.2-5.5,10.8-12.6,10.8s-10.1-1.7-14.4-5.1Z"/>
+    <path class="st4" d="M1015.7,549.9v-21.5h7.8v19.2c0,5.3,2.6,8.2,7.2,8.2s7.6-3.1,7.6-8.3v-19.1h7.8v33.9h-7.8v-5.3c-2.2,3.2-5.3,6-10.6,6-7.6,0-12.1-5.1-12.1-13Z"/>
+    <path class="st4" d="M1055,528.4h7.8v7.6c2.1-5.1,6-8.5,12-8.3v8.2h-.4c-6.8,0-11.5,4.4-11.5,13.4v12.9h-7.8v-33.9Z"/>
+    <path class="st4" d="M1078.1,545.4h0c0-9.8,6.9-17.8,16.5-17.8s16.2,8.5,16.2,18.2,0,1.4-.1,2.2h-24.9c.8,5.5,4.7,8.6,9.7,8.6s6.5-1.4,9.2-4l4.6,4c-3.2,3.8-7.6,6.3-13.9,6.3-9.8,0-17.4-7.1-17.4-17.6ZM1103.2,542.9c-.5-5-3.5-8.9-8.6-8.9s-8.1,3.7-8.8,8.9h17.4Z"/>
+    <path class="st4" d="M1142.7,517h7.3l19.8,45.2h-8.3l-4.6-10.8h-21.2l-4.6,10.8h-8.1l19.8-45.2ZM1154,544.4l-7.8-18-7.7,18h15.5Z"/>
+    <path class="st4" d="M1178.1,517.3h7.9v44.9h-7.9v-44.9Z"/>
+  </g>
+  <g>
+    <path class="st3" d="M779.8,567.7l38.7-38.7c1.6-1.6,1.6-4.2,0-5.9l-10.2-10.2c-1.3-1.3-3-2-4.7-2h-53.5c-1.8,0-3.5.7-4.7,2l-10.2,10.2c-1.6,1.6-1.6,4.2,0,5.9l38.7,38.7c1.6,1.6,4.2,1.6,5.9,0Z"/>
+    <path class="st2" d="M745.1,513.3c1.4-1.4,3.4-2,5.3-1.6l67.2,13.7c1.3.3,2,1.7,1.5,2.8.9-1.6.7-3.6-.7-5l-10.2-10.2c-1.3-1.3-3-2-4.7-2h-53.5c-1.8,0-3.5.7-4.7,2l-.3.3Z"/>
+    <path class="st1" d="M804.9,514l-3.9,7.9,16.7,3.4c1.3.3,2,1.7,1.5,2.8.9-1.6.7-3.6-.7-5l-10.2-10.2c-1.3-1.3-3-2-4.7-2h-.5c1.5,0,2.5,1.6,1.8,2.9Z"/>
+    <path class="st0" d="M819.1,528.2c.5-1.1-.1-2.6-1.5-2.8l-16.7-3.4-22.4,45.3c-.6,1.3-2.1,1.8-3.3,1.4,1.5.6,3.3.3,4.5-.9l38.7-38.7c.3-.3.5-.6.7-.9h0Z"/>
+  </g>
+</svg>
+  <span class="badge">DESIGN MOCK · 架空データ</span>
+</header>
+
+<main class="tas-main">
+  <p class="eyebrow">CUSTOMER JOURNEY / GOLDEN PATH</p>
+  <h1 class="tas-page-title">購入に至った、道すじを知る。</h1>
+  <p class="tas-lead">どこから来て、何に関心を持ち、何を購入したのか。<br>購入済み注文の中にある、商品のつながりを見つけます。</p>
+  <div class="meta"><span>購入対象: 2026-11-01 以上 〜 12-01 未満 · JST</span><span>購入の正: 別購買テーブル（purchase_joinの例）</span></div>
+  <div class="meta"><span>集計単位: 有効注文</span><span>商品粒度: 商品シリーズ（架空）</span><span>生成日: 2026-12-04 · 実データ未接続</span></div>
+  <div class="mock-notice"><strong>画面設計用の架空データです。</strong> 実在する顧客・注文・商品を使用していません。TD処理、外部公開、ダウンロードは行いません。</div>
+  <div class="toolbar">
+    <div class="window-control"><strong>購入前の参照期間</strong><div class="segments" role="group" aria-label="購入前ウィンドウ"><button type="button" data-window="7" aria-pressed="true">7日</button><button type="button" data-window="30" aria-pressed="false">30日</button></div></div>
+    <span class="subtle">同じ1,000注文を比較 · 購入対象期間は変わりません</span>
+  </div>
+  <div class="tabs" role="tablist" aria-label="分析タブ">
+    <button type="button" role="tab" id="tab-overview" aria-controls="overview" aria-selected="true" tabindex="0">全体像</button>
+    <button type="button" role="tab" id="tab-products" aria-controls="products" aria-selected="false" tabindex="-1">商品のつながり</button>
+    <button type="button" role="tab" id="tab-customers" aria-controls="customers" aria-selected="false" tabindex="-1">新規・既存</button>
+  </div>
+  <p class="warning"><strong>構成比・商品間の関係はCVRではありません。</strong> 購入しなかった訪問者を含まないため、購入率や施策の因果効果は判断できません。</p>
+  <div id="change-status" class="sr-only" role="status" aria-live="polite"></div>
+  <section id="overview" role="tabpanel" aria-labelledby="tab-overview" tabindex="0"></section>
+  <section id="products" role="tabpanel" aria-labelledby="tab-products" tabindex="0" hidden></section>
+  <section id="customers" role="tabpanel" aria-labelledby="tab-customers" tabindex="0" hidden></section>
+  <section class="qa" aria-labelledby="qa-title">
+    <div class="qa-head"><h2 id="qa-title">QA / 数字の前提を確認</h2><span class="badge">常設 · タブ共通</span></div>
+    <div id="qa-content"></div>
+  </section>
+  <aside class="extra"><strong>深掘りは、Studioで別レポートに。</strong> F1→F2・F4→F5の到達分析、説明可能なクラスタ候補、施策仮説は依頼時に作成します。このモックは分析の実行や施策配信を行いません。</aside>
+  <noscript><p class="warning">このデザインモックの集計表示と切替にはJavaScriptが必要です。外部ライブラリは使用していません。</p></noscript>
+</main>
+<footer class="tas-footer"><span>Prepared by Treasure Data</span><span>更新日: 2026-12-04 · Design mock / 架空データ</span><span>Generated with Treasure Work</span></footer>
+<script>
+'use strict';
+/* FICTIONAL AGGREGATES ONLY. No individual/order IDs, TD credentials, network calls or external JS.
+   Each case is an aggregate count, not a person or an order record. Both windows share baskets.
+   Basket completeness is fixed. Window-dependent path eligibility is intentionally independent. */
+const PRODUCTS = { A: 'A デイパック', B: 'B オーガナイザー', C: 'C ボトル' };
+const SOURCES = { paid: '広告', organic: '自然検索', direct: 'Direct', referral: '参照サイト' };
+const TYPES = { new: '新規', existing: '既存', unknown: '判定不明' };
+const COLORS = ['var(--tas-primary-1)', 'var(--tas-primary-2)', 'var(--tas-secondary-2)'];
+const LOW_SUPPORT = 50;
+const w = (source, interest, views, basis = 'landing', quality = 'complete') => ({ source, interest, views, basis, quality });
+const u = () => w(null, null, [], 'unknown', 'unlinked');
+const c = (orders, customer_type, purchased, seven, thirty, basket = 'complete') => ({ orders, customer_type, purchased, basket, windows: { 7: seven, 30: thirty } });
+const CASES = [
+  c(110, 'new', ['A'], w('paid','A',['A']), w('paid','A',['A'])),
+  c(90, 'existing', ['A'], w('organic','A',['A'],'first_product_view'), w('organic','A',['A','B'],'first_product_view')),
+  c(80, 'existing', ['B'], w('direct','B',['B']), w('direct','A',['A','B'])),
+  c(60, 'new', ['C'], w('paid','C',['C'],'first_product_view'), w('paid','C',['C'],'first_product_view')),
+  c(90, 'new', ['A','B'], w('paid','A',['A','B']), w('paid','A',['A','B','C'])),
+  c(60, 'existing', ['A','B'], w('organic','B',['A','B'],'first_product_view'), w('organic','B',['A','B','C'],'first_product_view')),
+  c(80, 'existing', ['B'], w('organic','A',['A','B']), w('organic','A',['A','B'])),
+  c(50, 'new', ['C'], w('direct','B',['B','C'],'first_product_view'), w('direct','C',['A','B','C'])),
+  c(40, 'unknown', ['A','C'], w('referral','C',['A','C'],'first_product_view'), w('referral','C',['A','B','C'],'first_product_view')),
+  c(40, 'existing', ['B'], w('direct','C',['B','C'],'first_product_view'), w('direct','B',['B','C'],'first_product_view')),
+  c(40, 'existing', ['A','B'], w('organic',null,['A','B'],'unknown','incomplete'), w('organic','A',['A','B'])),
+  c(20, 'existing', ['A'], w('organic','A',['A'],'landing','incomplete'), w('organic','A',['A'],'landing','incomplete'), 'partial'),
+  c(20, 'new', ['B'], w('referral',null,['A','B'],'unknown','unknown'), w('referral','B',['B'])),
+  c(20, 'new', [], w('referral',null,[],'unknown','unknown'), w('referral',null,[],'unknown','unknown'), 'unknown'),
+  c(50, 'existing', ['B'], u(), w('paid','B',['A','B'])),
+  c(30, 'new', ['C'], u(), w('organic','C',['C'])),
+  c(20, 'existing', ['B'], u(), w('direct','B',['B'],'landing','incomplete'), 'partial'),
+  c(30, 'existing', ['A','C'], u(), u()),
+  c(30, 'new', ['B','C'], u(), u()),
+  c(40, 'unknown', ['A','B','C'], u(), u())
+];
+let windowDays = 7;
+const sum = rows => rows.reduce((n, r) => n + r.orders, 0);
+const num = n => Number(n).toLocaleString('ja-JP');
+const ratio = (a,b) => b ? a / b : null;
+const pct = (a,b) => b ? (a / b * 100).toFixed(1) + '%' : '—';
+const esc = x => String(x).replace(/[&<>"']/g, ch => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
+const count = (rows, predicate) => sum(rows.filter(predicate));
+function outcome(row) { return row.purchased.includes(row.interest) ? (row.purchased.length === 1 ? 0 : 1) : 2; }
+function outcomes(rows) { return [0,1,2].map(i => count(rows, r => outcome(r) === i)); }
+function bar(values, total, mini = false) {
+  return `<div class="${mini ? 'mini-stack' : 'stack'}" aria-hidden="true">${values.map((n,i) => `<span style="width:${total ? n / total * 100 : 0}%;background:${COLORS[i]}"></span>`).join('')}</div>`;
+}
+function table(headers, rows, caption, extraClass = '') {
+  return `<div class="table-wrap"><table class="tas-table ${extraClass}"><caption>${caption}</caption><thead><tr>${headers.map((h,i) => `<th scope="col"${i ? ' class="tas-num"' : ''}>${h}</th>`).join('')}</tr></thead><tbody>${rows.join('')}</tbody></table></div>`;
+}
+const cell = x => `<td class="tas-num">${x}</td>`;
+const rowHead = x => `<th scope="row">${x}</th>`;
+function kpi(label, value, note, featured = false) { return `<div class="tas-kpi${featured ? ' featured' : ''}"><div class="tas-kpi-label">${label}</div><div class="tas-kpi-value">${num(value)}<span class="unit">件</span></div><div class="tas-kpi-note">${note}</div></div>`; }
+function pairs(rows, kind) {
+  const keys = Object.keys(PRODUCTS), n = sum(rows), result = [];
+  keys.forEach((a,i) => keys.forEach((b,j) => {
+    if (kind === 'copurchase' && i >= j) return;
+    const hasA = r => (kind === 'view' ? r.views : r.purchased).includes(a);
+    const hasB = r => r.purchased.includes(b);
+    const both = count(rows, r => hasA(r) && hasB(r));
+    const antecedent = count(rows, hasA), consequent = count(rows, hasB);
+    const confidence = ratio(both, antecedent), baseline = ratio(consequent, n);
+    result.push({ a, b, both, antecedent, consequent, n, confidence, lift: confidence !== null && baseline ? confidence / baseline : null });
+  }));
+  return result.sort((a,b) => b.both - a.both || a.a.localeCompare(b.a) || a.b.localeCompare(b.b));
+}
+function render() {
+  const rows = CASES.map(r => ({...r, ...r.windows[windowDays]}));
+  const linked = rows.filter(r => r.quality !== 'unlinked');
+  const classified = rows.filter(r => r.quality === 'complete');
+  const baskets = rows.filter(r => r.basket === 'complete');
+  const viewEligible = linked.filter(r => r.basket === 'complete' && r.views.length > 0);
+  const total = sum(rows), l = sum(linked), n = sum(classified), b = sum(baskets), v = sum(viewEligible);
+  const unlinked = total - l, unknown = count(rows,r => r.quality === 'unknown'), incomplete = count(rows,r => r.quality === 'incomplete');
+  const result = outcomes(classified), single = count(classified,r => r.views.length === 1), multi = n - single;
+  const browse = (label, value, cls) => `<div class="browse-row"><div class="browse-top"><span>${label}</span><strong>${num(value)}件 · ${pct(value,n)}</strong></div><div class="browse-track" aria-hidden="true"><div class="browse-fill ${cls}" style="width:${n ? value/n*100 : 0}%"></div></div></div>`;
+  const sourceRows = Object.entries(SOURCES).map(([key,label]) => {
+    const eligible = classified.filter(r => r.source === key), counts = outcomes(eligible), sn = sum(eligible);
+    return `<tr>${rowHead(esc(label))}${cell(num(count(linked,r => r.source === key)))}${cell(num(sn))}${cell(num(counts[0]))}${cell(num(counts[1]))}${cell(num(counts[2]))}</tr>`;
+  });
+  // Group by displayed route before selecting Top 5; customer type is intentionally not a route dimension.
+  const routeMap = new Map();
+  classified.forEach(r => {
+    const entry = r.basis === 'landing' ? '商品詳細' : '非商品ページ';
+    const key = [r.source,r.interest,r.basis,[...r.views].sort().join('+'),r.purchased.join('+')].join('|');
+    if (!routeMap.has(key)) routeMap.set(key, { ...r, entry, orders: 0 });
+    routeMap.get(key).orders += r.orders;
+  });
+  const topPaths = [...routeMap.values()].sort((a,b) => b.orders - a.orders).slice(0,5);
+  const routeRows = topPaths.map(r => `<tr>${rowHead(esc(SOURCES[r.source]))}<td>${r.entry}<small>ウィンドウ内の対象入口</small></td><td>${esc(PRODUCTS[r.interest])}<small>${r.basis === 'landing' ? '根拠: 着地商品' : '根拠: 最初の商品閲覧'}</small></td><td>${r.views.length > 1 ? '複数商品' : '単一商品'}<small>閲覧商品集合: ${r.views.map(p => esc(PRODUCTS[p])).join(' / ')}</small></td><td>${r.purchased.map(p => esc(PRODUCTS[p])).join('<br>')}</td>${cell(num(r.orders))}</tr>`);
+  document.getElementById('overview').innerHTML = `
+    <div class="tas-kpis" aria-label="全体の対象件数">
+      ${kpi('全有効注文',total,'購入対象期間内の注文 · 全タブ共通')}
+      ${kpi(`Web経路を接続 · 購入前${windowDays}日`,l,`接続率 ${pct(l,total)} · 分母 ${num(total)}件`)}
+      ${kpi('経路・商品を完全に分類',n,`分類カバー率 ${pct(n,total)} · 分母 ${num(total)}件`,true)}
+      ${kpi('経路分類の対象外',total-n,`未接続 ${num(unlinked)} / 不明・不完全 ${num(unknown+incomplete)}`)}
+    </div>
+    <div class="section-top"><h2>関心商品は、購入につながったか</h2><span class="subtle">分母: 経路分類可能 ${num(n)}注文</span></div>
+    <div class="panel"><div class="outcome-grid">
+      ${['関心商品のみ購入','関心＋他商品を購入','他商品のみ購入'].map((label,i) => `<div class="outcome ${['','plus','other'][i]}"><div class="label">${label}</div><div class="value">${pct(result[i],n)}</div><div class="formula">${num(result[i])} / ${num(n)}注文</div></div>`).join('')}
+    </div>${bar(result,n)}<p class="note">関心商品 = 着地商品を優先し、なければ最初の閲覧商品。商品閲覧は関心の代理指標です。不明・不完全な注文は3群へ含めません。</p></div>
+    <div class="split"><div class="panel"><h3>単一商品か、複数商品を見たか</h3><p class="note">閲覧DISTINCT商品数。何度も同じ商品を見ても単一です。</p>${browse('単一商品閲覧',single,'')}${browse('複数商品回遊',multi,'multi')}<p class="note">分母は経路分類可能 ${num(n)}注文。購入分類とは別の軸です。</p></div>
+    <div class="panel"><h3>まず、分析できる範囲を確かめる</h3><p class="note">全${num(total)}注文のうち、Web未接続が${num(unlinked)}件。接続済みでも、必須情報不明${num(unknown)}件・経路や商品情報の不完全${num(incomplete)}件は経路分類の対象外です。</p><p><strong>購入商品が完全な注文は${num(b)}件</strong></p><p class="note">購入商品の完全性とWeb経路の分類可否は別物です。併買分析では、Web未接続でも完全な購入バスケットを残します。</p></div></div>
+    <div class="section-top"><h2>流入元で見る、購入の内訳</h2><span class="subtle">${windowDays}日ウィンドウ内の最初の対象流入</span></div>
+    ${table(['流入元','Web接続','分類可能','関心のみ','関心＋他','他のみ'],sourceRows,'Web接続は商品不明・不完全も含む。分類3群の和は「分類可能」列に一致します。Web未接続は別途QAに表示。')}
+    <div class="section-top"><h2>入口から購入までの代表経路</h2><span class="subtle">上位5経路 · 生涯の初回流入ではありません</span></div>
+    ${table(['流入','着地の種別','関心商品・根拠','閲覧','購入商品','注文'],routeRows,`上位経路の計 ${num(sum(topPaths))}件 / 分類可能 ${num(n)}件。その他 ${num(n-sum(topPaths))}件。閲覧商品は期間内の集合で、順序を表しません。実データ版では時刻・順序を確認して閲覧経路も表示します。`)}
+  `;
+  const matrixRows = Object.keys(PRODUCTS).map(a => `<tr>${rowHead(esc(PRODUCTS[a]))}${Object.keys(PRODUCTS).map(product => {
+    const value = count(classified,r => r.interest === a && r.purchased.includes(product));
+    return `<td class="heat-${value >= 200 ? 3 : value >= 100 ? 2 : 1}">${num(value)}</td>`;
+  }).join('')}</tr>`);
+  const vp = pairs(viewEligible,'view'), cp = pairs(baskets,'copurchase');
+  const pairRows = vp.map(p => `<tr>${rowHead(`${esc(PRODUCTS[p.a])} → ${esc(PRODUCTS[p.b])}`)}${cell(`${num(p.both)}${p.both < LOW_SUPPORT ? '<small class="attention">少数: 50件未満</small>' : ''}`)}${cell(pct(p.both,p.n))}${cell(`${pct(p.both,p.antecedent)}<small>${num(p.both)} / A閲覧${num(p.antecedent)}</small>`)}${cell(p.lift === null ? '—' : p.lift.toFixed(2)+'×')}</tr>`);
+  const coRows = cp.map(p => `<tr>${rowHead(`${esc(PRODUCTS[p.a])} ＋ ${esc(PRODUCTS[p.b])}`)}${cell(`${num(p.both)}${p.both < LOW_SUPPORT ? '<small class="attention">少数: 50件未満</small>' : ''}`)}${cell(pct(p.both,p.n))}${cell(p.lift === null ? '—' : p.lift.toFixed(2)+'×')}</tr>`);
+  document.getElementById('products').innerHTML = `
+    <div class="section-top"><h2>関心商品 × 購入商品</h2><span class="subtle">経路分類可能 ${num(n)}注文 · 購入前${windowDays}日</span></div>
+    ${table(['関心 ↓ / 購入 →',...Object.values(PRODUCTS).map(esc)],matrixRows,'件数を表示。複数商品購入は複数セルへ入るため、セルの合計は注文総数を超えます。色: 100件未満 / 100〜199件 / 200件以上。','matrix')}
+    <div class="section-top"><h2>閲覧 → 購入のつながり</h2><span class="subtle">有向の関係 · A→Aも含む</span></div>
+    <p class="note">対象: Web接続＋正の商品閲覧＋完全な購入商品集合を持つ${num(v)}注文。入口・最初の関心の順序が曖昧でも、商品集合を確定できる注文は含めます。経路分類${num(n)}件と分母が異なる場合があります。</p>
+    ${table(['閲覧A → 購入B','支持件数','支持率','条件付き割合','Lift'],pairRows,`全9ペア。支持率の分母 ${num(v)}注文。条件付き割合 = 支持件数 / A閲覧注文。Lift = 条件付き割合 / 同じ母集団のB購入率。`)}
+    <p class="note">1注文の同一商品は1回。ペアは重複するため合計しません。これは購入済み注文内の関係であり、閲覧者全体のCVRや因果効果ではありません。</p>
+    <div class="section-top"><h2>一緒に購入された商品</h2><span class="badge">7日 / 30日で変わらない集計</span></div>
+    <p class="note">対象: 全有効注文のうち、購入商品集合が完全な${num(b)}注文。Web未接続も含みます。購入前の参照期間を変えても、この母集団と併買件数は変わりません。</p>
+    ${table(['同一注文のA ＋ B','支持件数','支持率','Lift'],coRows,`全3組。支持率の分母 ${num(b)}注文。A+BとB+Aは同じ組。Liftは支持率 / (A購入率 × B購入率)。`)}
+    <p class="note">購入数量・PV数・明細行数で件数を増やしません。3商品購入は3組に入ります。閲覧→購入の表とは母集団が異なるため、支持率・Liftを直接比較しません。</p>
+  `;
+  const customerRows = Object.entries(TYPES).map(([key,label]) => {
+    const all = rows.filter(r => r.customer_type === key), lr = linked.filter(r => r.customer_type === key), cr = classified.filter(r => r.customer_type === key), cn = sum(cr), results = outcomes(cr);
+    return `<tr>${rowHead(esc(label))}${cell(num(sum(all)))}${cell(num(sum(lr)))}${cell(`${num(cn)}<small>全区分内 ${pct(cn,sum(all))}</small>`)}${cell(`${pct(results[0],cn)}<small>${num(results[0])} / ${num(cn)}</small>`)}${cell(`${pct(results[1],cn)}<small>${num(results[1])} / ${num(cn)}</small>`)}${cell(`${pct(results[2],cn)}<small>${num(results[2])} / ${num(cn)}</small>`)}</tr>`;
+  });
+  document.getElementById('customers').innerHTML = `
+    <div class="section-top"><h2>購入時点の、新規と既存を比べる</h2><span class="subtle">購入前${windowDays}日 · 分類可否も併記</span></div>
+    <div class="panel"><h3>この例では、十分な過去注文履歴がある想定です。</h3><p class="note">新規 = 当該注文より前の有効注文なし。既存 = 過去の有効注文あり。人物・履歴不足は「判定不明」。期間内の初回購入を、生涯の新規購入とみなしません。実データで履歴を確認できなければ判定不可の理由をここに表示します。</p></div>
+    ${table(['購入時点の区分','全注文','Web接続','経路分類可能','関心のみ','関心＋他','他のみ'],customerRows,'購入分類の比率は各区分の「経路分類可能」を分母に計算。全注文は新規410件・既存510件・不明80件で、参照期間を変えても同一です。')}
+    <p class="warning">新規・既存でWeb接続率や欠損率は異なります。観測できた注文の構成比だけで、購入しやすさや施策効果を断定しないでください。</p>
+  `;
+  const expected = windowDays === 7 ? { linked:800, classified:700, view:760, outcomes:[340,190,170], single:340 } : { linked:900, classified:840, view:840, outcomes:[450,230,160], single:220 };
+  const checks = [
+    ['注文と経路の排他的分解', total === l + unlinked && l === n + unknown + incomplete, `${num(total)} = ${num(n)} + ${num(unlinked)} + ${num(unknown)} + ${num(incomplete)}`],
+    ['分類3群・閲覧軸の整合', result.reduce((a,z)=>a+z,0) === n && single+multi === n, `3群合計 ${num(n)} / 単一＋複数 ${num(single+multi)}`],
+    ['固定バスケットの整合', b === 940 && count(rows,r=>r.basket==='partial') === 40 && count(rows,r=>r.basket==='unknown') === 20, '1,000 = 完全940 + 一部欠損40 + 不明20（期間非依存）'],
+    ['架空データの期待値', total === 1000 && l === expected.linked && n === expected.classified && v === expected.view && single === expected.single && result.every((z,i)=>z===expected.outcomes[i]), `${windowDays}日: 経路分類 ${num(n)} / 閲覧→購入 ${num(v)}`],
+    ['ペア件数の上限・分母', [...vp,...cp].every(p=>p.both<=p.antecedent && p.both<=p.consequent && p.antecedent<=p.n && p.consequent<=p.n), `閲覧→購入 ${num(v)} / 併買 ${num(b)}`],
+    ['新規・既存・不明の整合', count(rows,r=>r.customer_type==='new')===410 && count(rows,r=>r.customer_type==='existing')===510 && count(rows,r=>r.customer_type==='unknown')===80, '新規410 + 既存510 + 判定不明80 = 1,000']
+  ];
+  document.getElementById('qa-content').innerHTML = `
+    <div class="qa-counts"><div><strong>${num(unlinked)}</strong><span>Web経路未接続 / 全${num(total)}注文</span></div><div><strong>${num(unknown)}</strong><span>比較必須情報不明 / 接続${num(l)}注文</span></div><div><strong>${num(incomplete)}</strong><span>経路・商品不完全 / 接続${num(l)}注文</span></div><div><strong>${num(total-n)}</strong><span>経路分類対象外 / 全${num(total)}注文</span></div></div>
+    <p class="note">上の理由区分は排他的。経路分類は${num(n)}件、閲覧→購入は${num(v)}件、購入併買は${num(b)}件です。購入商品の欠損40件・全商品不明20件は購入側の品質であり、購入前の参照期間を広げても改善しません。</p>
+    ${checks.map(([label,pass,detail])=>`<div class="qa-line"><span>${esc(label)} · ${esc(detail)}</span><span class="${pass?'pass':'attention'}">${pass?'PASS（合成）':'FAIL'}</span></div>`).join('')}
+    <div class="qa-line"><span>実データの重複・取消・JOIN増幅・日時境界・遅延訂正・履歴充足</span><span class="attention">未実施 · TD未接続</span></div>
+    <div class="qa-line"><span>更新元</span><span>2026-12-04作成の固定架空データ · WF / 自動更新なし</span></div>
+    <p class="note">同じ7日・30日を合算しません。対象購入期間は [2026-11-01, 2026-12-01) JST。参照期間は各購入時点の [購入時刻−${windowDays}日, 購入時刻)。実データ版は必須QAを通った同一runだけでHTMLを更新します。</p>
+  `;
+  document.getElementById('change-status').textContent = `購入前${windowDays}日の表示。全${total}注文、Web接続${l}件、経路分類可能${n}件。併買対象${b}件は固定です。`;
+}
+function activateTab(tab, focus = false) {
+  document.querySelectorAll('[role="tab"]').forEach(button => {
+    const active = button === tab;
+    button.setAttribute('aria-selected', String(active));
+    button.tabIndex = active ? 0 : -1;
+    document.getElementById(button.getAttribute('aria-controls')).hidden = !active;
+  });
+  if (focus) tab.focus();
+}
+document.querySelectorAll('[data-window]').forEach(button => button.addEventListener('click', () => {
+  windowDays = Number(button.dataset.window);
+  document.querySelectorAll('[data-window]').forEach(b => b.setAttribute('aria-pressed',String(b === button)));
+  render();
+}));
+const tabs = [...document.querySelectorAll('[role="tab"]')];
+tabs.forEach((tab,index) => {
+  tab.addEventListener('click',()=>activateTab(tab));
+  tab.addEventListener('keydown',event => {
+    let next;
+    if (event.key === 'ArrowRight') next = (index+1)%tabs.length;
+    if (event.key === 'ArrowLeft') next = (index+tabs.length-1)%tabs.length;
+    if (event.key === 'Home') next = 0;
+    if (event.key === 'End') next = tabs.length-1;
+    if (next !== undefined) { event.preventDefault(); activateTab(tabs[next],true); }
+  });
+});
+render();
+</script>
+</body>
+</html>
