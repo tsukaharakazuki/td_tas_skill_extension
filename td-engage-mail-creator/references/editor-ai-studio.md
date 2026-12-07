@@ -12,14 +12,14 @@ Treasure AI Studio（Web 版）の作業フォルダに、このスキルを置�
 
    - フォルダ一式の配布ZIPでは **48** ファイル（キャッシュを除く）。manifestのみの配置は43ファイル。件数だけで完了とせず、次の `setup_workspace.py` による全配置対象の確認を通す。
    - 「作業フォルダの中の」を省くと、ホームのフォルダに置かれて作業フォルダから見えなくなることがある。
-4. 続けて、チャットで [SETUP.md](../SETUP.md) の手順 3 を頼む。`setup_workspace.py` で配置を検証し、作業フォルダの `CLAUDE.md` の管理ブロックを設定する。テストは `python3 -I tests/test_tools.py`、`python3 -I tests/test_beefree_to_design.py`、`node --test tests/editor/*.test.mjs` の両方が全件成功であること。
+4. 続けて、チャットで [SETUP.md](../SETUP.md) の手順 3 を頼む。`setup_workspace.py` で配置を検証し、作業フォルダの `CLAUDE.md` の管理ブロックを設定する。テストは `python3 -I tests/test_tools.py`、`python3 -I tests/test_beefree_to_design.py`、`node --test tests/editor/*.test.mjs` の3つとも全件成功であること。
 5. 作業フォルダのページの「アクションとスキル」に `td-engage-mail-creator` が出ていることを確かめる。
 6. チャットの入力欄の実行モードは「確認」（コマンドを実行する前に許可を求める）を選ぶ。
 7. 部品の確認をする。チャットで次のように頼む。
 
-   > `node --version` と `python3 --version` と `tdx --version` と `tdx engage workspaces` を実行して、出力をそのまま貼ってください。
+   > `node .claude/skills/td-engage-mail-creator/scripts/me.mjs check` と `tdx --version` と `tdx engage workspaces` を実行して、出力をそのまま貼ってください。
 
-   - 4 つとも出力されれば準備完了。`reuse` は既存のPython抽出処理を呼ぶため、Python 3.9以降も必要。最後のコマンドでワークスペースの一覧が出る。
+   - `check` が `"ok": true` で、`features` に `reuse-beefree-blocks` があり、残り 2 つも出力されれば準備完了。`check` は Node・Python のバージョンと、配置の欠けも表示する。`reuse` は既存のPython抽出処理を呼ぶため、Python 3.9以降も必要。最後のコマンドでワークスペースの一覧が出る。
    - `tdx: command not found` などで止まった場合は、スキルが動かない。その出力を添えて連絡する。
    - tdx のコマンドを実行する前には、毎回「Approve」を求められる。
 
@@ -27,6 +27,7 @@ Treasure AI Studio（Web 版）の作業フォルダに、このスキルを置�
 
 > td-engage-mail-creator.zip を新しい版に差し替えました。展開して、zip を置いたこの作業フォルダの中の `.claude/skills/td-engage-mail-creator/` だけを中身ごと置き換えてください（ほかの作業フォルダと、案件フォルダの `mail-edit/` には触らないでください）。置いたら `find .claude/skills/td-engage-mail-creator -type f | wc -l` の出力をそのまま貼ってください。
 
+- 置いたら `node .claude/skills/td-engage-mail-creator/scripts/me.mjs check` も実行してもらう。「使い方」のエラーや `"ok": false` なら、古いファイルが残っているか一部しか置けていない。**SKILL.md だけ・スクリプトだけを差し替えない**（SKILL.md とスクリプトの版がずれると、Beefree が HTML 型や空の雛形で開く。2026-12-07 に実例あり）。
 - 差し替えた後に前から使っている下書きを続けて直すときは、「〈下書き名〉のエディタを作り直して開いて」と頼む（前に作ったエディタは古い版のまま）。
 - 開いたままのエディタに直しかけの内容があれば、差し替えの前に「push 用にコピー」して取り込みまで済ませる。古い版の「コピー」には依頼文が付かないので、貼った後に「この内容を取り込んで」と書き添えて送る。
 

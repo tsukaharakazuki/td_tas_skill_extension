@@ -678,6 +678,11 @@ def main(argv=None):
     mode.add_argument("--output", type=Path, help="Create a NEW design file; existing paths are refused")
     args = parser.parse_args(argv)
     try:
+        # editor/renderInto read mail-edit/<draft>/design.json; a copy inside work/ is silently ignored
+        # and the editor shows the blank starter. Refuse that location before reading anything.
+        if args.output is not None and args.output.parent.name == "work":
+            raise ConversionError("Do not write design.json inside a draft's work/ folder; the editor never reads it there. "
+                                  "Use `me.mjs reuse` instead (it writes mail-edit/<draft>/design.json itself).")
         _, attrs = resource_fields(load_resource(args.source))
         if args.inspect:
             result = inspect(attrs)

@@ -152,6 +152,7 @@ python3 -I "$SKILL_DIR/scripts/check_email.py" --help
 
 ```bash
 ME="$SKILL_DIR/scripts/me.mjs"
+node "$ME" check   # 配置の版と部品の確認（書き込みなし。古い版はこのコマンドを知らない）
 node "$ME" new  --base "$CASE_DIR" --workspace "WS" --name "新しい名前" --subject "件名"   # 型の指定なし＝ブロック型
 node "$ME" reuse --base "$CASE_DIR" --source "$CASE_DIR/source/response.json" --workspace "WS" --name "新しい名前"   # 既存転用（Beefree構造ありは中身入りblocks、それ以外はhtml）
 node "$ME" plan --base "$CASE_DIR" --draft "新しい名前"

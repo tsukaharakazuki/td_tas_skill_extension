@@ -280,6 +280,21 @@ class BeefreeToDesignTests(unittest.TestCase):
             self.assertNotEqual(self.invoke(source, "--output", linked).returncode, 0)
             self.assertEqual(out.read_text(encoding="utf-8"), "DO NOT CHANGE")
 
+    def test_refuses_output_inside_work_folder(self):
+        # Regression: writing to mail-edit/<draft>/work/design.json made the editor show the blank starter.
+        with tempfile.TemporaryDirectory() as directory:
+            source = Path(directory, "source.json")
+            source.write_text(json.dumps(response([row([txt("<p>content</p>")])])), encoding="utf-8")
+            work = Path(directory, "mail-edit", "draft", "work")
+            work.mkdir(parents=True)
+            result = self.invoke(source, "--output", work / "design.json")
+            self.assertNotEqual(result.returncode, 0)
+            self.assertIn("work/", result.stderr)
+            self.assertIn("reuse", result.stderr)
+            self.assertEqual(list(work.iterdir()), [])
+            ok = self.invoke(source, "--output", work.parent / "design.json")
+            self.assertEqual(ok.returncode, 0, ok.stderr)
+
     def test_inspect_is_write_free_and_modes_are_exclusive(self):
         payload = response([row([txt("<p>content</p>")])])
         self.inspect_payload(payload)
