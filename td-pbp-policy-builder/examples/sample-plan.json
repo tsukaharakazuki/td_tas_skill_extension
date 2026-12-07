@@ -1,0 +1,58 @@
+{
+  "schema_version": 1,
+  "title": "PBP設定と運用整備 — 架空のサンプル",
+  "created_at": "2026-12-07",
+  "target": {"region":"ap01","account_id":"999999999","environment":"sandbox","evidence":"架空の例。実在アカウントではないため実行禁止。"},
+  "status": "draft",
+  "open_questions": ["実環境のリージョン・アカウントID・リソースIDに置き換える", "全分野の権限と既存ポリシーの重複を管理者と確認する", "カラムタグと新規カラムの扱いを確認する"],
+  "roles": [
+    {
+      "key":"analyst", "name":"sample_analyst_query", "user_type":"restricted",
+      "description":"個人情報を参照しない分析担当者の案。ダウンロードはこのポリシーでは付与しない。",
+      "use_case":"指定された集計用DBだけをSQLで分析する",
+      "permissions":{"Databases":[{"operation":"query","ids":"1001"}]},
+      "column_permissions":[{"tags":["public_analytics"],"scope":{"type":"db","names":["analytics_mart"]}}],
+      "reviewed_categories":[],
+      "requirements":["分析用DBをクエリしたい", "氏名・メールアドレスは見せない", "CSVダウンロードと外部出力を分けて判断したい"],
+      "risks":["Query権限だけで情報の持ち出しを完全には防げない", "他のポリシーでViewが付くとマスク制御より優先され得る"],
+      "risk_acknowledgements":[], "manual_steps":[], "assignments":[]
+    },
+    {
+      "key":"marketer", "name":"sample_marketer_segments", "user_type":"restricted",
+      "description":"担当施策フォルダで顧客リストを作るマーケターの案。配信・ダウンロードは別確認。",
+      "use_case":"担当フォルダのセグメントを作成・編集する",
+      "permissions":{"MasterSegmentConfig":[{"operation":"view","id":"2001"}],"SegmentFolder":[{"operation":"view","id":"3001"},{"operation":"edit","id":"3001"}]},
+      "reviewed_categories":[],
+      "requirements":["担当する親セグメントとフォルダに限定したい", "生データ・個人情報の表示と配信先の認証は別途確認する"],
+      "risks":["フォルダ編集は配信やその他の操作と同じではない。現行UIの権限表と照合する"],
+      "risk_acknowledgements":[], "manual_steps":[], "assignments":[]
+    },
+    {
+      "key":"loader", "name":"sample_service_import", "user_type":"restricted",
+      "description":"取り込み専用サービス用の案。SQLによるINSERTやジョブ確認が必要なら再設計する。",
+      "use_case":"指定DBにデータを取り込む",
+      "permissions":{"Databases":[{"operation":"import","ids":"1002"}],"Authentications":[{"operation":"use_limited","ids":"4001"}],"Sources":[{"operation":"restricted"}]},
+      "reviewed_categories":[],
+      "requirements":["取り込み専用にしたい", "指定の外部接続だけを使う", "書き込み専用APIキーの制約とImport権限は別々に確認する"],
+      "risks":["取り込みの方式によっては追加権限が必要", "認証の利用権限は接続先を操作する能力につながる"],
+      "risk_acknowledgements":[], "manual_steps":[], "assignments":[]
+    }
+  ],
+  "resources": [
+    {"kind":"database","id":"1001","name":"analytics_mart","verified":false,"evidence":"架空のID"},
+    {"kind":"database","id":"1002","name":"landing_data","verified":false,"evidence":"架空のID"},
+    {"kind":"audience","id":"2001","name":"マーケティング用親セグメント（例）","verified":false,"evidence":"架空のID"},
+    {"kind":"folder","id":"3001","name":"担当施策フォルダ（例）","verified":false,"evidence":"架空のID"},
+    {"kind":"authentication","id":"4001","name":"取り込み用認証（例）","verified":false,"evidence":"架空のID"},
+    {"kind":"column_tag","id":"public_analytics","name":"分析利用が承認されたカラム","verified":false,"evidence":"架空のタグ"}
+  ],
+  "tests": [
+    {"role":"analyst","scenario":"analytics_mart内の許可カラムをSELECTできる","expected":"allow","actual":"not_run","evidence":""},
+    {"role":"analyst","scenario":"個人情報DBの参照とCSVダウンロードが許可されない","expected":"deny","actual":"not_run","evidence":""},
+    {"role":"marketer","scenario":"担当フォルダのテストセグメントを編集できる","expected":"allow","actual":"not_run","evidence":""},
+    {"role":"marketer","scenario":"担当外フォルダを編集できない","expected":"deny","actual":"not_run","evidence":""},
+    {"role":"loader","scenario":"承認済みの方式で指定DBにテストデータを取り込める","expected":"allow","actual":"not_run","evidence":""},
+    {"role":"loader","scenario":"取り込み専用DBからデータをSELECTできない","expected":"deny","actual":"not_run","evidence":""}
+  ],
+  "notes":["このJSONは対話の出発点を示す架空のドラフトです。権限を満たす完成済みプリセットではありません。実アカウントの値・承認・確認状態は含みません。"]
+}

@@ -21,4 +21,5 @@ Treasure Data / Treasure AI Studio 向けの Claude スキル・プラグイン�
 | [td-tas-cjo-engage](./td-tas-cjo-engage) | Treasure AI StudioでCJOジャーニーの新規作成・改修（テストジャーニー必須）とEngage Studioの契約確認・セットアップ・メール（AOC / テンプレート / プレーンテキスト）を行うSkill |
 | [td-engage-studio-analytics-builder](./td-engage-studio-analytics-builder) | Engage Studio（メール / LINE）の配信結果を全体・メッセージ単位で集計するWFを構築し、TDブランドのHTMLダッシュボードと日次HTMLメールレポートを作るSkill |
 | [td-js-sdk-creator](./td-js-sdk-creator) | Personalization Studio・独自RT 2.0・通常計測の用途を確認し、td-js-sdk／td-web-sdk／Publicブラウザ直接API／サーバー中継を選択。GTMタグ・ID Sync・PAPI連携・SDK移行を支援するSkill |
+| [td-pbp-policy-builder](./td-pbp-policy-builder) | PBP（Policies and Permissions）を、ユースケース別の対話で設計し、Excel / Googleスプレッドシートに出力するSkill。承認された場合のみ、新規・未割当ポリシーをPermission Policy APIで作成する（既存変更・利用者割当は行わない） |
 | [td-golden-path](./td-golden-path) | 流入 → 関心商品 → 回遊 → 購入の道筋を、Web CVまたは購買データとの結合で分析し、7日・30日の購入前経路、閲覧→購買・購入併買、新規既存をStudio用HTMLにまとめるSkill（設計・ローカル検証段階。顧客環境での実機テストは未実施） |

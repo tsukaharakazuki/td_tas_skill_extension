@@ -5,8 +5,8 @@
     "email": "kazuki.tsukahara@treasuredata.com"
   },
   "metadata": {
-    "version": "1.17.0",
-    "description": "Treasure Data skill extensions — tdx CLI connection, read-only connection, Excel, Engage, workflow, recommendation, datafeed, cart-abandonment, CRM PDCA automation, ad acquisition/purchase analytics, unified TD SQL/Workflow reference, US→Tokyo table migration builder, CJO journey + Engage Studio setup, and Engage Studio delivery analytics"
+    "version": "1.18.0",
+    "description": "Treasure Data skill extensions — tdx CLI connection, read-only connection, Excel, Engage, workflow, recommendation, datafeed, cart-abandonment, CRM PDCA automation, ad acquisition/purchase analytics, unified TD SQL/Workflow reference, US→Tokyo table migration builder, CJO journey + Engage Studio setup, Engage Studio delivery analytics, and PBP (Policies and Permissions) design builder"
   },
   "plugins": [
     {
@@ -160,6 +160,15 @@
       "strict": false,
       "skills": [
         "./td-engage-studio-analytics-builder"
+      ]
+    },
+    {
+      "name": "td-pbp-policy-builder",
+      "description": "Use when the user wants to design Treasure Data Policies and Permissions (PBP) through a use-case-based interview for non-engineer marketers, produce an Excel or Google Sheets design workbook, and optionally create new unassigned policies via the Permission Policy API after explicit approval. Triggers on PBP, Policies and Permissions, ポリシー設定, 権限設計, Permission Policy API, and カラム制御.",
+      "source": "./",
+      "strict": false,
+      "skills": [
+        "./td-pbp-policy-builder"
       ]
     },
     {
