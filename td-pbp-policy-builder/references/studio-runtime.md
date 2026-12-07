@@ -59,6 +59,38 @@ Studioのログインと個別のTD connector認可は同一の画面操作で�
 
 `tdx api` は既定で無効のraw API機能。専用コマンドの不足を理由に、有効化設定をAIが書いたり、SDK・curl・別クレデンシャルで同じ制限を迂回したりしない。参考：[API Command Safety](https://tdx.treasure.ai/guide/api-command-safety)。
 
+## tdx認証の回復（キーチェーン拒否・認証なし）
+
+### 症状
+
+Studioの実行環境でtdxを呼ぶと、次のような表示で失敗することがある。
+
+- `Keychain access denied`（OSのキーチェーンを読めない）
+- `No credential found` / `Authentication failed`
+- `tdx profile: N/A (site: ...)` のように、サイトだけ表示される
+
+ブラウザ上のSSOログインが済んでいても起こり得る。Studioの実行環境はOSのキーチェーンに届かないためで、ログインのやり直しやAPIキー発行では解決しないことが多い。
+
+### 手順
+
+1. 最初に `tdx status --no-color` を読み取りだけで実行し、失敗を確認する。
+2. `mcp__tas__request_connection(connector_kind="td")` が**この実行環境で利用できる場合のみ**呼び出す。`Connection created successfully` が返ったら、`tdx status --no-color` を1回だけ再実行して確認する。
+3. 利用できない、または再確認も失敗する場合は、Studioの **Settings → Connections** で Treasure Data の接続を再認可するようユーザーに伝えて停止する。
+4. 復旧後に、対象のaccount / regionを表示してから、棚卸しや権限の読み取りを行う。
+
+### 避けること
+
+- `tdx auth setup` を実行しない（対話操作が必要で、Studioの実行環境では完了しない）。
+- 認証ファイル、環境変数、Cookie、キーチェーンの内容を読んで代わりに使わない。
+- 失敗の原因をAPIキーの不足と決めつけて、利用者にキーの発行を求めない。
+- `tdx api` を有効化せず、別のHTTP手段で同じ読み取りを回避しない。
+
+### 確認済みの範囲
+
+- ローカルの tdx 2026.10.5 では、`studio_session.py` の判定（キーチェーン拒否・認証なしの検出と停止）を、モックのテストで確認済み。
+- 現場の実行報告（tdx 2026.12.0）では、上記の手順で復旧し、既存の読み取りが完了したとの記録がある。
+- `mcp__tas__request_connection` は、ローカルのTreasure Work環境では利用できないため、この手順のうち手順2は実機で確認できていない。
+
 ## 配置とパス
 
 - 対象work folderの `$WORKSPACE_ROOT/.claude/skills/td-pbp-policy-builder/` に一式を置く。SKILL.mdだけでなくassets / scripts / references / examples / testsも必要。

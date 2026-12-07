@@ -29,6 +29,17 @@ _STATUS_HEADER = re.compile(r"tdx profile: [^\r\n]* \(site: ([a-z0-9.]+)\)\Z")
 _CONTEXT_ERROR = "Studio session region could not be verified from the supported tdx status header; no policy reads or subsequent identity commands were performed."
 _SCHEMA_ERROR = "Unexpected structured Studio response schema; stopped safely."
 _COMMAND_ERROR = "Studio tdx command failed or timed out; it was not retried. No command output is displayed."
+# Markers only select the recovery message; the matched output is never displayed.
+_AUTH_FAILURE_MARKERS = ("Keychain access denied", "No credential found", "Authentication failed")
+_AUTH_RECOVERY = (
+    "Studio tdx could not use its stored session (keychain access denied or no credential found). "
+    "No account data was read and no command output is displayed. "
+    "Recovery: if the mcp__tas__request_connection tool is available in this runtime, call it with "
+    "connector_kind='td', then re-run `tdx status --no-color` once manually. "
+    "If the tool is unavailable or the check still fails, ask the user to re-authorize the Treasure Data "
+    "connection in Studio Settings > Connections and stop. Do not read credential files or environment "
+    "values, and do not run `tdx auth setup`. This adapter never retries automatically."
+)
 
 
 def _require(condition):
@@ -47,6 +58,11 @@ def _unique_object(pairs):
 
 def _invalid_constant(value):
     raise ValueError("Non-JSON number")
+
+
+def _for_matching(raw):
+    """Decode only to recognise a known failure marker; the text is never returned."""
+    return raw.decode("utf-8", errors="replace") if isinstance(raw, bytes) else ""
 
 
 def _finite_float(value):
@@ -103,6 +119,9 @@ class StudioSessionClient:
         except (OSError, subprocess.SubprocessError):
             raise PolicyError(_COMMAND_ERROR) from None
         if result.returncode != 0:
+            combined = _for_matching(result.stdout) + _for_matching(result.stderr)
+            if any(marker in combined for marker in _AUTH_FAILURE_MARKERS):
+                raise PolicyError(_AUTH_RECOVERY)
             raise PolicyError(_COMMAND_ERROR)
         raw = result.stdout
         if not isinstance(raw, bytes) or len(raw) > _MAX_RESPONSE:
@@ -123,6 +142,9 @@ class StudioSessionClient:
     def _context(self):
         def load():
             text = self._run(("status", "--no-color"))
+            # tdx can exit 0 while reporting a missing credential; fail closed on that too.
+            if any(marker in text for marker in _AUTH_FAILURE_MARKERS):
+                raise PolicyError(_AUTH_RECOVERY)
             # Do not parse identity, paths, credential types, or context sources.
             # Exactly one marker prevents accepting an ambiguous second header.
             if text.count("(site:") != 1:

@@ -9,6 +9,8 @@ Treasure DataのPBPを、非エンジニアでも**業務の言葉**で決めら
 
 **標準前提：Treasure AI Studio（Web）で、対象Treasure DataにSSOログイン・接続済み、実行ユーザーはAdmin。** [公式SSO手順](https://docs.treasure.ai/products/ai-studio/security/sso-login#web)に従う既存セッションを使い、ログイン・Admin確認・APIキー発行を開始時に求めない。account / regionは現在の接続から取得し、不明・複数候補・不一致だけを質問する。書き込みの最終承認は別途必要。
 
+ただし、Studioの実行環境ではOSのキーチェーンにアクセスできず、tdxが既存の認証を読めないことがあります（「Keychain access denied」など）。その場合はStep 0の回復手順に従い、ログイン状態を推測で断定しないでください。
+
 `SKILL_DIR` は `$WORKSPACE_ROOT/.claude/skills/td-pbp-policy-builder`。案件出力は `$WORKSPACE_ROOT/pbp-cases/` へ。最初に `references/studio-runtime.md` を読み、認証済みの公開TDツールを優先し、次に設定済みtdxの構造化コマンドを使う。トークンやCookieを抽出せず、プロファイルやregionを切り替えない。未実施を実行済みと報告しない。
 
 ## 入口を選ぶ
@@ -21,7 +23,7 @@ Treasure DataのPBPを、非エンジニアでも**業務の言葉**で決めら
 
 ## 既存ポリシーの棚卸し（GETのみ・変更なし）
 
-`references/inventory.md` を読み、現在のセッションから対象account / regionを取得して表示する。既存を読みたい依頼なら認証済みツールで収集し、ログイン・APIキー入力や既知のIDの再入力は求めない。保存済みJSONの依頼ならオフライン要約へ。下記collectorは `--auth studio` が既定で、現在のtdx接続だけを使う。
+先にStep 0のtdx接続確認を行う。`references/inventory.md` を読み、現在のセッションから対象account / regionを取得して表示する。既存を読みたい依頼なら認証済みツールで収集し、ログイン・APIキー入力や既知のIDの再入力は求めない。保存済みJSONの依頼ならオフライン要約へ。下記collectorは `--auth studio` が既定で、現在のtdx接続だけを使う。
 
 ```bash
 python3 -I -B "$SKILL_DIR/scripts/inventory_fetch.py" \
@@ -47,6 +49,14 @@ python3 -I -B "$SKILL_DIR/scripts/inventory_report.py" \
 
 ## Step 0: 前提の確認（1〜2問ずつ）
 
+0. **tdx接続の確認（どの操作より先に、読み取りのみで行う）**
+   1. `tdx status --no-color` を実行する。
+   2. 成功の目安は、終了コード0、サイト表示（例：`(site: us01)`）、`✓ Authentication successful`。この表示はtdxのバージョンで異なるため、無い場合は次の構造化コマンドの結果で判断する。
+   3. 失敗（終了コード1、または「Keychain access denied」「No credential found」「Authentication failed」）の場合は、次の回復手順を実行する。
+      - 手順A：`mcp__tas__request_connection(connector_kind="td")` が利用できる環境でのみ呼び出す。「Connection created successfully」が返ったら、`tdx status --no-color` を**1回だけ**再実行して確認する。
+      - 手順B：手順Aを使えない、または再確認も失敗した場合は、Studioの Settings → Connections で Treasure Data の接続を再認可するようユーザーに案内して停止する。
+      - `tdx auth setup` は対話操作を前提とするため使わない。認証ファイルや環境変数の値を読んで回避しない。
+   4. 成功したら、対象の account / region を表示する。
 1. 現在の接続から得た対象account / regionと、判明している環境を表示する。regionは `assets/regions.json` と[公式Console一覧](https://docs.treasure.ai/apis/endpoints/endpoints#treasure-console-urls)で照合（日本はap01 / co.jp）。既知の値やAdmin前提を質問し直さず、環境・承認者等の未確定事項だけを1〜2問ずつ聞く。
 2. PBP機能と実行先の操作ツールが利用可能かをread-onlyで確認する。機能未有効・接続エラーのときだけ案内し、機能有効化や認証設定を変更しない。
 3. 既存ポリシーや割当を認証済みツールで読み取って設計に利用する。情報が取れない場合だけ資料提供を依頼する。

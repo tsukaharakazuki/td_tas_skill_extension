@@ -16,6 +16,8 @@
 
 ## APIから収集する
 
+収集の前に、SKILL.mdのStep 0にあるtdx接続確認を行う。キーチェーン拒否などで失敗した場合は、`studio-runtime.md` の「tdx認証の回復」に従う。失敗を権限なしや0件として扱わない。
+
 ```bash
 python3 -I -B "$SKILL_DIR/scripts/inventory_fetch.py" \
   --region ap01 --account-id "<対象アカウントID>" \

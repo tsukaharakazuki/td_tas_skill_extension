@@ -103,6 +103,34 @@ class StudioSessionTests(unittest.TestCase):
         self.assertIs(self.client.supports_writes, False)
         self.assertIs(self.client.supports_columns, False)
 
+    def test_keychain_denied_on_status_gives_recovery_and_reads_nothing_else(self):
+        self.responses[STATUS] = subprocess.CompletedProcess(STATUS, 1, stdout=b"",
+                                                            stderr=("Warning: Keychain access denied. " + SECRET).encode())
+        message = self.assert_safe_error(lambda: self.client.request("GET", "/v3/user/show"))
+        self.assertIn("keychain", message.lower())
+        self.assertIn("connector_kind='td'", message)
+        self.assertIn("Settings > Connections", message)
+        self.assertIn("do not run `tdx auth setup`", message)
+        self.assertEqual(self.commands(), [STATUS])
+
+    def test_keychain_denied_on_identity_command_is_recognised(self):
+        self.responses[USER] = subprocess.CompletedProcess(USER, 1, stdout=b"", stderr=b"Keychain access denied")
+        message = self.assert_safe_error(lambda: self.client.request("GET", "/v3/user/show"))
+        self.assertIn("connector_kind='td'", message)
+        self.assertEqual(self.commands(), [STATUS, USER])
+
+    def test_no_credential_header_with_exit_zero_fails_closed_before_account_reads(self):
+        self.responses[STATUS] = b"tdx profile: N/A (site: us01)\nNo credential found\nAuthentication failed\n"
+        message = self.assert_safe_error(lambda: self.client.request("GET", "/v3/user/show"))
+        self.assertIn("connector_kind='td'", message)
+        self.assertEqual(self.commands(), [STATUS])
+
+    def test_other_command_failures_keep_the_generic_message(self):
+        self.responses[USER] = subprocess.CompletedProcess(USER, 1, stdout=b"", stderr=("boom " + SECRET).encode())
+        message = self.assert_safe_error(lambda: self.client.request("GET", "/v3/user/show"))
+        self.assertNotIn("connector_kind", message)
+        self.assertIn("failed or timed out", message)
+
     def test_subprocess_options_and_exact_commands(self):
         self.request()
         for command, kwargs in self.calls:
