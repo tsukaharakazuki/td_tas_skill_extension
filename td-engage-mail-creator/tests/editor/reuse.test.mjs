@@ -8,6 +8,8 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { readJson, readWork, slugOf } from '../../scripts/lib/draft.mjs';
 import { contentSum } from '../../scripts/lib/checks.mjs';
+import { contentFromDesign, lintDesign } from '../../scripts/lib/blocks.mjs';
+import { syncProblem } from '../../scripts/lib/design.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const ME = path.join(here, '..', '..', 'scripts', 'me.mjs');
@@ -105,6 +107,120 @@ test('new: html-file のみの指定は従来どおり HTML 型', () => {
   me(['new', '--workspace', WS, '--name', NAME, '--html-file', file]);
   assert.equal(readJson(path.join(dir(), 'draft.json')).mode, 'html');
   assert.equal(editorData().content.html, HTML);
+});
+
+function beefree(patch = {}) {
+  const module = (type, descriptor) => ({ type: `mailup-bee-newsletter-modules-${type}`, descriptor });
+  const row = (m) => ({ columns: [{ 'grid-columns': 12, modules: [m] }] });
+  return { editorType: 'beefree', htmlTemplate: null, preheaderTemplate: null,
+    beefreeJson: { page: { rows: [
+      row(module('html', { html: { html: '<div class="preheader" style="display:none">元の隠しプレヘッダー</div>' } })),
+      row(module('text', { text: { html: '<p><strong>{{ profile.first_name }}</strong>様、元メールの本文</p>', style: { color: '#555555' } } })),
+      row(module('image', { image: { src: 'https://example.test/banner.png', alt: '元の画像', href: 'https://example.test/sale' } })),
+      row(module('button', { button: { label: '元のボタン', href: 'https://example.test/sale', style: { 'background-color': '#123456' } } })),
+      row(module('text', { text: { html: '<p>配信停止は<a href="https://example.test/unsubscribe">こちら</a></p><p>架空の発行元</p>' } })),
+    ] } }, ...patch };
+}
+
+test('reuse: Beefree構造のみでも中身入りblocks・元情報・変換表・変数を引き継ぐ', () => {
+  saveSource(beefree());
+  const before = fs.readFileSync(source, 'utf8');
+  const remote = fs.readFileSync(state, 'utf8');
+  const out = me(reuse());
+  assert.match(out, /ブロック型/);
+  assert.match(out, /近似変換/);
+  assert.match(out, /取得確認:.*5行・5モジュール/);
+  const data = editorData();
+  assert.equal(data.content.subject, SUBJECT);
+  assert.equal(data.content.preheader, '元の隠しプレヘッダー');
+  assert.equal(data.content.plaintext, TEXT);
+  assert.deepEqual(data.design.blocks.map((b) => b.type), ['text', 'image', 'button', 'footer']);
+  assert.match(data.content.html, /元メールの本文/);
+  assert.match(data.content.html, /banner.png/);
+  assert.match(data.content.html, /元のボタン/);
+  assert.doesNotMatch(data.content.html, /見出しを入力/);
+  assert.equal(readJson(path.join(dir(), 'draft.json')).remote, null);
+  assert.equal(syncProblem(dir()), null);
+  assert.ok(!lintDesign(data.design).some((c) => c.level === 'error'));
+  assert.match(yaml(), /default_value: "お客様"/);
+  assert.equal(fs.readFileSync(path.join(work(), 'preheader.txt'), 'utf8'), '元の隠しプレヘッダー\n');
+  const report = readJson(path.join(dir(), 'conversion.json'));
+  assert.equal(report.blocks, 4);
+  assert.equal(report.map.length, 5);
+  for (const w of report.warnings) assert.ok(out.includes(w));
+  for (const mapping of report.map) assert.ok(out.includes(mapping.source));
+  assert.equal(fs.readFileSync(source, 'utf8'), before);
+  assert.equal(fs.readFileSync(state, 'utf8'), remote);
+  assert.ok(calls().every((a) => a[2] === 'show'));
+  noTemporaryWork();
+});
+
+test('reuse: Beefree文字列JSON、明示preheader、空TXTからの自動生成', () => {
+  const b = beefree({ preheaderTemplate: '明示プレヘッダー', plaintextTemplate: null });
+  b.beefreeJson = JSON.stringify(b.beefreeJson);
+  saveSource(b); me(reuse());
+  assert.equal(editorData().content.preheader, '明示プレヘッダー');
+  assert.equal(editorData().design.settings.plaintext, null);
+  assert.match(editorData().content.plaintext, /元メールの本文/);
+});
+
+test('reuse: --mode html では構造があっても保存済みHTMLをそのまま使う', () => {
+  saveSource(beefree({ htmlTemplate: HTML, preheaderTemplate: PREHEADER }));
+  assert.match(me(reuse(NAME, ['--mode', 'html'])), /HTML 型/);
+  assertReusedContent();
+});
+
+test('reuse: HTML明示時の完成HTML欠落・不正mode・構造なしblocksで雛形を作らない', () => {
+  saveSource(beefree());
+  assert.match(fail(reuse(NAME, ['--mode', 'html'])), /HTML/);
+  assert.match(fail(reuse(NAME, ['--mode', 'invalid'])), /mode/);
+  saveSource();
+  assert.match(fail(reuse(NAME, ['--mode', 'blocks'])), /変換可能/);
+  assert.equal(fs.existsSync(dir()), false);
+  noTemporaryWork();
+});
+
+test('reuse: 元の件名がない場合だけ --subject で補い、仮件名は作らない', () => {
+  saveSource(beefree({ subjectTemplate: '' }));
+  assert.match(fail(reuse()), /subjectTemplate/);
+  assert.equal(fs.existsSync(dir()), false);
+  me(reuse(NAME, ['--subject', '利用者指定の件名']));
+  assert.equal(editorData().content.subject, '利用者指定の件名');
+});
+
+test('reuse: 名前省略は元-copy-日付、ローカル・リモート競合時は連番で別名', () => {
+  saveSource(beefree());
+  const d = new Date();
+  const day = `${d.getFullYear()}${String(d.getMonth()+1).padStart(2, '0')}${String(d.getDate()).padStart(2, '0')}`;
+  const base = `${ORIGINAL.name}-copy-${day}`;
+  const remote = remoteState(); remote.templates.push({ ...ORIGINAL, workspace: WS, name: base });
+  fs.writeFileSync(state, JSON.stringify(remote));
+  fs.mkdirSync(dir(`${base}-2`), { recursive: true });
+  const args = ['reuse', '--source', source, '--workspace', WS];
+  assert.match(me(args), /ブロック型/);
+  assert.ok(fs.existsSync(path.join(dir(`${base}-3`), 'design.json')));
+  me(args);
+  assert.ok(fs.existsSync(path.join(dir(`${base}-4`), 'design.json')));
+  assert.equal(remoteState().templates.length, 2);
+});
+
+test('reuse: 変換blocksの再生成→import→plan→fake pushで新規1件のみ', () => {
+  saveSource(beefree()); me(reuse());
+  me(['editor', '--draft', slugOf(NAME)]);
+  const data = editorData();
+  data.design.blocks.find((b) => b.type === 'button').label = '編集したボタン';
+  const content = { ...data.content, ...contentFromDesign(data.design, data.content.subject) };
+  const file = path.join(tmp, 'converted.mail.json');
+  fs.writeFileSync(file, JSON.stringify({ format: 'engage-mail-edit/1', mode: 'blocks', slug: data.slug, workspace: WS, templateName: NAME, baseSha: data.baseSha, contentSum: contentSum(content), content, design: data.design }));
+  me(['import', '--file', file]);
+  const run = runOf(me(['plan', '--draft', slugOf(NAME)]));
+  assert.equal(readJson(path.join(run, 'plan.json')).mode, 'create');
+  assert.match(me(['push', '--run', run]), /--yes が無い/);
+  assert.equal(remoteState().templates.length, 1);
+  assert.match(me(['push', '--run', run, '--yes']), /pushed/);
+  assert.match(remoteState().templates[1].html, /編集したボタン/);
+  assert.equal(remoteState().templates[1].plaintext, TEXT);
+  assert.deepEqual(remoteState().templates[0], ORIGINAL);
 });
 
 test('reuse: grapesjs の HTML・Liquid・件名・プレヘッダー・TXT・変数・警告を保つ', () => {

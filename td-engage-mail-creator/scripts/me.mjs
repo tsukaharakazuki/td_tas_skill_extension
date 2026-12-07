@@ -4,7 +4,8 @@
 //   node me.mjs open    --workspace <WS> --name <テンプレート名> [--force]
 //   node me.mjs new     --workspace <WS> --name <テンプレート名> [--subject <件名>] [--mode blocks|html] [--html-file <path>] [--force]
 //                       （既定はブロック型。--html-file を付けると HTML 型）
-//   node me.mjs reuse   --source <保存済み full JSON> --workspace <WS> --name <元と異なる新しい名前>
+//   node me.mjs reuse   --source <保存済み full JSON> --workspace <WS> [--name <新名>] [--mode html|blocks] [--subject <件名>]
+//                       （Beefreeの構造があれば中身入りblocks。名前省略は <元>-copy-<YYYYMMDD>。--mode html は明示指定のみ）
 //   node me.mjs import  --file <下書き名>.mail.json [--force]
 //   node me.mjs editor  --draft <下書き名>          （AI が work/・design.json を直した後、エディタを作り直す）
 //   node me.mjs mode    --draft <下書き名> --to <blocks|html> [--force]
@@ -38,13 +39,22 @@ function printOpened(r, verb) {
   console.log(`${verb}: ${r.slug}（${r.mode === 'blocks' ? 'ブロック型' : 'HTML 型'}）`);
   console.log(`エディタ: ${r.editor}`);
   console.log(`下書き:   ${path.join(r.dir, 'work')}`);
+  if (r.inspection) {
+    const i = r.inspection;
+    console.log(`取得確認: 件名 ${JSON.stringify(i.subjectTemplate)} / ${i.beefreeJson.rows}行・${i.beefreeJson.modules}モジュール / 判定 ${i.decision}`);
+  }
+  if (r.conversion) {
+    const cell = (s) => String(s || '').replace(/\|/g, '\\|').replace(/[\r\n]+/g, ' ');
+    console.log('| 元の行・モジュール | ブロック | ID | 引き継ぎ・近似の注意 |\n|---|---|---|---|');
+    for (const row of r.conversion.map) console.log(`| ${cell(row.source)} | ${cell(row.block)} | ${cell(row.id)} | ${cell(row.note)} |`);
+  }
   r.notes.forEach((n) => console.log(`注意: ${n}`));
 }
 
 const commands = {
   open(base, o) { need(o, 'workspace', 'name'); printOpened(openDraft(base, o), '下書きを作りました'); },
   new(base, o) { need(o, 'workspace', 'name'); printOpened(newDraft(base, o), '新規の下書きを作りました'); },
-  reuse(base, o) { need(o, 'source', 'workspace', 'name'); printOpened(reuseDraft(base, o), '流用して別名の新規下書きを作りました'); },
+  reuse(base, o) { need(o, 'source', 'workspace'); printOpened(reuseDraft(base, o), '流用して別名の新規下書きを作りました'); },
   import(base, o) {
     need(o, 'file');
     const r = importPackage(base, o);

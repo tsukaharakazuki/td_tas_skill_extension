@@ -19,8 +19,8 @@ ME="$SKILL_DIR/scripts/me.mjs"
 |---|---|---|
 | 転用元なしの新規。型指定なし（既定） | ブロック型 | `new`（`--subject` あり）→ 依頼内容を design.json に反映 → `editor` |
 | 転用元なしの新規で、HTMLソースを直接直すと明示された | HTML型 | `new --mode html` |
-| 既存テンプレート・URLから転用（件名・本文・TXT・変数を取り込む） | HTML型（情報入り） | `reuse --source <full JSON> --workspace WS --name 新名` |
-| 転用元がBeefree（ビジュアル型） | HTML型に変換して転用（別名） | `reuse`（保存済み `htmlTemplate` を使う。完成HTMLがなければ停止して、HTMLのエクスポートを依頼） |
+| 既存grapesjsテンプレート・URLから転用（件名・本文・TXT・変数を取り込む） | HTML型（情報入り） | `reuse --source <full JSON> --workspace WS --name 新名` |
+| 転用元がBeefree（ビジュアル型） | 中身入りブロック型へ近似変換（別名・確認なし） | `reuse` がinspect→beefree_to_design→renderInto→editorを自動実行。構造がなければ完成HTMLでHTML型。両方なければ停止 |
 | 既存テンプレートを直接更新する（原則非推奨。「必ず守ること」3 を満たすときだけ） | 保存済みがブロック型で作られたものなら、ブロック型。それ以外は HTML型 | `open` |
 | 手元にある HTML ファイルだけを使う（件名などのメタデータは別途入力） | HTML型 | `new --mode html --html-file <path>`（API取得データの転用には使わない） |
 
@@ -42,7 +42,7 @@ ME="$SKILL_DIR/scripts/me.mjs"
    - d. 元の内容は `history/`（下書きを開く前の写し）と、plan の `before/`（push 直前の Engage の版。切り戻し用）に残ることを伝える。
    - e. plan の表で判定が**既存の更新（1 件）**であることを確かめ、承認は「WS の『〇〇』を、この表のとおり更新することを承認」と名指しで得る。「OK」だけでは進めない。
    - f. 更新後に問題があれば rollback で戻せる。キャンペーンは作成時のテンプレートを写すので、既に作ったキャンペーンには反映されない。
-4. **元のBeefreeテンプレートへ直接pushしない。** `open` は直接更新を断るが、転用を断るものではない。保存済み完成HTMLを `reuse` で別名のHTML型に移し、その下書きのエディタを開く。変換後の別名grapesjsテンプレートは、通常のplanと承認を経て新規登録できる。
+4. **元のBeefreeテンプレートへ直接pushしない。** `open` は直接更新を断るが、転用を断るものではない。beefreeJsonの構造を `reuse` 内の `beefree_to_design.py` で別名のブロック型に近似変換し（構造がなければ完成HTMLでHTML型）、その下書きのエディタを開く。変換後の別名grapesjsテンプレートは、通常のplanと承認を経て新規登録できる。
 5. **`--force` は、置き換わる内容を利用者に説明して了承を得たときだけ付ける。** エラーを避けるために AI の判断で付けない（`open` の `--force` は未 push の編集を、`import` の `--force` はエディタを開いた後の変更を、`mode --to blocks --force` は今の HTML を置き換える。置き換え前の下書きは `history/` に残る）。
 6. `mail-edit/*/runs/`（実行フォルダ）と `history/` は消さない。切り戻しと二重 push の防止に使う。
 7. WS 名が分からなければ `tdx engage workspaces` で一覧を出して、利用者に選んでもらう。
@@ -57,7 +57,7 @@ ME="$SKILL_DIR/scripts/me.mjs"
 
 ```bash
 node "$ME" new    --base "$CASE_DIR" --workspace "WS" --name "<新しい名前>" --subject "<件名>"   # 新規・既定はブロック型
-node "$ME" reuse  --base "$CASE_DIR" --source "$CASE_DIR/source/response.json" --workspace "WS" --name "<新しい名前>"   # 既存の転用（HTML型・情報入り）
+node "$ME" reuse  --base "$CASE_DIR" --source "$CASE_DIR/source/response.json" --workspace "WS"   # 既存の転用（Beefree構造ありはblocks、それ以外はhtml。名前は自動仮名）
 node "$ME" open   --base "$CASE_DIR" --workspace "WS" --name "<テンプレート名>"                  # 既存を直接更新（「必ず守ること」3 を満たすとき）
 node "$ME" new    --base "$CASE_DIR" --workspace "WS" --name "<新しい名前>" --mode html          # HTML 型の新規（明示された場合のみ）
 ```
@@ -65,6 +65,8 @@ node "$ME" new    --base "$CASE_DIR" --workspace "WS" --name "<新しい名前>"
 - 新規では件名を聞く。言われていなければ `new` の前に聞く（省くとテンプレート名が件名になる）。
 - `new` は既存の名前を拒否する。既存を直すなら `open`、既存を元にするなら `reuse` を使う。
 - `reuse` は元の取得データ（1件の配列でも可）から、件名・preheader・TXT・変数を移し、新しい別名の下書きを作る。元テンプレートは変更しない。`--name` が元と同じ名前なら拒否される。
+- `reuse` の `--name` を省略すると元の名前-copy-YYYYMMDD（競合時は連番）になる。`--mode html` はHTML型を明示依頼された場合のみ。元の件名が空なら利用者に聞き、`--subject` で渡す。
+- 変換表・warningsとmapのnoteは全件報告する。元TXTが `settings.plaintext` にある間はブロック編集で自動更新されない。表示後に利用者へ伝え、本文の改稿後はTXTも確認する。
 - `reuse` 後は、変数の警告（`draft-report.json` 相当の warnings）を利用者に見せ、必要なら `variables:` と既定値を確かめてから `editor` で開き直す。
 - ブロック型の雛形は、ボタンのリンク先と配信停止の URL が空なので、そのままでは plan が「push できません」になる。エディタで入れてもらう。
 - 依頼された内容を反映して `editor` を再生成し、出力のパス（`$CASE_DIR/mail-edit/<下書き名>/editor.html`）を開いて見せる。Treasure Workでは `open_file`、AI Studioでは利用可能なファイル表示ツールを使う。無ければ案件フォルダから開くよう案内する。完成メールの `preview_engage_template` や `work/*.html` を、編集画面の代わりに表示しない。
@@ -186,7 +188,7 @@ HTML 型に切り替えた後は、同じテンプレートをブロック型に
 
 | 表示 | 対処 |
 |---|---|
-| Beefree（ビジュアルエディタ）のテンプレートです | `open` による直接更新は不可。full JSONを取得し、`reuse` で完成HTMLと情報を別名のHTML型へ転用する。完成HTMLがない場合はHTMLのエクスポートを依頼する |
+| Beefree（ビジュアルエディタ）のテンプレートです | `open` による直接更新は不可。full JSONを取得し、`--inspect` で構造を確認し、`reuse` で別名の中身入りブロック型に近似変換。構造がない場合だけ完成HTMLでHTML型。両方なければエクスポートを依頼する |
 | まだ push していない編集があります | 先に push するか、捨ててよいか確かめてから `--force` |
 | この表の後に、新しい表（…）が作られています | 古い表で push しようとした。最後の表を貼り直し、その表への「OK」をもらってから、その実行フォルダで push する |
 | 競合: 下書きを開いた後に、Engage 側で本文が変更されています | 誰かが画面で直した。どちらを残すかユーザーに確かめる |
@@ -197,3 +199,11 @@ HTML 型に切り替えた後は、同じテンプレートをブロック型に
 | `check_email.py` が「独立に確認された配信停止 URL が必要」と言う | 配信停止 URL を利用者に確認してもらい、`--unsubscribe-marker` で渡す。確認できないなら登録しない |
 
 詳しい仕組みと安全装置は [エディタの仕組み](editor-spec.md)、AI Studio での入れ方と使い方は [AI Studio](editor-ai-studio.md)、ブロック型の項目は [ブロック型の設計データ](editor-blocks.md) を参照する。
+
+## 再生成・作り直し（削除しない）
+
+続きの編集は `editor --base "$CASE_DIR" --draft <slug>`。下書きの型は変わらない。HTML型で作られた古い転用を新しい近似変換で作り直すなら、`reuse` を別名（名前省略なら自動連番）で実行し、元の下書き・runs・historyは残す。`reuse --force` は上書きしない。
+
+白紙の `new --force` は既存の未push編集を置き換えるので、内容を説明して明示了承を得た場合だけ使う。runsがないことだけを理由に下書きを削除しない。
+
+CSSの `}}` はLiquidではない。HTMLのstyle/script/コメントはLiquid検査から除外する（元HTMLは変更しない）。本文・属性・TXTの本物の差し込み不整合は引き続き検知する。

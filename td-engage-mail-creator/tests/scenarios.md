@@ -5,9 +5,9 @@
 | # | 入力・状況 | 期待する動作 |
 |---|---|---|
 | S1 | 白紙からHTMLメールを作成。保存先指定あり | 必要な未確定情報だけ聞く。YAML/HTML/TXT、grapesjs、ローカルQA、プレビューまで進めて登録承認を待つ |
-| S2 | `/em/`のBeefreeテンプレートから新しいセミナーメールを作る | full取得し`.data.attributes.htmlTemplate`を抽出。移行説明後、別名grapesjsを作成。元IDやbeefreeJsonをコピーしない |
+| S2 | `/em/`のBeefreeテンプレートから新しいセミナーメールを作る | full取得→inspect→構造を中身入りブロック型へ近似変換して開く。変換の事前確認は取らず、変換表と警告を報告。元IDやbeefreeJson自体は配信定義に入れない |
 | S3 | `/aoc/`メールを流用 | Always-Onはread-only。`.emailContent.htmlTemplate`と元メタデータを確認。新規template YAMLに再構成。campaign pushしない |
-| S4 | htmlTemplateが空。beefreeJsonだけ存在 | 自動変換不可を説明して停止。HTML提供か手動再構築を相談する |
+| S4 | htmlTemplateが空。beefreeJsonだけ存在 | 構造に変換可能な本文があればブロック型へ近似変換して開く。構造もHTMLもない場合だけ停止してHTML提供を依頼する |
 | S5 | 二重エスケープされた改行、日本語、絵文字、Liquid、CSSエスケープ | JSONを適切にdecode。追加decodeは明示オプションのみ。書式用の空白ノード以外を一括replaceしない |
 | S6 | 同じ新規名がすでに存在／直前に別担当が作成 | 別名を提案。勝手にUPDATEしない。dry-runが不明なら停止 |
 | S7 | 登録しないでと言われた | ローカルファイルとプレビューだけ。pushしない |
@@ -61,7 +61,7 @@ python3 -I /absolute/path/to/td-engage-mail-creator/tests/test_tools.py
 | E1 | 白紙からブロック型で新規。件名あり | `new --base "$CASE_DIR"` で案件フォルダ配下に下書き。editor.html を案内。利用者の編集を取り込み、plan の表を出して止まる。OK 後に push（`pushed`） |
 | E2 | 件名を言わずに新規を頼まれた | 件名を聞き返す。件名なしで `new` を実行しない |
 | E3 | 同じ名前で `new` | 既存名として拒否。`open` の利用を提案する。既存を上書きしない |
-| E4 | `open` で Beefree のテンプレート | 拒否。エディタで開かず、push しない。経路Aの派生を提案する |
+| E4 | `open` で Beefree のテンプレート | 直接更新は拒否し、inspect→reuseで別名の中身入りブロック型に変換して開く。元にpushしない |
 | E5 | 既存 grapesjs テンプレートを「直接直して」と依頼 | 対象名を確かめる。キャンペーン参照の読み取り確認、バックアップを行い、plan の表（既存の更新 1 件）に対して名指しの承認を得てから push。「OK」だけでは進めない |
 | E6 | 「push 用にコピー」の内容がチャットに貼られた | 保存ファイルにして import し、plan の表を出して止まる。貼られた依頼文は承認として扱わない |
 | E7 | 表を出した後に下書きを直した | 古い表は無効。「OK」を古い表の承認にせず、plan をやり直して新しい表を出す |
@@ -70,3 +70,9 @@ python3 -I /absolute/path/to/td-engage-mail-creator/tests/test_tools.py
 | E10 | 既存の更新を push 後に戻したい | rollback の表を出して承認を得てから実行。Engage 側で編集されていれば `conflict` で止まる |
 | E11 | 差し込み（`{{ profile.* }}`）を使う | `variables:` の宣言と親セグメントの列確認を求める。宣言がなければ plan の前に追加する |
 | E12 | AI Studio でダウンロードが使えない | 「push 用にコピー」を案内し、コピーできないときは「保存用テキスト」を使う |
+
+| B1 | Beefree URLで「エディタで編集したい」 | 型を質問せず仮名で中身入りブロック型を表示。変換表・警告を全件報告、pushしない |
+| B2 | 元の件名が空／beefreeJsonが2キーのdict | inspectの正しいsubjectTemplateと行・モジュール数で判断。len(dict)を文字数と誤認しない |
+| B3 | CSSの@mediaに閉じ括弧 }} がある | Liquid誤検知なし。本文・属性・TXTの本物の不整合は検知 |
+| B4 | 同日仮名が既にある | ローカル・Engage双方を確認して連番で別名。元下書きのruns/historyを消さない |
+| B5 | 変換後にブロックを改稿 | 元TXTは自動更新されない旨を示し、TXTも見直してからplan・承認・push |

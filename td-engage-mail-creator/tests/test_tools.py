@@ -278,6 +278,39 @@ class ListShapeTests(unittest.TestCase):
 
 
 class DraftTests(unittest.TestCase):
+    def test_converted_html_without_source_html_preserves_metadata(self):
+        with tempfile.TemporaryDirectory() as folder:
+            original = beefree_resource()
+            original['data']['attributes']['htmlTemplate'] = None
+            snapshot = json.dumps(original, ensure_ascii=False)
+            out = Path(folder) / 'draft'
+            converted = '<html><body><p>{{profile.first_name}}の変換本文</p></body></html>'
+            report = extract.build_draft(original, out, 'Blocks Copy', 'WS', converted_html=converted)
+            self.assertEqual((out / 'email.html').read_text(), converted)
+            self.assertIn('preview_value: "{{profile.first_name}}"', (out / 'email.yaml').read_text())
+            self.assertTrue(any('approximately converted' in w for w in report['warnings']))
+            self.assertEqual(json.dumps(original, ensure_ascii=False), snapshot)
+
+    def test_converted_html_cannot_override_non_beefree_or_invalid_html(self):
+        with tempfile.TemporaryDirectory() as folder:
+            payload = beefree_resource()
+            payload['data']['attributes']['editorType'] = 'grapesjs'
+            with self.assertRaises(extract.ExtractionError):
+                extract.build_draft(payload, Path(folder) / 'no', 'New', 'WS', converted_html='<p>x</p>')
+            payload['data']['attributes']['editorType'] = 'beefree'
+            with self.assertRaises(extract.ExtractionError):
+                extract.build_draft(payload, Path(folder) / 'bad', 'New', 'WS', converted_html='not html')
+            self.assertFalse((Path(folder) / 'bad').exists())
+
+    def test_explicit_subject_override_for_empty_source_subject(self):
+        with tempfile.TemporaryDirectory() as folder:
+            payload = beefree_resource()
+            payload['data']['attributes']['subjectTemplate'] = ''
+            out = Path(folder) / 'draft'
+            extract.build_draft(payload, out, 'New', 'WS', subject_override='利用者が指定した件名')
+            self.assertIn('利用者が指定した件名', (out / 'email.yaml').read_text())
+            self.assertEqual(payload['data']['attributes']['subjectTemplate'], '')
+
     def test_draft_is_grapesjs_and_keeps_content(self):
         with tempfile.TemporaryDirectory() as folder:
             out = Path(folder) / 'draft'

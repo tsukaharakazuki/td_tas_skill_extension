@@ -175,7 +175,7 @@ def write_new(path, text):
         target.write(text)
 
 
-def build_draft(payload, output_dir, name, workspace):
+def build_draft(payload, output_dir, name, workspace, converted_html=None, subject_override=None):
     """Create a new grapesjs (HTML editor) template draft from a saved template resource.
 
     The draft is never pushed here. Writes only into a new/empty output_dir.
@@ -189,14 +189,24 @@ def build_draft(payload, output_dir, name, workspace):
     source_name = str(attrs.get("name") or "").strip()
     if name == source_name:
         raise ExtractionError("New name equals the source name. Push matches by name and would UPDATE the original template. Choose a different name.")
-    html, meta = extract_html(payload, "template")
-    subject = attrs.get("subjectTemplate")
+    # Converted HTML is rendered from a separate design.json; never alter the source response.
+    html_payload = payload
+    if converted_html is not None:
+        if attrs.get("editorType") != "beefree":
+            raise ExtractionError("--converted-html is only for an explicit Beefree block conversion.")
+        html_payload = {"data": {**data, "attributes": {**attrs, "htmlTemplate": converted_html}}}
+    html, meta = extract_html(html_payload, "template")
+    subject = subject_override if subject_override is not None else attrs.get("subjectTemplate")
     if not isinstance(subject, str) or not subject.strip():
         raise ExtractionError("subjectTemplate is missing or empty; set the subject explicitly before drafting.")
     preheader = attrs.get("preheaderTemplate")
     plaintext = attrs.get("plaintextTemplate") if isinstance(attrs.get("plaintextTemplate"), str) else ""
 
     warnings = []
+    if converted_html is not None:
+        warnings.append("Beefree was approximately converted to blocks; review conversion.json for mapping and lost styling.")
+    if preheader is not None and not isinstance(preheader, str):
+        raise ExtractionError("preheaderTemplate must be a string or null.")
     if subject != subject.strip():
         warnings.append("Subject has leading/trailing whitespace; kept as in the source. Trim it if unintended.")
     corpus = "\n".join([html, subject, preheader or "", plaintext])
@@ -361,6 +371,8 @@ def main(argv=None):
     draft.add_argument("--output-dir", required=True, type=Path)
     draft.add_argument("--name", required=True, help="New template name; must differ from the source name")
     draft.add_argument("--workspace", required=True, help="Destination workspace name (also pass --workspace to push)")
+    draft.add_argument("--converted-html", type=Path, help="HTML rendered from a Beefree block conversion; source is never modified")
+    draft.add_argument("--subject", help="Explicit user-provided subject, for a source with no subject")
 
     compare = commands.add_parser("compare", help="Compare a saved source with a re-fetched registered template")
     compare.add_argument("source", type=Path)
@@ -379,7 +391,9 @@ def main(argv=None):
             write_new(args.output, html)
             result["output"] = str(args.output)
         elif args.command == "draft":
-            result = build_draft(load_resource(args.response), args.output_dir, args.name, args.workspace)
+            converted = args.converted_html.read_text(encoding="utf-8") if args.converted_html else None
+            result = build_draft(load_resource(args.response), args.output_dir, args.name, args.workspace,
+                                 converted_html=converted, subject_override=args.subject)
         else:
             original = load_resource(args.original_current) if args.original_current else None
             ok, result, diff = compare_payloads(load_resource(args.source), load_resource(args.registered),

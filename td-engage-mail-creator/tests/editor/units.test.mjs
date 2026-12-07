@@ -17,6 +17,32 @@ test('YAML: 記号を含む件名を書いて読み戻せる', () => {
   assert.equal(readYamlFields('subject: abc # c\n').subject, 'abc');
 });
 
+test('Liquid: CSSの閉じ括弧とコメントは差し込みとして数えない', () => {
+  const html = '<head><style>@media(max-width:600px){.row{display:block}}</style></head><!-- }} {% if ignored %} --><p>配信停止</p>';
+  const issues = lintMail({ subject: 's', html, plaintext: 't' });
+  assert.ok(!issues.some((c) => c.code.startsWith('liquid')));
+  assert.ok(issues.some((c) => c.code === 'head-style'));
+});
+
+test('Liquid: scriptを差し込み検査から除いてもscript禁止は有効', () => {
+  const issues = lintMail({ subject: 's', html: '<script>if(a){if(b){x()}}; /* {% if a %} */</script>配信停止', plaintext: 't' });
+  assert.ok(!issues.some((c) => c.code.startsWith('liquid')));
+  assert.ok(issues.some((c) => c.code === 'script'));
+});
+
+test('Liquid: CSSとコメントの外の本物の本文・属性・TXTの壊れた差し込みは検知', () => {
+  const css = '<style>@media(x){a{color:red}}</style>';
+  for (const html of ['<p>{{ name</p>配信停止', '<a href="{{ url">配信停止</a>', '{% if a %}配信停止']) {
+    assert.ok(lintMail({ subject: 's', html: css + html, plaintext: 't' }).some((c) => c.code.startsWith('liquid')));
+  }
+  assert.ok(lintMail({ subject: 's', html: css + '配信停止', plaintext: '{{ x' }).some((c) => c.code === 'liquid-text'));
+});
+
+test('Liquid: 本文をHTMLから除かず、raw内のCSSも誤検知しない', () => {
+  const html = '{% if profile.a %}<style>@media(x){a{color:red}}</style>{% endif %}{% raw %}{{{% endraw %}<p>{{ profile.a }}</p>配信停止';
+  assert.ok(!lintMail({ subject: 's', html, plaintext: 't' }).some((c) => c.code.startsWith('liquid')));
+});
+
 test('sha: 空文字と null を同じとみなす', () => {
   assert.equal(sha({ subject: 'a', preheader: null, html: 'h', plaintext: null }), sha({ subject: 'a', preheader: '', html: 'h', plaintext: '' }));
 });
