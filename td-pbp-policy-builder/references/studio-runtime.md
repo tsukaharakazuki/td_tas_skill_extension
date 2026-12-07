@@ -15,6 +15,7 @@
 | 対話・設計書 | このSkillのファイル | 対象folderに配置したSkillのファイル |
 | JSON検証・XLSX | Python 3標準ライブラリ | Python 3実行・folderの読み書きが可能なら同じスクリプト。実機未検証 |
 | Google Sheets | 接続済みGoogle MCP | **その環境で利用可能な**Google連携を確認。WorkのMCP名を前提にしない |
+| 既存棚卸し | inventory_fetchは管理者資格情報でGETのみ。inventory_reportはsnapshotからオフライン | 同じスクリプト。安全な資格情報注入がなければ保存済みsnapshotの要約まで。実機未検証 |
 | API preview | Python、資格情報不要、オフライン | 同左 |
 | API preflight / apply | 管理者権限の安全なruntime資格情報 | 外向きHTTPSと安全に注入されたTD_API_KEYが必要。StudioのTD connector接続だけでは代用不可 |
 | 作成の承認 | チャット承認後にapproval記録 | 対象・SHAを提示し、実際のチャット返答後だけapproval記録 |

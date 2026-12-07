@@ -1,0 +1,41 @@
+{
+  "schema_version": 1,
+  "kind": "pbp_inventory",
+  "source": "sample",
+  "target": {"region":"ap01","account_id":"999999999"},
+  "collection": {"started_at":"2026-12-07T12:00:00+09:00","finished_at":"2026-12-07T12:01:00+09:00","inventory_status":"ok","policies_listed":4},
+  "policies": [
+    {
+      "id":"1001","account_id":"999999999","name":"架空サンプル_データ管理","description":"全DBと全ワークフローの管理を想定した、確認用の架空の例。","user_count":1,
+      "sections": {
+        "permissions":{"status":"ok","data":{"Databases":[{"operation":"manage"}],"WorkflowProject":[{"operation":"view"},{"operation":"run"},{"operation":"edit"}],"Authentications":[{"operation":"full"}],"Destinations":[{"operation":"restricted"}]}},
+        "column_permissions":{"status":"ok","data":[]},
+        "users":{"status":"ok","data":[{"user_id":"9001"}]}
+      }
+    },
+    {
+      "id":"1002","account_id":"999999999","name":"架空サンプル_分析","description":"分析用DBのQueryと列ハッシュ。実データ・実在IDではありません。","user_count":1,
+      "sections": {
+        "permissions":{"status":"ok","data":{"Databases":[{"operation":"query","ids":"2001"}]}},
+        "column_permissions":{"status":"ok","data":[{"tags":["sample_pii"],"masking":"hash","scope":{"type":"db","names":["sample_analytics"]}}]},
+        "users":{"status":"ok","data":[{"user_id":"9001"}]}
+      }
+    },
+    {
+      "id":"1003","account_id":"999999999","name":"架空サンプル_同一定義","description":"1002と同じ明示定義。割当0人でも削除可能とは判定しません。","user_count":0,
+      "sections": {
+        "permissions":{"status":"ok","data":{"Databases":[{"operation":"query","ids":"2001"}]}},
+        "column_permissions":{"status":"ok","data":[{"tags":["sample_pii"],"masking":"hash","scope":{"type":"db","names":["sample_analytics"]}}]},
+        "users":{"status":"ok","data":[]}
+      }
+    },
+    {
+      "id":"1004","account_id":"999999999","name":"架空サンプル_一部取得不能","description":"未知の権限と取得不能の項目を残すサンプル。権限なしとは扱いません。","user_count":null,
+      "sections": {
+        "permissions":{"status":"ok","data":{"FutureResource":[{"operation":"future_read","selector":"sample_only"}]}},
+        "column_permissions":{"status":"unavailable","error":"read_failed"},
+        "users":{"status":"unavailable","error":"read_failed"}
+      }
+    }
+  ]
+}
