@@ -96,3 +96,11 @@ Beefreeの保存済みHTMLを元に、HTMLエディタ版を別名で作成し�
 - `preview_engage_template` に `work/<名前>.yaml`（経路Bの下書き）を `file_path` で渡すこと。
 - 既存テンプレートの直接更新で、名指しの承認と利用中キャンペーンの読み取り確認を、実際の画面で通すこと。
 - 経路Aの未確認事項（3a・4 の DAM アップロード、ID 指定のプレビュー、Console での編集、メールクライアントでの表示）は、従来どおり未実施。
+
+## 6. 転用（reuse）と既定の型（2026-12-07 追補）
+
+- 既定: 型の指定がない新規はブロック型。`--mode blocks` と `--html-file` の同時指定は断る。
+- `reuse`: 保存済みの full JSON から、Python の `extract_email.py draft` を呼んで一時フォルダで下書きを完成させ、検証後に新規フォルダへ移す。既存の下書き・保存先は上書きしない。
+- 検証: Node 62件（既存45件＋reuse 17件）、Python 69件（manifest に `tests/editor/reuse.test.mjs` を登録）。いずれも成功。
+- 手元の確認（偽の tdx）: Beefree 相当の保存済み HTML と、Liquid・変数・TXT を含む取得データから `reuse` を実行。生成された editor.html に件名・preheader・本文・TXT が入り、`beefreeJson` は混入しないことを確認。元テンプレートは変更していない。
+- 未確認: 実際の Engage API での変数保存（fake-tdx は変数 API を模倣しない）、AI Studio での `python3` の有無と `reuse` の動作。

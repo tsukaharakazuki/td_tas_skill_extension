@@ -4,6 +4,7 @@
 //   node me.mjs open    --workspace <WS> --name <テンプレート名> [--force]
 //   node me.mjs new     --workspace <WS> --name <テンプレート名> [--subject <件名>] [--mode blocks|html] [--html-file <path>] [--force]
 //                       （既定はブロック型。--html-file を付けると HTML 型）
+//   node me.mjs reuse   --source <保存済み full JSON> --workspace <WS> --name <元と異なる新しい名前>
 //   node me.mjs import  --file <下書き名>.mail.json [--force]
 //   node me.mjs editor  --draft <下書き名>          （AI が work/・design.json を直した後、エディタを作り直す）
 //   node me.mjs mode    --draft <下書き名> --to <blocks|html> [--force]
@@ -14,7 +15,7 @@
 //
 // 下書きは --base で指定したフォルダ（既定は実行したフォルダ）の mail-edit/ に置く。Skill では --base に案件フォルダ（CASE_DIR）を渡す。
 import path from 'node:path';
-import { openDraft, newDraft, importPackage, rebuildEditor, listDrafts, setMode } from './lib/drafts.mjs';
+import { openDraft, newDraft, reuseDraft, importPackage, rebuildEditor, listDrafts, setMode } from './lib/drafts.mjs';
 import { makePlan, push, rollback } from './lib/publish.mjs';
 import { planMarkdown, resultMarkdown, rollbackMarkdown, writeMd } from './lib/report.mjs';
 
@@ -43,6 +44,7 @@ function printOpened(r, verb) {
 const commands = {
   open(base, o) { need(o, 'workspace', 'name'); printOpened(openDraft(base, o), '下書きを作りました'); },
   new(base, o) { need(o, 'workspace', 'name'); printOpened(newDraft(base, o), '新規の下書きを作りました'); },
+  reuse(base, o) { need(o, 'source', 'workspace', 'name'); printOpened(reuseDraft(base, o), '流用して別名の新規下書きを作りました'); },
   import(base, o) {
     need(o, 'file');
     const r = importPackage(base, o);
@@ -91,7 +93,7 @@ const commands = {
 
 try {
   const { cmd, opt } = parseArgs(process.argv.slice(2));
-  if (!commands[cmd]) throw new Error(`使い方: node me.mjs <open|new|import|editor|mode|list|plan|push|rollback> ...（先頭のコメントを参照）`);
+  if (!commands[cmd]) throw new Error(`使い方: node me.mjs <open|new|reuse|import|editor|mode|list|plan|push|rollback> ...（先頭のコメントを参照）`);
   if (opt.run) opt.run = path.resolve(opt.run);
   commands[cmd](path.resolve(opt.base || '.'), opt);
 } catch (e) {
