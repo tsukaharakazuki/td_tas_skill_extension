@@ -1,5 +1,6 @@
 # Files to deploy into <workspace>/.claude/skills/td-engage-mail-creator/ (paths relative to this skill folder).
 # tests/test_tools.py checks that this list matches the deployable files exactly.
+# The Node.js editor tests (tests/editor/) are listed here too; run them with: node --test tests/editor/*.test.mjs
 SKILL.md
 SETUP.md
 setup/CLAUDE.block.md
@@ -8,12 +9,35 @@ references/source-and-migration.md
 references/template-and-qa.md
 references/registration.md
 references/dam-images.md
+references/editor.md
+references/editor-spec.md
+references/editor-blocks.md
+references/editor-ai-studio.md
 scripts/extract_email.py
 scripts/check_email.py
 scripts/check_image.py
 scripts/new_case.py
 scripts/setup_workspace.py
+scripts/me.mjs
+scripts/lib/blocks.mjs
+scripts/lib/checks.mjs
+scripts/lib/design.mjs
+scripts/lib/diff.mjs
+scripts/lib/draft.mjs
+scripts/lib/drafts.mjs
+scripts/lib/editor.mjs
+scripts/lib/publish.mjs
+scripts/lib/report.mjs
+scripts/lib/tdx.mjs
+assets/block-editor.html
+assets/block-editor.js
+assets/editor.html
+assets/starter.html
 templates/email.yaml
 templates/email.html
 templates/email.txt
 tests/test_tools.py
+tests/editor/blocks.test.mjs
+tests/editor/flow.test.mjs
+tests/editor/units.test.mjs
+tests/editor/fake-tdx.mjs

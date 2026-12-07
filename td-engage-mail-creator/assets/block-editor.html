@@ -1,0 +1,235 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>メール編集（ブロック）</title>
+<style>
+:root {
+  --bg: #f3f4f6; --panel: #ffffff; --line: #d9dce1; --line-strong: #b9bec7;
+  --ink: #1d2430; --ink-sub: #5b6472; --accent: #1a5cd6; --accent-ink: #ffffff; --accent-soft: #e8effc;
+  --err: #b42318; --err-soft: #fdecea; --warn: #8a5a00; --warn-soft: #fff4dc; --info: #5b6472; --info-soft: #eef0f3;
+  --ok: #17703c; --canvas: #e5e7eb; --backdrop: rgba(20, 24, 32, .35);
+  --font: "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Noto Sans JP", "Yu Gothic UI", "Meiryo", sans-serif;
+  --mono: "JetBrains Mono", "SFMono-Regular", "Menlo", "Consolas", "Noto Sans Mono CJK JP", monospace;
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html, body { margin: 0; height: 100%; }
+body { font: 13px/1.5 var(--font); color: var(--ink); background: var(--bg); display: flex; flex-direction: column; }
+svg.i { width: 16px; height: 16px; stroke: currentColor; fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; flex: none; }
+header, .meta { display: flex; align-items: center; gap: 8px; padding: 8px 16px; background: var(--panel); border-bottom: 1px solid var(--line); }
+header h1 { font-size: 15px; margin: 0 4px 0 0; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 26vw; }
+.chip { font-size: 11px; color: var(--ink-sub); border: 1px solid var(--line); border-radius: 3px; padding: 1px 6px; white-space: nowrap; }
+.state { font-size: 12px; color: var(--ink-sub); white-space: nowrap; }
+header { flex-wrap: wrap; row-gap: 6px; }
+.state.dirty { color: var(--warn); font-weight: 700; }
+.spacer { flex: 1; }
+button { font: inherit; display: inline-flex; align-items: center; gap: 6px; padding: 6px 10px; border-radius: 4px; border: 1px solid var(--line-strong); background: var(--panel); color: var(--ink); cursor: pointer; white-space: nowrap; }
+button:hover { border-color: var(--ink-sub); }
+button:disabled { opacity: .45; cursor: default; }
+button:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+button.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); font-weight: 700; }
+button.icon { padding: 6px; }
+button[aria-pressed="true"] { background: var(--accent-soft); border-color: var(--accent); color: var(--accent); }
+button.danger { color: var(--err); }
+.meta label { display: flex; align-items: center; gap: 6px; font-weight: 700; font-size: 12px; white-space: nowrap; }
+.meta label.grow { flex: 1; }
+.meta input { flex: 1; min-width: 120px; }
+input[type=text], input[type=number], select, textarea { font: inherit; padding: 5px 8px; border: 1px solid var(--line-strong); border-radius: 4px; background: var(--panel); color: var(--ink); width: 100%; }
+textarea { resize: vertical; min-height: 72px; line-height: 1.55; }
+textarea.code { font: 12px/1.55 var(--mono); min-height: 140px; }
+main { flex: 1; display: grid; grid-template-columns: 196px minmax(0, 1fr) 320px; min-height: 0; }
+aside, section.panel { background: var(--panel); overflow: auto; padding: 12px; }
+aside { border-right: 1px solid var(--line); }
+section.panel { border-left: 1px solid var(--line); }
+h2 { font-size: 12px; margin: 0 0 8px; color: var(--ink-sub); font-weight: 700; }
+.palette { display: grid; gap: 4px; margin-bottom: 16px; }
+.palette button { justify-content: flex-start; width: 100%; cursor: grab; }
+.stage { display: flex; flex-direction: column; min-height: 0; }
+.stage .bar { display: flex; gap: 6px; padding: 8px 12px; align-items: center; border-bottom: 1px solid var(--line); background: var(--panel); }
+.scroll { flex: 1; overflow: auto; background: var(--canvas); padding: 16px; display: flex; justify-content: center; }
+#canvas { width: 600px; max-width: 100%; transition: width .15s; align-self: flex-start; }
+.field { display: grid; gap: 3px; margin-bottom: 10px; font-size: 12px; font-weight: 700; }
+.field .hint { font-weight: 400; color: var(--ink-sub); }
+.field.check { display: flex; align-items: center; gap: 6px; }
+.field.check input { width: auto; }
+.colorrow { display: flex; gap: 6px; align-items: center; }
+.colorrow input[type=color] { width: 36px; height: 30px; padding: 0; border: 1px solid var(--line-strong); border-radius: 4px; background: none; }
+.items { display: grid; gap: 8px; }
+.item { border: 1px solid var(--line); border-radius: 4px; padding: 8px; }
+.item .row { display: flex; gap: 4px; justify-content: flex-end; margin-bottom: 6px; align-items: center; }
+.item .row span { flex: 1; font-weight: 700; }
+.actions { display: flex; gap: 4px; flex-wrap: wrap; margin: 0 0 12px; }
+.empty { color: var(--ink-sub); font-size: 12px; }
+/* 狭い表示（AI Studio の右の欄）でも編集欄を潰さないよう、高さに上限を付けて中でスクロールする */
+footer { background: var(--panel); border-top: 1px solid var(--line); padding: 6px 16px; display: flex; flex-wrap: wrap; gap: 6px 16px; align-items: flex-start; font-size: 12px; color: var(--ink-sub); max-height: 32vh; overflow-y: auto; }
+.checks { flex: 1; max-height: 92px; overflow: auto; display: grid; gap: 3px; margin: 0; padding: 0; list-style: none; }
+.checks li { display: flex; gap: 8px; align-items: flex-start; padding: 3px 8px; border-radius: 4px; font-size: 12px; }
+.checks li.error { background: var(--err-soft); color: var(--err); }
+.checks li.warn { background: var(--warn-soft); color: var(--warn); }
+.checks li.info { background: var(--info-soft); color: var(--info); }
+.checks li.ok { color: var(--ok); }
+.steps { margin: 0; padding: 0; list-style: none; display: grid; gap: 2px; counter-reset: s; min-width: 280px; }
+.steps li { counter-increment: s; }
+.checks { flex: 1 1 320px; }
+.guide { flex: 1 1 520px; min-width: 0; }
+.alt { margin: 6px 0 0; }
+.nostore { margin: 0 0 6px; font-weight: 700; color: var(--warn, #8a5a00); }
+.steps li::before { content: counter(s) ". "; font-weight: 700; color: var(--accent); }
+footer strong { color: var(--warn); display: block; }
+dialog { border: 1px solid var(--line-strong); border-radius: 6px; padding: 16px; width: min(760px, 92vw); color: var(--ink); }
+dialog::backdrop { background: var(--backdrop); }
+dialog h2 { font-size: 14px; color: var(--ink); }
+dialog p { margin: 0 0 8px; color: var(--ink-sub); }
+dialog textarea { height: 320px; }
+dialog .bar { display: flex; gap: 8px; margin-top: 8px; align-items: center; }
+.toast { position: fixed; right: 16px; bottom: 120px; background: var(--ink); color: var(--accent-ink); padding: 8px 12px; border-radius: 4px; font-size: 12px; opacity: 0; transition: opacity .2s; pointer-events: none; max-width: 520px; }
+.toast.on { opacity: 1; }
+.restore { display: none; background: var(--warn-soft); color: var(--warn); padding: 6px 16px; font-size: 12px; gap: 8px; align-items: center; }
+.restore.on { display: flex; }
+/* AI Studio の右の欄など狭い表示: 列を詰め、さらに狭いときは縦に並べてページ全体をスクロールする */
+@media (max-width: 1000px) {
+  main { grid-template-columns: 132px minmax(0, 1fr) 240px; }
+  aside, section.panel { padding: 8px; }
+  .stage .bar .empty { display: none; }
+  .steps { display: flex; flex-wrap: wrap; gap: 2px 14px; }
+  .checks, .guide { flex-basis: 100%; }
+}
+@media (max-width: 760px) {
+  html, body { height: auto; }
+  main { display: block; }
+  .meta { flex-wrap: wrap; }
+  .meta label.grow { flex-basis: 100%; }
+  aside { border-right: 0; border-bottom: 1px solid var(--line); }
+  .palette { grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); }
+  .scroll { height: 60vh; flex: none; }
+  section.panel { border-left: 0; border-top: 1px solid var(--line); }
+  footer { max-height: none; }
+  .guide { flex-basis: 100%; }
+  .steps { min-width: 0; display: grid; }
+  header h1 { max-width: 60vw; }
+}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-download" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" x2="12" y1="15" y2="3"/></symbol>
+  <symbol id="i-copy" viewBox="0 0 24 24"><rect width="14" height="14" x="8" y="8" rx="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/></symbol>
+  <symbol id="i-undo" viewBox="0 0 24 24"><path d="M3 7v6h6"/><path d="M21 17a9 9 0 0 0-9-9 9 9 0 0 0-6 2.3L3 13"/></symbol>
+  <symbol id="i-redo" viewBox="0 0 24 24"><path d="M21 7v6h-6"/><path d="M3 17a9 9 0 0 1 9-9 9 9 0 0 1 6 2.3l3 2.7"/></symbol>
+  <symbol id="i-monitor" viewBox="0 0 24 24"><rect width="20" height="14" x="2" y="3" rx="2"/><line x1="8" x2="16" y1="21" y2="21"/><line x1="12" x2="12" y1="17" y2="21"/></symbol>
+  <symbol id="i-phone" viewBox="0 0 24 24"><rect width="14" height="20" x="5" y="2" rx="2"/><path d="M12 18h.01"/></symbol>
+  <symbol id="i-file" viewBox="0 0 24 24"><path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/></symbol>
+  <symbol id="i-code" viewBox="0 0 24 24"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></symbol>
+  <symbol id="i-text" viewBox="0 0 24 24"><path d="M17 6.1H3"/><path d="M21 12.1H3"/><path d="M15.1 18H3"/></symbol>
+  <symbol id="i-up" viewBox="0 0 24 24"><path d="m5 12 7-7 7 7"/><path d="M12 19V5"/></symbol>
+  <symbol id="i-down" viewBox="0 0 24 24"><path d="M12 5v14"/><path d="m19 12-7 7-7-7"/></symbol>
+  <symbol id="i-trash" viewBox="0 0 24 24"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/></symbol>
+  <symbol id="i-plus" viewBox="0 0 24 24"><path d="M5 12h14"/><path d="M12 5v14"/></symbol>
+  <symbol id="i-settings" viewBox="0 0 24 24"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/></symbol>
+  <symbol id="i-alert" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><line x1="12" x2="12" y1="8" y2="12"/><line x1="12" x2="12.01" y1="16" y2="16"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"/></symbol>
+  <symbol id="b-header" viewBox="0 0 24 24"><rect width="18" height="18" x="3" y="3" rx="2"/><path d="M3 9h18"/></symbol>
+  <symbol id="b-heading" viewBox="0 0 24 24"><path d="M6 12h12"/><path d="M6 20V4"/><path d="M18 20V4"/></symbol>
+  <symbol id="b-text" viewBox="0 0 24 24"><path d="M13 4v16"/><path d="M17 4v16"/><path d="M19 4H9.5a4.5 4.5 0 0 0 0 9H13"/></symbol>
+  <symbol id="b-image" viewBox="0 0 24 24"><rect width="18" height="18" x="3" y="3" rx="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.1-3.1a2 2 0 0 0-2.8 0L6 21"/></symbol>
+  <symbol id="b-button" viewBox="0 0 24 24"><rect width="20" height="12" x="2" y="6" rx="2"/><path d="M8 12h8"/></symbol>
+  <symbol id="b-divider" viewBox="0 0 24 24"><path d="M5 12h14"/></symbol>
+  <symbol id="b-spacer" viewBox="0 0 24 24"><polyline points="8 18 12 22 16 18"/><polyline points="8 6 12 2 16 6"/><line x1="12" x2="12" y1="2" y2="22"/></symbol>
+  <symbol id="b-products" viewBox="0 0 24 24"><rect width="7" height="7" x="3" y="3" rx="1"/><rect width="7" height="7" x="14" y="3" rx="1"/><rect width="7" height="7" x="14" y="14" rx="1"/><rect width="7" height="7" x="3" y="14" rx="1"/></symbol>
+  <symbol id="b-coupon" viewBox="0 0 24 24"><path d="M2 9a3 3 0 0 1 0 6v2a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-2a3 3 0 0 1 0-6V7a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2Z"/><path d="M13 5v2"/><path d="M13 17v2"/><path d="M13 11v2"/></symbol>
+  <symbol id="b-footer" viewBox="0 0 24 24"><rect width="18" height="18" x="3" y="3" rx="2"/><path d="M3 15h18"/></symbol>
+  <symbol id="b-html" viewBox="0 0 24 24"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></symbol>
+</svg>
+
+<header>
+  <h1 id="title">メール編集</h1>
+  <span class="chip" id="ws"></span>
+  <span class="chip" id="kind"></span>
+  <span class="state" id="state" role="status">変更なし</span>
+  <span class="spacer"></span>
+  <button type="button" class="icon" id="btn-undo" aria-label="元に戻す（Ctrl+Z）" title="元に戻す（Ctrl+Z）"><svg class="i"><use href="#i-undo"/></svg></button>
+  <button type="button" class="icon" id="btn-redo" aria-label="やり直す（Ctrl+Shift+Z）" title="やり直す（Ctrl+Shift+Z）"><svg class="i"><use href="#i-redo"/></svg></button>
+  <button type="button" id="btn-text"><svg class="i"><use href="#i-text"/></svg>テキスト版</button>
+  <button type="button" id="btn-html"><svg class="i"><use href="#i-code"/></svg>HTML</button>
+  <button type="button" id="btn-show"><svg class="i"><use href="#i-file"/></svg>保存用テキスト</button>
+  <button type="button" class="primary" id="btn-copy" title="チャットに貼って送る内容（取り込みの依頼文つき）をコピーします"><svg class="i"><use href="#i-copy"/></svg>push 用にコピー</button>
+  <button type="button" id="btn-dl"><svg class="i"><use href="#i-download"/></svg>保存ファイルをダウンロード</button>
+</header>
+<div class="meta">
+  <label class="grow">件名 <input type="text" id="subject" autocomplete="off"></label>
+  <label class="grow">プレヘッダー <input type="text" id="preheader" autocomplete="off" placeholder="受信一覧で件名の後ろに出る文（220 文字まで）"></label>
+</div>
+<div class="restore" id="restore" role="alert">
+  <svg class="i"><use href="#i-alert"/></svg><span>前回この画面で編集していた内容が残っています。</span>
+  <button type="button" id="btn-restore">その内容に戻す</button><button type="button" id="btn-discard">破棄する</button>
+</div>
+
+<main>
+  <aside aria-label="ブロックの追加">
+    <h2>ブロックを追加</h2>
+    <div class="palette" id="palette"></div>
+    <h2>全体</h2>
+    <button type="button" id="btn-settings" style="width:100%;justify-content:flex-start"><svg class="i"><use href="#i-settings"/></svg>全体の設定</button>
+  </aside>
+  <div class="stage">
+    <div class="bar">
+      <span class="empty">ブロックをクリックで選び、右の欄で中身を入れます。並べ替えは右の欄の「上へ」「下へ」、追加は左の一覧をクリック（どちらもドラッグでも可）。</span>
+      <span class="spacer"></span>
+      <button type="button" id="pv-pc" aria-pressed="true"><svg class="i"><use href="#i-monitor"/></svg>PC</button>
+      <button type="button" id="pv-sp" aria-pressed="false"><svg class="i"><use href="#i-phone"/></svg>スマホ</button>
+    </div>
+    <div class="scroll" id="scroll"><div id="canvas" aria-label="メールの見た目"></div></div>
+  </div>
+  <section class="panel" id="panel" aria-label="設定"></section>
+</main>
+
+<footer>
+  <ul class="checks" id="checks"></ul>
+  <div class="guide">
+    <p class="nostore" id="nostore" hidden>この画面では自動保存ができません。チャットに貼って送るまで、この画面を閉じないでください（閉じると編集が消えます）。</p>
+    <ol class="steps">
+      <li>ブロックを並べて中身を入れる</li>
+      <li>「push 用にコピー」を押し、チャットに貼ってそのまま送る（依頼文も一緒にコピーされます）</li>
+      <li>出てきた表と見た目（preview-after.html）を確かめて「OK」と返す（それまで Engage は変わりません）</li>
+      <li>続けて直すときは「エディタを作り直して開いて」と頼む（取り込んだ内容から始まります）</li>
+    </ol>
+    <p class="alt" id="alt-note">「push 用にコピー」が効かないときは「保存用テキスト」から手でコピーしてください。手元のブラウザでは「保存ファイルをダウンロード」して作業フォルダに置き、「<span id="hint-name"></span>を取り込んで、反映計画の表を出して」と送ることもできます。</p>
+  </div>
+</footer>
+
+<dialog id="dlg">
+  <h2>保存用テキスト</h2>
+  <p>「push 用にコピー」が効かないときは、下の欄を全部選んでコピーし、チャットに貼ってそのまま送ってください（先頭の 1 行が取り込みの依頼文です）。</p>
+  <textarea id="dlg-text" class="code" readonly spellcheck="false"></textarea>
+  <div class="bar"><span class="spacer"></span><button type="button" id="dlg-close">閉じる</button></div>
+</dialog>
+<dialog id="dlg-plain">
+  <h2>テキスト版</h2>
+  <p>HTML を表示できないメールソフトで出る内容です。ふだんはブロックから自動で作ります。手で直すと、以後ブロックを変えてもテキスト版は自動で変わりません。</p>
+  <label class="field check"><input type="checkbox" id="plain-manual"> テキスト版を手で直す</label>
+  <textarea id="plain-text" class="code" spellcheck="false"></textarea>
+  <div class="bar"><span class="spacer"></span><button type="button" id="plain-close">閉じる</button></div>
+</dialog>
+<dialog id="dlg-html">
+  <h2>HTML（自動で作られたもの・読み取り専用）</h2>
+  <textarea id="html-text" class="code" readonly spellcheck="false"></textarea>
+  <div class="bar"><span class="spacer"></span><button type="button" id="html-close">閉じる</button></div>
+</dialog>
+<dialog id="ask">
+  <h2>確認</h2>
+  <p id="ask-text"></p>
+  <div class="bar"><span class="spacer"></span><button type="button" id="ask-no">やめる</button><button type="button" class="primary" id="ask-yes">続ける</button></div>
+</dialog>
+<div class="toast" id="toast" role="status"></div>
+
+<script>
+"use strict";
+var DATA = "__DATA__";
+/*__LINT__*/
+/*__BLOCKS__*/
+/*__APP__*/
+</script>
+</body>
+</html>

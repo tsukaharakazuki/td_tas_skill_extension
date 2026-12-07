@@ -1,0 +1,233 @@
+// 下書きを作る・取り込む・一覧する（Engage には書き込まない）
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { ROOT, sha, stamp, slugOf, draftDir, readJson, writeJson, readWork, writeWork, createWork, baseShaOf } from './draft.mjs';
+import { showTemplate, pullTemplate } from './tdx.mjs';
+import { buildEditor } from './editor.mjs';
+import { summarize } from './diff.mjs';
+import { contentSum } from './checks.mjs';
+import { defaultDesign } from './blocks.mjs';
+import { hasDesign, renderInto, renderedContent, assertDesign, syncFromDesign, syncProblem, remoteDesign, dropDesign, editState, readDesign } from './design.mjs';
+
+const here = path.dirname(fileURLToPath(import.meta.url));
+const STARTER = path.join(here, '..', '..', 'assets', 'starter.html');
+
+function assertEditable(remote) {
+  if (remote.editorType === 'beefree') {
+    throw new Error(`「${remote.name}」は Beefree（ビジュアルエディタ）のテンプレートです。tdx の push は Beefree の設計データを持たないため、このスキルでは編集しません（画面で編集してください）。`);
+  }
+}
+
+// 未 push の編集が残っている下書きは、--force なしでは作り直さない
+function guardExisting(dir, { force, workspace, name }) {
+  const file = path.join(dir, 'draft.json');
+  if (!fs.existsSync(file)) return;
+  const draft = readJson(file);
+  if (draft.templateName !== name || draft.workspace !== workspace) {
+    throw new Error(`下書きフォルダ「${draft.slug}」は、別のテンプレート（${draft.workspace} / ${draft.templateName}）が使っています。先にそちらを片付けるか、名前を変えてください。`);
+  }
+  if (force) return;
+  const now = sha(readWork(path.join(dir, 'work')).content);
+  if (now !== baseShaOf(draft) || (draft.mode === 'blocks' && syncProblem(dir))) {
+    throw new Error(`下書き「${draft.slug}」に、まだ push していない編集があります。作り直すとその編集は消えます（runs/ の記録は残ります）。作り直すなら --force を付けてください。`);
+  }
+}
+
+// 作り直すとき、直前の work/（ブロック型なら design.json も）を history/ に退避する
+function backupWork(dir, label) {
+  const work = path.join(dir, 'work');
+  if (!fs.existsSync(work)) return null;
+  const dest = path.join(dir, 'history', `${stamp()}-${label}`);
+  fs.mkdirSync(path.dirname(dest), { recursive: true });
+  fs.cpSync(work, dest, { recursive: true });
+  if (hasDesign(dir)) fs.copyFileSync(path.join(dir, 'design.json'), path.join(dest, 'design.json'));
+  return dest;
+}
+
+// 新しい work/ ができてから、古い work/ を history/ に退避して入れ替える（途中で失敗しても work/ が消えない）
+function swapWork(dir, fresh, label) {
+  backupWork(dir, label);
+  fs.rmSync(path.join(dir, 'work'), { recursive: true, force: true });
+  fs.renameSync(fresh, path.join(dir, 'work'));
+}
+
+export function openDraft(base, { workspace, name, force }) {
+  const remote = showTemplate(workspace, name);
+  if (!remote) throw new Error(`ワークスペース「${workspace}」にテンプレート「${name}」が見つかりません。新しく作るなら new を使ってください。`);
+  assertEditable(remote);
+  const slug = slugOf(name);
+  const dir = path.join(base, ROOT, slug);
+  guardExisting(dir, { force, workspace, name });
+  const fresh = path.join(dir, `.work-${stamp()}`);
+  try {
+    pullTemplate(workspace, name, fresh);
+    readWork(fresh);
+  } catch (e) {
+    fs.rmSync(fresh, { recursive: true, force: true });
+    throw e;
+  }
+  swapWork(dir, fresh, 'before-open');
+  const pulled = readWork(path.join(dir, 'work')).content;
+  const notes = sha(pulled) === sha(remote.content) ? [] : ['取得の途中で Engage 側が変わった可能性があります。もう一度 open してください。'];
+  // このスキルのブロック型で push した版のままなら、ブロック型で開く（それ以外は HTML 型）
+  const design = remoteDesign(dir, sha(remote.content));
+  const ref = { id: remote.id, updatedAt: remote.updatedAt, sha: sha(remote.content) };
+  if (design) {
+    const local = renderInto(dir, design, pulled);
+    ref.localSha = sha(local);
+    notes.push('このスキルのブロック型で作った版なので、ブロック型のエディタで開きます。');
+  } else {
+    dropDesign(dir, path.join(dir, 'history', `${stamp()}-before-open-design`));
+  }
+  writeJson(path.join(dir, 'draft.json'), { slug, workspace, templateName: name, mode: design ? 'blocks' : 'html', openedAt: new Date().toISOString(), remote: ref });
+  return { slug, dir, mode: design ? 'blocks' : 'html', editor: buildEditor(dir).path, notes };
+}
+
+export function newDraft(base, { workspace, name, subject, htmlFile, mode, force }) {
+  if (showTemplate(workspace, name)) throw new Error(`「${name}」は既にあります。編集するなら open を使ってください。`);
+  const slug = slugOf(name);
+  const dir = path.join(base, ROOT, slug);
+  guardExisting(dir, { force, workspace, name });
+  if (fs.existsSync(path.join(dir, 'draft.json')) && !force) throw new Error(`下書き「${slug}」が既にあります。作り直すなら --force を付けてください。`);
+  if (mode && !['blocks', 'html'].includes(mode)) throw new Error('--mode は blocks か html を指定してください。');
+  const kind = htmlFile || mode === 'html' ? 'html' : 'blocks';
+  const html = kind === 'html' ? fs.readFileSync(htmlFile || STARTER, 'utf8') : '';
+  const fresh = path.join(dir, `.work-${stamp()}`);
+  createWork(fresh, { workspace, name, subject: subject || name, html, plaintext: '' });
+  swapWork(dir, fresh, 'before-new');
+  dropDesign(dir, null);
+  fs.rmSync(path.join(dir, 'design-remote.json'), { force: true });
+  if (kind === 'blocks') renderInto(dir, defaultDesign());
+  writeJson(path.join(dir, 'draft.json'), { slug, workspace, templateName: name, mode: kind, openedAt: new Date().toISOString(), remote: null });
+  return { slug, dir, mode: kind, editor: buildEditor(dir).path, notes: [] };
+}
+
+function validatePackage(pkg) {
+  if (!pkg || pkg.format !== 'engage-mail-edit/1') throw new Error('保存ファイルの形式が違います（format: engage-mail-edit/1 ではありません）。');
+  const c = pkg.content || {};
+  const str = (v) => typeof v === 'string';
+  if (!str(pkg.slug) || !str(c.subject) || !str(c.html) || !(c.preheader === null || str(c.preheader)) || !(c.plaintext === null || str(c.plaintext))) {
+    throw new Error('保存ファイルの中身が足りません（slug / subject / html / preheader / plaintext）。');
+  }
+  if (pkg.slug !== slugOf(String(pkg.templateName || ''))) throw new Error('保存ファイルの下書き名とテンプレート名が合いません。');
+  if (pkg.contentSum !== contentSum(c)) {
+    throw new Error('保存ファイルの中身が、エディタで保存した時と違います（コピーや貼り付けの途中で欠けた・変わった可能性があります）。コピーした内容はまだ残っているので、チャットにもう一度貼って送ってください（エディタを開き直すと、編集前の内容に戻ることがあります）。ダウンロードした保存ファイルなら、作り直してください。');
+  }
+  return { subject: c.subject, preheader: c.preheader === '' ? null : c.preheader, html: c.html, plaintext: c.plaintext ?? '' };
+}
+
+// ブロック型の保存ファイル: 設計データから作り直した本文が、保存ファイルの本文と一致するか
+function checkBlocksPackage(pkg, draft, content) {
+  const blocks = pkg.mode === 'blocks';
+  if (draft.mode === 'blocks' && !blocks) throw new Error('この下書きはブロック型です。HTML 型のエディタの保存ファイルは取り込めません。HTML のまま進めるなら、先に `mode --draft <下書き名> --to html` で切り替えてください。');
+  if (draft.mode !== 'blocks' && blocks) throw new Error('この下書きは HTML 型です。ブロック型のエディタの保存ファイルは取り込めません（下書きの型が保存ファイルを作った後に変わっています）。');
+  if (!blocks) return;
+  assertDesign(pkg.design);
+  const expected = renderedContent(pkg.design, content);
+  if (expected.html !== content.html || (expected.plaintext || '') !== (content.plaintext || '')) {
+    throw new Error('保存ファイルの本文が、設計データから作ったものと一致しません（エディタの版が違うか、保存ファイルが手で直されています）。まず、コピーした内容をもう一度貼って送ってください。それでも止まるときは、`editor --draft` で作り直したエディタで直し、もう一度「push 用にコピー」して貼ってください。');
+  }
+}
+
+// エディタの「コピー」は先頭に取り込みの依頼文を付けるので、最初の { から最後の } までを保存ファイルとして読む。
+// 中身の欠け・変化は contentSum で見つける。前置きは依頼文程度の長さだけ認める
+export function parsePackageText(raw) {
+  const text = raw.replace(/^\uFEFF/, '');
+  const start = text.indexOf('{');
+  const end = text.lastIndexOf('}');
+  if (start < 0 || end < start) throw new Error('保存ファイルの形式が違います（JSON が見つかりません）。');
+  if (start > 200 || text.length - end - 1 > 200) throw new Error('保存ファイルの前後に余計な文が付いています。エディタで「push 用にコピー」した内容を、前後に文を足さずに貼って送ってください。');
+  try { return JSON.parse(text.slice(start, end + 1)); } catch (e) {
+    throw new Error('保存ファイルを読めません（貼り付けの途中で欠けたか、前後に足した文に { や } が含まれている可能性があります）。コピーした内容を、前後に文を足さずにもう一度貼って送ってください。');
+  }
+}
+
+// エディタの保存ファイル（<下書き名>.mail.json）を work/ に取り込む
+export function importPackage(base, { file, force }) {
+  const pkg = parsePackageText(fs.readFileSync(file, 'utf8'));
+  const content = validatePackage(pkg);
+  const dir = draftDir(base, pkg.slug);
+  const draft = readJson(path.join(dir, 'draft.json'));
+  if (pkg.workspace !== draft.workspace || pkg.templateName !== draft.templateName) {
+    throw new Error(`保存ファイルの宛先（${pkg.workspace} / ${pkg.templateName}）が下書き（${draft.workspace} / ${draft.templateName}）と違います。`);
+  }
+  const before = readWork(path.join(dir, 'work')).content;
+  // 同じエディタの画面で直して保存し直した場合（前回の取り込みと同じ画面から作られ、その後に下書きが変わっていない）は続けて取り込める
+  const last = draft.lastImport;
+  const sameSession = last && pkg.baseSha === last.baseSha && sha(before) === last.resultSha;
+  if (pkg.baseSha !== sha(before) && !sameSession && !force) {
+    throw new Error('エディタを開いた後に、下書きが別の方法で変わっています（AI が直した、別の画面の保存ファイルを取り込んだ等）。取り込むと、その変更は消えます。AI は自分の判断で --force を付けず、ユーザーに選んでもらってください: (a) `editor --draft` でエディタを作り直し、開き直して編集し直す (b) 置き換えてよければ --force で取り込む（置き換え前は history/ に残ります）。');
+  }
+  if (draft.mode === 'blocks' && syncProblem(dir) && !force) {
+    throw new Error('エディタを開いた後に、design.json が直されています（AI が直した等）。取り込むと、その変更は消えます。AI は自分の判断で --force を付けず、ユーザーに選んでもらってください: (a) `editor --draft` でエディタを作り直して編集し直す (b) 置き換えてよければ --force で取り込む。');
+  }
+  checkBlocksPackage(pkg, draft, content);
+  const backup = backupWork(dir, 'before-import');
+  if (draft.mode === 'blocks') renderInto(dir, pkg.design, content);
+  else writeWork(path.join(dir, 'work'), content);
+  const resultSha = sha(readWork(path.join(dir, 'work')).content);
+  writeJson(path.join(dir, 'draft.json'), { ...readJson(path.join(dir, 'draft.json')), lastImport: { baseSha: pkg.baseSha, resultSha, at: new Date().toISOString() } });
+  buildEditor(dir);
+  return { slug: pkg.slug, dir, backup, diff: summarize(before, content) };
+}
+
+// AI が work/（ブロック型なら design.json）を直した後に、エディタを作り直す
+export function rebuildEditor(base, { slug }) {
+  const dir = draftDir(base, slug);
+  const draft = readJson(path.join(dir, 'draft.json'));
+  let rerendered = false;
+  if (draft.mode === 'blocks') {
+    const before = backupWork(dir, 'before-rerender');
+    rerendered = syncFromDesign(dir);
+    if (!rerendered && before) fs.rmSync(before, { recursive: true, force: true });
+  }
+  return { slug, dir, rerendered, editor: buildEditor(dir).path };
+}
+
+// 下書きの型を切り替える。blocks → html は設計データを history/ に退避して HTML のまま続ける。
+// html → blocks は今の HTML を捨てて雛形から作り直すので --force が要る。
+export function setMode(base, { slug, to, force }) {
+  if (!['blocks', 'html'].includes(to)) throw new Error('--to は blocks か html を指定してください。');
+  const dir = draftDir(base, slug);
+  const draft = readJson(path.join(dir, 'draft.json'));
+  if ((draft.mode || 'html') === to) return { slug, dir, changed: false, editor: buildEditor(dir).path };
+  if (to === 'html' && hasDesign(dir) && syncProblem(dir)) {
+    const st = editState(dir);
+    if (st.designChanged && st.workChanged) throw new Error('design.json と work/ の HTML・テキスト版の両方が直されています。どちらを残すか決めてから切り替えてください（design.json を残すなら work/ を history/ から戻して `editor`、HTML を残すなら design.json を元に戻す）。');
+  }
+  if (to === 'blocks' && !force) throw new Error('ブロック型に切り替えると、今の HTML は使わず雛形から作り直します（今の HTML は history/ に残ります）。よければ --force を付けてください。');
+  const backup = backupWork(dir, `before-mode-${to}`);
+  if (to === 'html') {
+    // design.json だけが直されていれば、それを反映した HTML で HTML 型に移る
+    if (hasDesign(dir) && syncProblem(dir) && !editState(dir).workChanged) renderInto(dir, readDesign(dir));
+    dropDesign(dir, null);
+  } else {
+    renderInto(dir, defaultDesign());
+  }
+  writeJson(path.join(dir, 'draft.json'), { ...draft, mode: to });
+  return { slug, dir, changed: true, backup, editor: buildEditor(dir).path };
+}
+
+export function listDrafts(base) {
+  const root = path.join(base, ROOT);
+  if (!fs.existsSync(root)) return [];
+  return fs.readdirSync(root).filter((d) => fs.existsSync(path.join(root, d, 'draft.json'))).map((d) => {
+    const dir = path.join(root, d);
+    let draft; let now; let pending;
+    try {
+      draft = readJson(path.join(dir, 'draft.json'));
+      now = sha(readWork(path.join(dir, 'work')).content);
+      pending = draft.mode === 'blocks' && Boolean(syncProblem(dir));
+    } catch (e) {
+      return { slug: d, workspace: '-', templateName: '-', kind: '-', state: `壊れています（${e.message.split('\n')[0]}）`, lastPush: null };
+    }
+    return {
+      slug: d, workspace: draft.workspace, templateName: draft.templateName,
+      kind: `${draft.remote ? '既存' : '新規'}・${draft.mode === 'blocks' ? 'ブロック型' : 'HTML 型'}`,
+      state: pending ? '設計データの反映待ち（editor で作り直す）'
+        : (draft.remote && now === baseShaOf(draft) ? '未編集（Engage と同じ）' : '編集あり（未 push）'),
+      lastPush: draft.lastPush || null,
+    };
+  });
+}

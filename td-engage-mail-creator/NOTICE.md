@@ -8,3 +8,5 @@
 - 配布物には顧客のメール本文、実環境レスポンス、認証情報、個別workspace設定を含めないでください。
 
 作成支援: Treasure Work
+
+- エディタ経路（`scripts/me.mjs`・`scripts/lib/`・`assets/`・`references/editor-*.md`・`tests/editor/`）は、利用者から提供された `engage-mail-editor`（2026-12-06 版）を統合したもの。統合時に、保存先を案件フォルダ配下に変え、既存テンプレートの直接更新に対する確認を追加した。提供元の条件は、配布者が確認すること。
