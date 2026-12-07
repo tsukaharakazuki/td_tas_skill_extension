@@ -65,7 +65,7 @@
 ```
 kindは `database`, `workflow`, `authentication`, `audience`, `folder`, `llm_project`, `column_tag`, `audience_column` 等。workflowは正式project名をnameへ、tagは正式タグ文字列をidへ、audience_columnは正式identifierをidへ記録する。
 
-`verified:true`は確認できた場合のみ設定。API clientはアカウントをライブ確認するが、全対象resourceのIDを自動再解決しない。証拠は**事前のread-only棚卸し記録**。この区別を利用者に伝える。
+`verified:true`は確認できた場合のみ設定。Studioでは既存のログイン済みAdmin接続からread-onlyで確認し、キー発行や既知情報の再入力を要求しない。clientはアカウントをライブ確認するが、全対象resourceのIDを自動再解決しない。証拠は**事前のread-only棚卸し記録**。この区別を利用者に伝える。
 
 ### assignments（割当案）
 

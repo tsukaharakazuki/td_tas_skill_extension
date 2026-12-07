@@ -13,6 +13,16 @@
 
 PBPカテゴリとそこから派生する権限・可視性・タグ・実行主体の重要ページを対象にした。関連する一般製品機能・第三者サービス・全画像の詳細まで再帰的に全取得したという意味ではない。資料間の差異、未取得・対象外は分野別資料に残し、実環境の既定値や有効化状態を確認済みとは扱わない。
 
+## Studio SSO・ログイン済みAdminの標準前提
+
+- [SSO Login — Web](https://docs.treasure.ai/products/ai-studio/security/sso-login#web)：既存TDアカウントのSSO、OAuth 2.0 Authorization Code + PKCE。WebのURLでregionが決まる。通常のログインに別APIキー管理は不要。
+- [Credentials Never Enter the Sandbox](https://docs.treasure.ai/products/ai-studio/security#credentials-never-enter-the-sandbox)：tdxはplatformが用意したplaceholderを送り、実トークンはネットワーク境界で置換される。実資格情報は読まない。
+- [Access Control](https://docs.treasure.ai/products/ai-studio/security/access-control)：既存の利用者権限がデータアクセスに適用される。StudioのOrganization AdminロールはTD Adminと区別する。
+- [TD connector](https://docs.treasure.ai/products/ai-studio/connections/treasure-data)：既存接続を利用し、コネクタ側のpolicy制限を尊重する。SSOログインと個別コネクタの認可を混同しない。
+- [tdx raw APIの安全制限](https://tdx.treasure.ai/guide/api-command-safety)：無効のraw APIをAIが有効化しない。操作不足を別SDK・curl等で迂回しない。
+
+このSkillでは「対象TDに接続済み・実行ユーザーはAdmin」を運用前提とする。認証済み操作の不足とログイン不足は区別し、キー発行を通常フローにしない。
+
 ## ポリシーの一般管理
 
 - [About Policies and Permissions](https://docs.treasure.ai/products/control-panel/security/policies)：Policiesは購入済みアカウント向け。Account Owner / Administratorが定義・管理し、一人に複数ポリシーを割当可能。

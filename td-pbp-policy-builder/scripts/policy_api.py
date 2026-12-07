@@ -20,6 +20,9 @@ import urllib.request
 
 # Required for execution with `python3 -I /absolute/path/policy_api.py`.
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+# The lazy Studio adapter imports these types; keep one PolicyError class in CLI mode.
+if __name__ == '__main__':
+    sys.modules.setdefault('policy_api', sys.modules[__name__])
 from pbp_model import load_plan, plan_digest, validate_plan
 
 
@@ -61,7 +64,21 @@ class NoRedirect(urllib.request.HTTPRedirectHandler):
         raise PolicyError("API redirects are refused; no redirect was followed.")
 
 
+def create_client(region, auth_mode="studio"):
+    """Use the existing Studio session by default; never fall back to a real key."""
+    if auth_mode == "studio":
+        from studio_session import StudioSessionClient
+        return StudioSessionClient(region)
+    if auth_mode == "api-key":
+        return APIClient(region)
+    raise PolicyError("Unsupported authentication mode; no credential discovery was attempted.")
+
+
 class APIClient:
+    """Explicit opt-in REST transport for non-Studio environments only."""
+    supports_writes = True
+    supports_columns = True
+
     def __init__(self, region):
         if region not in HOSTS:
             raise PolicyError("Unsupported region; stopped before network access.")
@@ -208,8 +225,11 @@ def inspect_account(client, plan):
         permissions_object(client.request("GET", POLICIES + "/" + sample + "/permissions"))
         probes["permissions"] = "verified"
         if any("column_permissions" in role for role in plan["roles"]):
-            column_list(client.request("GET", POLICIES + "/" + sample + "/column_permissions"))
-            probes["column_permissions"] = "verified"
+            if getattr(client, "supports_columns", True):
+                column_list(client.request("GET", POLICIES + "/" + sample + "/column_permissions"))
+                probes["column_permissions"] = "verified"
+            else:
+                probes["column_permissions"] = "unavailable_from_structured_session_cli"
     elif any("column_permissions" in role for role in plan["roles"]):
         probes["column_permissions"] = "not_probed_no_existing_policy"
     return {
@@ -368,10 +388,12 @@ def verify_configuration(client, role, policy_id):
             raise PolicyError("Column permissions verification failed; stopped without assigning users.")
 
 
-def apply(plan, digest, receipt_path, approval):
+def apply(plan, digest, receipt_path, approval, auth_mode="studio"):
+    client = create_client(plan["target"]["region"], auth_mode)
+    if not getattr(client, "supports_writes", False):
+        raise PolicyError("The current Studio structured CLI has no policy-create operation. Use an available authorized native PBP tool after approval, or keep the reviewed design; no API key setup or raw API enablement is requested.")
     receipt = Receipt(receipt_path, plan, digest, approval)
     try:
-        client = APIClient(plan["target"]["region"])
         inventory = inspect_account(client, plan)
         receipt.data["existing_policy_names"] = inventory["existing_policy_names"]
         receipt.data["schema_probes"] = inventory["schema_probes"]
@@ -437,7 +459,7 @@ class SafeArgumentParser(argparse.ArgumentParser):
         # argparse normally echoes unknown argument values, which could include
         # a mistakenly supplied API key. Never interpolate its diagnostic.
         self.print_usage(sys.stderr)
-        self.exit(2, "Error: Invalid command arguments. Use --help; API keys are accepted only through a secure TD_API_KEY runtime environment, never chat or CLI.\n")
+        self.exit(2, "Error: Invalid command arguments. Default mode uses the existing Studio session, with no API-key setup. Secrets are never accepted as arguments; optional api-key mode reads only a secure TD_API_KEY runtime environment.\n")
 
 
 def parser():
@@ -446,6 +468,8 @@ def parser():
     for name in ("preview", "preflight", "apply"):
         command = commands.add_parser(name, allow_abbrev=False)
         command.add_argument("--plan", required=True)
+        command.add_argument("--auth", choices=("studio", "api-key"), default="studio",
+                             help="Default studio uses the existing login. api-key is an explicit non-Studio alternative; never auto-selected.")
         if name == "apply":
             command.add_argument("--approved-sha256", required=True)
             command.add_argument("--confirm-account", required=True)
@@ -466,8 +490,10 @@ def main(argv=None):
         if args.command == "preview":
             output = preview(plan)
         elif args.command == "preflight":
-            output = inspect_account(APIClient(plan["target"]["region"]), plan)
-            output.update({"status": "read_only_preflight_passed", "plan_sha256": digest, "users_attached": 0})
+            output = inspect_account(create_client(plan["target"]["region"], args.auth), plan)
+            partial = any(str(v).startswith('unavailable') for v in output['schema_probes'].values())
+            output.update({"status": "read_only_preflight_partial" if partial else "read_only_preflight_passed",
+                           "auth_mode": args.auth, "plan_sha256": digest, "users_attached": 0})
         else:
             if args.approved_sha256 != digest:
                 raise PolicyError("Approved SHA-256 does not exactly match this plan; no network requests were made.")
@@ -479,7 +505,7 @@ def main(argv=None):
             else:
                 confirm_human(plan, digest)
                 approval = {"method": "interactive_terminal", "confirmed_at": now()}
-            output = apply(plan, digest, args.receipt, approval)
+            output = apply(plan, digest, args.receipt, approval, auth_mode=args.auth)
         print(json.dumps(output, ensure_ascii=False, sort_keys=True, indent=2, allow_nan=False))
         return 0
     except PolicyError as error:

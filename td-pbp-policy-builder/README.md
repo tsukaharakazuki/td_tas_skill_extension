@@ -10,13 +10,21 @@ Treasure DataのPBP（Policies and Permissions）を、非エンジニアのマ�
 
 設計の段階ではTDの権限を変更しません。既存ポリシーの変更・削除、利用者への割当、ワークフローや配信の実行は行いません。
 
+## 標準の利用前提
+
+**Treasure AI Studio Webで、対象TDへSSOログイン・接続済み、実行ユーザーはAdmin。** [SSO Loginの公式説明](https://docs.treasure.ai/products/ai-studio/security/sso-login#web)に基づき、通常は既存の認証済みツール・tdxを使います。ログイン・Admin確認・APIキー発行を最初から要求しません。対象account / regionは現在の接続から確認し、曖昧な場合だけ質問します。
+
+- 既存の読み取りとpreflightは既定の `--auth studio`。別の資格情報へ自動fallbackせず、プロファイル・siteも変えません。
+- 作成は、承認後にStudioで公開されているPBPツールを使います。現在のtdx構造化コマンドだけでは作成・列設定が不足するため、専用操作がなければ設計書までで停止します。
+- 実トークンはsandbox外で管理されます。認証ファイル・Cookie等から資格情報を抽出しません。
+
 ## 導入
 
 - `SKILL.md` を入口にしてください。**Treasure AI Studio**では、対象work folderの `$WORKSPACE_ROOT/.claude/skills/td-pbp-policy-builder/` にフォルダ一式を配置します。Treasure Workのローカル版は `~/.treasure-work/.claude/skills/td-pbp-policy-builder/` です。ローカルの配置だけではStudioに共有されません。
 - 案件出力は `$WORKSPACE_ROOT/pbp-cases/<案件名>-<YYYYMMDD>/` へ保存します。実行先ごとのツール・認証の前提は [studio-runtime.md](references/studio-runtime.md) を参照してください。AI Studio実機テストは別環境で実施予定です。
 - リージョンは[公式Treasure Console URLs](https://docs.treasure.ai/apis/endpoints/endpoints#treasure-console-urls)に従い `us01` / `eu01` / `ap02` / `ap01`（日本の公式別名 `co.jp`）。標準/v5 Console URLとAPIホストの対応は `assets/regions.json` に収録しています。非公式の `jp01` は使用しません。
 - スクリプトは Python 3 の標準ライブラリだけで動きます（追加のインストールは不要）。
-- APIで既存の読み取りや作成を行う場合は、管理者（Owner / Administrator）の APIキーを `TD_API_KEY` として安全な実行環境に設定します。会話やファイルには書かないでください。保存済みinventory JSONの整理や設計・Excel出力にはキーは不要です。
+- Studio外の別環境でのみ、管理者が明示的に選ぶ `--auth api-key` の互換方式を残しています。安全に設定済みのTD_API_KEYを使うのはこの場合だけで、Studio標準の要件ではありません。保存済みJSONの整理や設計・Excel出力もキー不要です。
 
 ## 動作確認（通信なし）
 
@@ -30,7 +38,7 @@ python3 -I -B scripts/export_workbook.py --plan examples/sample-plan.json --outp
 ## 既存ポリシーの状況をまとめる
 
 ```bash
-# 対象アカウントを確定し、安全な実行環境に資格情報が設定済みの場合のみ（GETのみ）
+# Studioでログイン済みAdminの接続をそのまま使用（既定 --auth studio、読み取りのみ）
 python3 -I -B "$SKILL_DIR/scripts/inventory_fetch.py" --region ap01 \
   --account-id "<対象アカウントID>" --output "$CASE/inventory-v1.json"
 # 保存済みJSONからオフラインでレポートを生成（出力ディレクトリは新規）
@@ -48,7 +56,8 @@ python3 -I -B "$SKILL_DIR/scripts/inventory_report.py" \
 |---|---|
 | `SKILL.md` | 対話の手順（入口） |
 | `references/inventory.md` | 既存棚卸しの収集範囲、要約、未取得・判定限界 |
-| `scripts/inventory_fetch.py` / `inventory_report.py` | GET収集とオフラインの日本語要約・8タブExcel |
+| `scripts/studio_session.py` | 既存ログインのtdx構造化コマンド読取adapter（キー抽出なし） |
+| `scripts/inventory_fetch.py` / `inventory_report.py` | 認証済みセッションで収集し、オフラインで日本語要約・8タブExcel |
 | `examples/sample-inventory.json` | 架空の既存設定4件のサンプル |
 | `references/interview-use-cases.md` | ユースケースA〜Kのヒアリングと受入試験 |
 | `references/plan-and-export.md` | 設計JSONの仕様、Excel、Googleスプレッドシート |
