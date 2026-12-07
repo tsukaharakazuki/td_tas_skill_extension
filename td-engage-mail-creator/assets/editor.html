@@ -1,0 +1,357 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>メール編集</title>
+<style>
+:root {
+  --bg: #f3f4f6; --panel: #ffffff; --line: #d9dce1; --line-strong: #b9bec7;
+  --ink: #1d2430; --ink-sub: #5b6472; --accent: #1a5cd6; --accent-ink: #ffffff; --accent-soft: #e8effc;
+  --err: #b42318; --err-soft: #fdecea; --warn: #8a5a00; --warn-soft: #fff4dc; --info: #5b6472; --info-soft: #eef0f3;
+  --ok: #17703c; --canvas: #e5e7eb; --backdrop: rgba(20, 24, 32, .35);
+  --font: "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Noto Sans JP", "Yu Gothic UI", "Meiryo", sans-serif;
+  --mono: "JetBrains Mono", "SFMono-Regular", "Menlo", "Consolas", "Noto Sans Mono CJK JP", monospace;
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html, body { margin: 0; height: 100%; }
+body { font: 13px/1.5 var(--font); color: var(--ink); background: var(--bg); display: flex; flex-direction: column; }
+svg.i { width: 16px; height: 16px; stroke: currentColor; fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; flex: none; }
+header { display: flex; flex-wrap: wrap; row-gap: 6px; align-items: center; gap: 12px; padding: 10px 16px; background: var(--panel); border-bottom: 1px solid var(--line); }
+header h1 { font-size: 15px; margin: 0; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.chip { font-size: 11px; color: var(--ink-sub); border: 1px solid var(--line); border-radius: 3px; padding: 1px 6px; white-space: nowrap; }
+.state { font-size: 12px; color: var(--ink-sub); white-space: nowrap; }
+.state.dirty { color: var(--warn); font-weight: 700; }
+.spacer { flex: 1; }
+button { font: inherit; display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px; border-radius: 4px; border: 1px solid var(--line-strong); background: var(--panel); color: var(--ink); cursor: pointer; white-space: nowrap; }
+button:hover { border-color: var(--ink-sub); }
+button:focus-visible, input:focus-visible, textarea:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+button.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); font-weight: 700; }
+button.primary:hover { filter: brightness(1.08); }
+button[aria-pressed="true"] { background: var(--accent-soft); border-color: var(--accent); color: var(--accent); }
+main { flex: 1; display: grid; grid-template-columns: minmax(380px, 1fr) minmax(420px, 1fr); min-height: 0; }
+.col { display: flex; flex-direction: column; min-height: 0; padding: 12px 16px; gap: 10px; }
+.col + .col { border-left: 1px solid var(--line); }
+label.f { display: grid; gap: 3px; font-weight: 700; font-size: 12px; }
+label.f .lh { display: flex; gap: 8px; align-items: baseline; }
+label.f span.cnt { font-weight: 400; color: var(--ink-sub); }
+input[type=text] { font: inherit; padding: 6px 8px; border: 1px solid var(--line-strong); border-radius: 4px; background: var(--panel); width: 100%; }
+.tabs { display: flex; gap: 0; border-bottom: 1px solid var(--line); }
+.tabs button { border: none; border-bottom: 2px solid transparent; border-radius: 0; background: none; padding: 6px 12px; color: var(--ink-sub); }
+.tabs button[aria-selected="true"] { color: var(--accent); border-bottom-color: var(--accent); font-weight: 700; }
+.tabs .spacer { flex: 1; }
+textarea { flex: 1; min-height: 200px; font: 12px/1.55 var(--mono); padding: 8px; border: 1px solid var(--line-strong); border-radius: 4px; resize: none; background: var(--panel); color: var(--ink); tab-size: 2; }
+.bar { display: flex; align-items: center; gap: 8px; }
+.bar .t { font-weight: 700; font-size: 12px; }
+.frame-wrap { flex: 1; min-height: 240px; background: var(--canvas); border: 1px solid var(--line); border-radius: 4px; overflow: auto; display: flex; justify-content: center; }
+iframe.pv { border: 0; background: var(--panel); height: 100%; min-height: 600px; width: 100%; transition: width .15s; }
+.checks { max-height: 30%; overflow: auto; display: grid; gap: 4px; margin: 0; padding: 0; list-style: none; }
+.checks li { display: flex; gap: 8px; align-items: flex-start; padding: 5px 8px; border-radius: 4px; font-size: 12px; }
+.checks li.error { background: var(--err-soft); color: var(--err); }
+.checks li.warn { background: var(--warn-soft); color: var(--warn); }
+.checks li.info { background: var(--info-soft); color: var(--info); }
+.checks li.ok { color: var(--ok); }
+/* 狭い表示（AI Studio の右の欄）でも編集欄を潰さないよう、高さに上限を付けて中でスクロールする */
+footer { background: var(--panel); border-top: 1px solid var(--line); padding: 8px 16px; display: flex; gap: 4px 16px; align-items: center; font-size: 12px; color: var(--ink-sub); flex-wrap: wrap; max-height: 32vh; overflow-y: auto; }
+footer ol { display: flex; flex-wrap: wrap; gap: 2px 16px; margin: 0; padding: 0; list-style: none; counter-reset: s; flex-basis: 100%; }
+footer ol li { counter-increment: s; }
+footer strong { color: var(--warn); flex-basis: 100%; }
+footer strong[hidden] { display: none; }
+footer span { flex-basis: 100%; }
+footer ol li::before { content: counter(s); display: inline-grid; place-items: center; width: 18px; height: 18px; margin-right: 6px; border-radius: 50%; background: var(--accent-soft); color: var(--accent); font-weight: 700; font-size: 11px; }
+dialog { border: 1px solid var(--line-strong); border-radius: 6px; padding: 16px; width: min(720px, 92vw); color: var(--ink); }
+dialog::backdrop { background: var(--backdrop); }
+dialog h2 { font-size: 14px; margin: 0 0 8px; }
+dialog p { margin: 0 0 8px; color: var(--ink-sub); }
+dialog textarea { width: 100%; height: 260px; }
+.toast { position: fixed; right: 16px; bottom: 56px; background: var(--ink); color: var(--accent-ink); padding: 8px 12px; border-radius: 4px; font-size: 12px; opacity: 0; transition: opacity .2s; pointer-events: none; }
+.toast.on { opacity: 1; }
+.restore { display: none; background: var(--warn-soft); color: var(--warn); padding: 6px 16px; font-size: 12px; gap: 8px; align-items: center; }
+.restore.on { display: flex; }
+/* AI Studio の右の欄など狭い表示: 編集とプレビューを縦に並べてページ全体をスクロールする */
+@media (max-width: 820px) {
+  html, body { height: auto; }
+  main { display: block; }
+  .col + .col { border-left: 0; border-top: 1px solid var(--line); }
+  #html, #plaintext { height: 50vh; flex: none; }
+  .frame-wrap { height: 60vh; flex: none; }
+  footer { max-height: none; }
+  footer ol { display: grid; }
+}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-download" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" x2="12" y1="15" y2="3"/></symbol>
+  <symbol id="i-copy" viewBox="0 0 24 24"><rect width="14" height="14" x="8" y="8" rx="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/></symbol>
+  <symbol id="i-undo" viewBox="0 0 24 24"><path d="M3 7v6h6"/><path d="M21 17a9 9 0 0 0-9-9 9 9 0 0 0-6 2.3L3 13"/></symbol>
+  <symbol id="i-monitor" viewBox="0 0 24 24"><rect width="20" height="14" x="2" y="3" rx="2"/><line x1="8" x2="16" y1="21" y2="21"/><line x1="12" x2="12" y1="17" y2="21"/></symbol>
+  <symbol id="i-phone" viewBox="0 0 24 24"><rect width="14" height="20" x="5" y="2" rx="2"/><path d="M12 18h.01"/></symbol>
+  <symbol id="i-wand" viewBox="0 0 24 24"><path d="m21.64 3.64-1.28-1.28a1.21 1.21 0 0 0-1.72 0L2.36 18.64a1.21 1.21 0 0 0 0 1.72l1.28 1.28a1.2 1.2 0 0 0 1.72 0L21.64 5.36a1.2 1.2 0 0 0 0-1.72"/><path d="m14 7 3 3"/></symbol>
+  <symbol id="i-alert" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><line x1="12" x2="12" y1="8" y2="12"/><line x1="12" x2="12.01" y1="16" y2="16"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"/></symbol>
+  <symbol id="i-file" viewBox="0 0 24 24"><path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/></symbol>
+</svg>
+
+<header>
+  <h1 id="title">メール編集</h1>
+  <span class="chip" id="ws"></span>
+  <span class="chip" id="kind"></span>
+  <span class="state" id="state" role="status">変更なし</span>
+  <span class="spacer"></span>
+  <button type="button" id="btn-reset"><svg class="i"><use href="#i-undo"/></svg>開いた時に戻す</button>
+  <button type="button" id="btn-show"><svg class="i"><use href="#i-file"/></svg>保存用テキスト</button>
+  <button type="button" class="primary" id="btn-copy" title="チャットに貼って送る内容（取り込みの依頼文つき）をコピーします"><svg class="i"><use href="#i-copy"/></svg>push 用にコピー</button>
+  <button type="button" id="btn-dl"><svg class="i"><use href="#i-download"/></svg>保存ファイルをダウンロード</button>
+</header>
+<div class="restore" id="restore" role="alert">
+  <svg class="i"><use href="#i-alert"/></svg><span>前回この画面で編集していた内容が残っています。</span>
+  <button type="button" id="btn-restore">その内容に戻す</button><button type="button" id="btn-discard">破棄する</button>
+</div>
+
+<main>
+  <section class="col" aria-label="編集">
+    <label class="f"><span class="lh">件名 <span class="cnt" id="cnt-subject"></span></span><input type="text" id="subject" autocomplete="off"></label>
+    <label class="f"><span class="lh">プレヘッダー（受信一覧で件名の後ろに出る文） <span class="cnt" id="cnt-preheader"></span></span><input type="text" id="preheader" autocomplete="off"></label>
+    <div class="tabs" role="tablist">
+      <button type="button" role="tab" id="tab-html" aria-selected="true" aria-controls="html">HTML</button>
+      <button type="button" role="tab" id="tab-text" aria-selected="false" aria-controls="plaintext">テキスト版</button>
+      <span class="spacer"></span>
+      <button type="button" id="btn-gen" hidden><svg class="i"><use href="#i-wand"/></svg>HTML から作る</button>
+    </div>
+    <textarea id="html" spellcheck="false" aria-labelledby="tab-html"></textarea>
+    <textarea id="plaintext" spellcheck="false" aria-labelledby="tab-text" hidden></textarea>
+  </section>
+  <section class="col" aria-label="プレビューとチェック">
+    <div class="bar">
+      <span class="t">プレビュー</span><span class="spacer"></span>
+      <button type="button" id="pv-pc" aria-pressed="true"><svg class="i"><use href="#i-monitor"/></svg>PC</button>
+      <button type="button" id="pv-sp" aria-pressed="false"><svg class="i"><use href="#i-phone"/></svg>スマホ</button>
+    </div>
+    <div class="frame-wrap"><iframe class="pv" id="pv" sandbox="" title="メールのプレビュー"></iframe></div>
+    <div class="bar"><span class="t">チェック</span></div>
+    <ul class="checks" id="checks"></ul>
+  </section>
+</main>
+
+<footer>
+  <strong id="nostore" hidden>この画面では自動保存ができません。チャットに貼って送るまで、この画面を閉じないでください（閉じると編集が消えます）。</strong>
+  <ol>
+    <li>ここで編集する</li>
+    <li>「push 用にコピー」を押し、チャットに貼ってそのまま送る（依頼文も一緒にコピーされます）</li>
+    <li>出てきた表と見た目（preview-after.html）を確かめて「OK」と返す（それまで Engage は変わりません）</li>
+    <li>続けて直すときは「エディタを作り直して開いて」と頼む（取り込んだ内容から始まります）</li>
+  </ol>
+  <span id="alt-note">「push 用にコピー」が効かないときは「保存用テキスト」から手でコピーしてください。手元のブラウザでは「保存ファイルをダウンロード」して作業フォルダに置き、「<span id="hint-name"></span>を取り込んで、反映計画の表を出して」と送ることもできます。</span>
+  <span>差し込み（{{ }}）はプレビューでは置き換わりません。</span>
+</footer>
+
+<dialog id="dlg">
+  <h2>保存用テキスト</h2>
+  <p>「push 用にコピー」が効かないときは、下の欄を全部選んでコピーし、チャットに貼ってそのまま送ってください（先頭の 1 行が取り込みの依頼文です）。</p>
+  <textarea id="dlg-text" readonly spellcheck="false"></textarea>
+  <div class="bar" style="margin-top:8px"><span class="spacer"></span><button type="button" id="dlg-close">閉じる</button></div>
+</dialog>
+<dialog id="ask">
+  <h2>確認</h2>
+  <p id="ask-text"></p>
+  <div class="bar" style="margin-top:8px"><span class="spacer"></span><button type="button" id="ask-no">やめる</button><button type="button" class="primary" id="ask-yes">続ける</button></div>
+</dialog>
+<div class="toast" id="toast" role="status"></div>
+
+<script>
+"use strict";
+var DATA = "__DATA__";
+/*__LINT__*/
+
+var $ = function (id) { return document.getElementById(id); };
+var fields = ["subject", "preheader", "html", "plaintext"];
+var initial = DATA.content;
+var storeKey = "engage-mail-edit:" + DATA.slug + ":" + DATA.baseSha;
+
+// 入力欄は改行を LF にそろえてしまうので、元の本文が CRLF なら書き出すときに CRLF に戻す
+// （開いただけで「変更あり」にならないようにする）
+var eol = {};
+["html", "plaintext"].forEach(function (k) { eol[k] = /\r\n/.test(initial[k] || "") ? "\r\n" : "\n"; });
+function area(k) { var v = $(k).value; return eol[k] === "\r\n" ? v.replace(/\r?\n/g, "\r\n") : v; }
+function current() {
+  return {
+    subject: $("subject").value,
+    preheader: $("preheader").value === "" ? null : $("preheader").value,
+    html: area("html"),
+    plaintext: area("plaintext")
+  };
+}
+function setContent(c) {
+  $("subject").value = c.subject || "";
+  $("preheader").value = c.preheader || "";
+  $("html").value = c.html || "";
+  $("plaintext").value = c.plaintext || "";
+  refresh(true);
+}
+function isDirty() {
+  var c = current();
+  return fields.some(function (k) { return (c[k] || "") !== (initial[k] || ""); });
+}
+function packageText() {
+  var c = current();
+  return JSON.stringify({
+    format: "engage-mail-edit/1", slug: DATA.slug, workspace: DATA.workspace, templateName: DATA.templateName,
+    baseSha: DATA.baseSha, savedAt: new Date().toISOString(), contentSum: contentSum(c), content: c
+  }, null, 2);
+}
+function fileName() { return DATA.slug + ".mail.json"; }
+
+var timer = null;
+function refresh(now) {
+  var dirty = isDirty();
+  $("state").textContent = dirty ? "開いた時から変更あり" : "変更なし";
+  $("state").className = "state" + (dirty ? " dirty" : "");
+  $("cnt-subject").textContent = $("subject").value.length + " 文字";
+  $("cnt-preheader").textContent = $("preheader").value.length + " / 220 文字";
+  clearTimeout(timer);
+  timer = setTimeout(function () {
+    $("pv").srcdoc = $("html").value;
+    renderChecks(lintMail(current()));
+    try { if (dirty) localStorage.setItem(storeKey, JSON.stringify(current())); } catch (e) { $("nostore").hidden = false; /* 容量超過なども含め、自動保存できないことを画面に出す */ }
+  }, now ? 0 : 300);
+}
+function renderChecks(list) {
+  var ul = $("checks"); ul.textContent = "";
+  var label = { error: "要修正", warn: "注意", info: "参考" };
+  if (!list.length) list = [{ level: "ok", text: "問題は見つかりませんでした。" }];
+  list.forEach(function (c) {
+    var li = document.createElement("li"); li.className = c.level;
+    li.innerHTML = '<svg class="i" aria-hidden="true"><use href="#' + (c.level === "ok" ? "i-check" : "i-alert") + '"/></svg>';
+    var s = document.createElement("span");
+    s.textContent = (label[c.level] ? label[c.level] + ": " : "") + c.text;
+    li.appendChild(s); ul.appendChild(li);
+  });
+}
+// sandbox で allow-modals が無いと confirm() は黙って false を返すので、画面内のダイアログで聞く
+function ask(text, onYes) {
+  var d = $("ask"); $("ask-text").textContent = text;
+  $("ask-yes").onclick = function () { closeDlg(d); onYes(); };
+  $("ask-no").onclick = function () { closeDlg(d); };
+  if (d.showModal) d.showModal(); else d.setAttribute("open", "");
+}
+function closeDlg(d) { if (d.close) d.close(); else d.removeAttribute("open"); }
+function toast(msg) {
+  var t = $("toast"); t.textContent = msg; t.classList.add("on");
+  setTimeout(function () { t.classList.remove("on"); }, 6000);
+}
+
+// HTML からテキスト版を作る（リンクは「文言 (URL)」、ブロック要素で改行）
+function htmlToText(html) {
+  var doc = new DOMParser().parseFromString(html, "text/html");
+  Array.prototype.forEach.call(doc.querySelectorAll("style,script,head,title"), function (n) { n.remove(); });
+  Array.prototype.forEach.call(doc.querySelectorAll("a[href]"), function (a) {
+    var href = a.getAttribute("href"), t = a.textContent.trim();
+    if (href && !/^#/.test(href) && t !== href) a.textContent = (t ? t + " " : "") + "(" + href + ")";
+  });
+  Array.prototype.forEach.call(doc.querySelectorAll("br"), function (n) { n.replaceWith("\n"); });
+  Array.prototype.forEach.call(doc.querySelectorAll("p,div,tr,h1,h2,h3,h4,li,table"), function (n) { n.append("\n"); });
+  return (doc.body ? doc.body.textContent : "").split("\n").map(function (l) { return l.replace(/[ \t ]+/g, " ").trim(); })
+    .join("\n").replace(/\n{3,}/g, "\n\n").trim() + "\n";
+}
+
+// 「コピー」と「保存用テキスト」は先頭に依頼文を付ける（貼って送るだけで取り込みと反映計画の依頼になる）。取り込み側は最初の { から読む
+var REQUEST_LINE = "この内容を取り込んで、反映計画の表を出して";
+function pasteText() { return REQUEST_LINE + "\n\n" + packageText(); }
+function copyText(force) {
+  var errors = lintMail(current()).filter(function (c) { return c.level === "error"; });
+  if (errors.length && force !== true) { ask("要修正のチェックが " + errors.length + " 件あります（このまま送ると push の前の確認で止まります）。このままコピーしますか？", function () { copyText(true); }); return; }
+  var text = pasteText();
+  var fallback = function () {
+    var ta = document.createElement("textarea"); ta.value = text; document.body.appendChild(ta); ta.select();
+    var ok = false; try { ok = document.execCommand("copy"); } catch (e) { ok = false; }
+    ta.remove(); return ok;
+  };
+  var done = function (ok) { toast(ok ? "コピーしました。チャットの入力欄に貼って、そのまま送ってください（取り込みの依頼文も入っています）。" : "コピーできませんでした。「保存用テキスト」の欄を全部選んでコピーし、チャットに貼って送ってください。"); if (!ok) openDialog(); };
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    navigator.clipboard.writeText(text).then(function () { done(true); }, function () { done(fallback()); });
+  } else { done(fallback()); }
+}
+function openDialog() {
+  $("dlg-text").value = pasteText();
+  if ($("dlg").showModal) $("dlg").showModal(); else $("dlg").setAttribute("open", "");
+  $("dlg-text").select();
+}
+function download(force) {
+  if (IN_PREVIEW) { toast(PREVIEW_DL_MSG); return; }
+  var errors = lintMail(current()).filter(function (c) { return c.level === "error"; });
+  if (errors.length && !force) { ask("要修正のチェックが " + errors.length + " 件あります（このままでは push の前の確認で止まります）。このまま保存ファイルを作りますか？", function () { download(true); }); return; }
+  var blob = new Blob([packageText()], { type: "application/json" });
+  var a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = fileName();
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(function () { URL.revokeObjectURL(a.href); }, 5000);
+  toast(fileName() + " のダウンロードを始めました。作業フォルダに置いて、チャットで「" + DATA.templateName + " を取り込んで、反映計画の表を出して」と送ってください。見当たらないときは「push 用にコピー」を使ってください。");
+}
+// AI Studio のファイル表示（sandbox の srcdoc iframe）ではダウンロードが禁止されている（12/6 実機で確認）。「コピー」を主にする
+var IN_PREVIEW = (function () { try { return location.href === "about:srcdoc"; } catch (e) { return true; } })();
+var PREVIEW_DL_MSG = "この画面ではダウンロードできません（AI Studio の表示）。「push 用にコピー」を押してチャットに貼り、そのまま送ってください。";
+function adaptToPreview() {
+  if (IN_PREVIEW) $("alt-note").textContent = "「push 用にコピー」が効かないときは「保存用テキスト」から手でコピーしてください。この画面ではダウンロードできません。";
+}
+
+function selectTab(which) {
+  var html = which === "html";
+  $("tab-html").setAttribute("aria-selected", String(html));
+  $("tab-text").setAttribute("aria-selected", String(!html));
+  $("html").hidden = !html; $("plaintext").hidden = html; $("btn-gen").hidden = html;
+}
+function setWidth(sp) {
+  $("pv").style.width = sp ? "375px" : "100%";
+  $("pv-pc").setAttribute("aria-pressed", String(!sp)); $("pv-sp").setAttribute("aria-pressed", String(sp));
+}
+
+function init() {
+  document.title = "メール編集: " + DATA.templateName;
+  $("title").textContent = DATA.templateName;
+  $("ws").textContent = "ワークスペース: " + DATA.workspace;
+  $("kind").textContent = DATA.isNew ? "新規テンプレート" : "既存テンプレート";
+  $("hint-name").textContent = DATA.templateName + " ";
+  setContent(initial);
+  fields.forEach(function (k) { $(k).addEventListener("input", function () { refresh(false); }); });
+  $("html").addEventListener("keydown", function (e) {
+    if (e.key !== "Tab" || e.shiftKey) return;
+    e.preventDefault(); var t = e.target, s = t.selectionStart;
+    t.setRangeText("  ", s, t.selectionEnd, "end"); refresh(false);
+  });
+  $("tab-html").onclick = function () { selectTab("html"); };
+  $("tab-text").onclick = function () { selectTab("text"); };
+  $("btn-gen").onclick = function () {
+    var gen = function () { $("plaintext").value = htmlToText($("html").value); refresh(true); };
+    if ($("plaintext").value.trim()) ask("今のテキスト版を、HTML から作った内容で置き換えます。テキスト版だけに書いた文や、{% comment %} などの目印・差し込みは消えます。", gen); else gen();
+  };
+  $("pv-pc").onclick = function () { setWidth(false); };
+  $("pv-sp").onclick = function () { setWidth(true); };
+  $("btn-dl").onclick = function () { download(false); };
+  $("btn-copy").onclick = function () { copyText(false); };
+  $("btn-show").onclick = openDialog;
+  $("dlg-close").onclick = function () { closeDlg($("dlg")); };
+  $("btn-reset").onclick = function () {
+    var reset = function () { setContent(initial); clearStore(); };
+    if (isDirty()) ask("編集した内容を捨てて、開いた時の内容に戻します。", reset); else reset();
+  };
+  window.addEventListener("beforeunload", function (e) { if (isDirty()) { e.preventDefault(); e.returnValue = ""; } });
+  offerRestore(); adaptToPreview();
+}
+function clearStore() { try { localStorage.removeItem(storeKey); } catch (e) { /* 何もしない */ } }
+function storageOk() {
+  try { localStorage.setItem("engage-mail-edit:probe", "1"); localStorage.removeItem("engage-mail-edit:probe"); return true; } catch (e) { return false; }
+}
+function offerRestore() {
+  if (!storageOk()) { $("nostore").hidden = false; return; }
+  var saved = null;
+  try { saved = JSON.parse(localStorage.getItem(storeKey) || "null"); } catch (e) { saved = null; }
+  if (!saved) return;
+  $("restore").classList.add("on");
+  $("btn-restore").onclick = function () { setContent(saved); $("restore").classList.remove("on"); };
+  $("btn-discard").onclick = function () { clearStore(); $("restore").classList.remove("on"); };
+}
+init();
+</script>
+</body>
+</html>

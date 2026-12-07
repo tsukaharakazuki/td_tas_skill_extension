@@ -1,0 +1,100 @@
+#!/usr/bin/env node
+// Engage メールの簡易エディタ。下書きを作る → エディタで直す → 取り込む → plan → 承認 → push。
+//
+//   node me.mjs open    --workspace <WS> --name <テンプレート名> [--force]
+//   node me.mjs new     --workspace <WS> --name <テンプレート名> [--subject <件名>] [--mode blocks|html] [--html-file <path>] [--force]
+//                       （既定はブロック型。--html-file を付けると HTML 型）
+//   node me.mjs import  --file <下書き名>.mail.json [--force]
+//   node me.mjs editor  --draft <下書き名>          （AI が work/・design.json を直した後、エディタを作り直す）
+//   node me.mjs mode    --draft <下書き名> --to <blocks|html> [--force]
+//   node me.mjs list
+//   node me.mjs plan    --draft <下書き名>
+//   node me.mjs push    --run <実行フォルダ> [--yes]
+//   node me.mjs rollback --run <実行フォルダ> [--yes]
+//
+// 下書きは --base で指定したフォルダ（既定は実行したフォルダ）の mail-edit/ に置く。Skill では --base に案件フォルダ（CASE_DIR）を渡す。
+import path from 'node:path';
+import { openDraft, newDraft, importPackage, rebuildEditor, listDrafts, setMode } from './lib/drafts.mjs';
+import { makePlan, push, rollback } from './lib/publish.mjs';
+import { planMarkdown, resultMarkdown, rollbackMarkdown, writeMd } from './lib/report.mjs';
+
+function parseArgs(argv) {
+  const [cmd, ...rest] = argv;
+  const opt = {};
+  for (let i = 0; i < rest.length; i += 1) {
+    const m = /^--([a-z-]+)$/.exec(rest[i]);
+    if (!m) throw new Error(`引数が読めません: ${rest[i]}`);
+    const key = m[1].replace(/-([a-z])/g, (_, c) => c.toUpperCase());
+    if (['yes', 'force'].includes(key)) opt[key] = true;
+    else { opt[key] = rest[i + 1]; i += 1; }
+  }
+  return { cmd, opt };
+}
+
+const need = (opt, ...keys) => keys.forEach((k) => { if (!opt[k]) throw new Error(`--${k.replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`)} を指定してください。`); });
+
+function printOpened(r, verb) {
+  console.log(`${verb}: ${r.slug}（${r.mode === 'blocks' ? 'ブロック型' : 'HTML 型'}）`);
+  console.log(`エディタ: ${r.editor}`);
+  console.log(`下書き:   ${path.join(r.dir, 'work')}`);
+  r.notes.forEach((n) => console.log(`注意: ${n}`));
+}
+
+const commands = {
+  open(base, o) { need(o, 'workspace', 'name'); printOpened(openDraft(base, o), '下書きを作りました'); },
+  new(base, o) { need(o, 'workspace', 'name'); printOpened(newDraft(base, o), '新規の下書きを作りました'); },
+  import(base, o) {
+    need(o, 'file');
+    const r = importPackage(base, o);
+    const d = r.diff;
+    console.log(`取り込みました: ${r.slug}（件名 ${d.subject.changed ? '変更' : '同じ'}・プレヘッダー ${d.preheader.changed ? '変更' : '同じ'}・HTML ${d.html.changed ? '変更' : '同じ'}・テキスト版 ${d.plaintext.changed ? '変更' : '同じ'}）`);
+    if (r.backup) console.log(`取り込む前の下書き: ${r.backup}`);
+    console.log('次は plan で push の計画を作ってください。');
+  },
+  editor(base, o) {
+    need(o, 'draft');
+    const r = rebuildEditor(base, { slug: o.draft });
+    if (r.rerendered) console.log('design.json から HTML とテキスト版を作り直しました。');
+    console.log(`エディタを作り直しました: ${r.editor}`);
+  },
+  mode(base, o) {
+    need(o, 'draft', 'to');
+    const r = setMode(base, { slug: o.draft, to: o.to, force: o.force });
+    console.log(r.changed ? `${o.to === 'blocks' ? 'ブロック型' : 'HTML 型'}に切り替えました（切り替え前: ${r.backup}）。` : '既にその型です。');
+    console.log(`エディタ: ${r.editor}`);
+  },
+  list(base) {
+    const rows = listDrafts(base);
+    if (!rows.length) { console.log('下書きはありません。'); return; }
+    console.log('| 下書き | テンプレート | ワークスペース | 種別 | 状態 | 最後の push |\n|---|---|---|---|---|---|');
+    rows.forEach((r) => console.log(`| ${r.slug} | ${r.templateName} | ${r.workspace} | ${r.kind} | ${r.state} | ${r.lastPush ? `${r.lastPush.at} ${r.lastPush.status}` : '-'} |`));
+  },
+  plan(base, o) {
+    need(o, 'draft');
+    const p = makePlan(base, { slug: o.draft });
+    process.stdout.write(writeMd(p.runDir, 'plan.md', planMarkdown(p)));
+    if (p.decision === 'ready') console.log(`\n承認後に実行: node <me.mjs> push --run "${p.runDir}" --yes`);
+  },
+  push(base, o) {
+    need(o, 'run');
+    const r = push(base, o);
+    if (r.status === 'needs-approval') { console.log('--yes が無いので送っていません。plan.md を見せて承認を得てから --yes を付けてください。'); return; }
+    process.stdout.write(writeMd(o.run, 'result.md', resultMarkdown(r, o.run)));
+  },
+  rollback(base, o) {
+    need(o, 'run');
+    const r = rollback(base, o);
+    if (r.status === 'needs-approval') { process.stdout.write(rollbackMarkdown(r.diff)); return; }
+    console.log(`切り戻し: ${r.status}${r.note ? `（${r.note}）` : ''}`);
+  },
+};
+
+try {
+  const { cmd, opt } = parseArgs(process.argv.slice(2));
+  if (!commands[cmd]) throw new Error(`使い方: node me.mjs <open|new|import|editor|mode|list|plan|push|rollback> ...（先頭のコメントを参照）`);
+  if (opt.run) opt.run = path.resolve(opt.run);
+  commands[cmd](path.resolve(opt.base || '.'), opt);
+} catch (e) {
+  console.error(`エラー: ${e.message}`);
+  process.exit(1);
+}
