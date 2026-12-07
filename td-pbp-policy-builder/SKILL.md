@@ -1,13 +1,15 @@
 ---
 name: td-pbp-policy-builder
-description: Use when the user wants to read and summarize existing Treasure Data Policies and Permissions (PBP), inspect policy grants and assignments, or design new policies through a use-case-based interview for non-engineer marketers. Exports Japanese summaries and Excel or optional Google Sheets and creates only new unassigned policies after explicit approval. Triggers on PBP, 既存ポリシー一覧, ポリシーの状況をまとめて, 権限棚卸し, 権限設計, ポリシー設定, アクセス権限, カラム制御, マスキング, Permission Policy API, Audience Studio権限, and データベース権限.
+description: Use when a logged-in Admin in Treasure AI Studio wants to read and summarize existing Treasure Data Policies and Permissions (PBP), inspect policy grants and assignments, or design new policies through a use-case-based interview for non-engineer marketers. Reuse the existing SSO session without asking for API keys. Exports Japanese summaries and Excel or optional Google Sheets and creates only new unassigned policies after explicit approval. Triggers on PBP, 既存ポリシー一覧, ポリシーの状況をまとめて, 権限棚卸し, 権限設計, ポリシー設定, アクセス権限, カラム制御, マスキング, Permission Policy API, Audience Studio権限, and データベース権限.
 ---
 
 # TD PBP（Policies and Permissions）設計ビルダー
 
 Treasure DataのPBPを、非エンジニアでも**業務の言葉**で決められるように対話で設計するSkillです。流れは「ヒアリング → 設計JSON → 検証 → Excel / Googleスプレッドシート → 人の最終確認 → （任意）新規・未割当ポリシーのAPI作成」です。設計が確定するまで、TDの権限は一切変更しません。既存ポリシーだけの読み取り・日本語要約・Excel出力も行えます。
 
-この `SKILL_DIR` は、このSKILL.mdがあるフォルダを指します。Treasure AI Studioでは `$WORKSPACE_ROOT/.claude/skills/td-pbp-policy-builder` に一式を配置し、案件の出力は `$WORKSPACE_ROOT/pbp-cases/` へ保存します。Treasure WorkのローカルSkillはリモートへ自動共有されません。最初に `references/studio-runtime.md` を読み、実行先のPython・ファイル操作・Google連携・資格情報の利用可否を確認します。未確認の環境で実行済みと報告しません。
+**標準前提：Treasure AI Studio（Web）で、対象Treasure DataにSSOログイン・接続済み、実行ユーザーはAdmin。** [公式SSO手順](https://docs.treasure.ai/products/ai-studio/security/sso-login#web)に従う既存セッションを使い、ログイン・Admin確認・APIキー発行を開始時に求めない。account / regionは現在の接続から取得し、不明・複数候補・不一致だけを質問する。書き込みの最終承認は別途必要。
+
+`SKILL_DIR` は `$WORKSPACE_ROOT/.claude/skills/td-pbp-policy-builder`。案件出力は `$WORKSPACE_ROOT/pbp-cases/` へ。最初に `references/studio-runtime.md` を読み、認証済みの公開TDツールを優先し、次に設定済みtdxの構造化コマンドを使う。トークンやCookieを抽出せず、プロファイルやregionを切り替えない。未実施を実行済みと報告しない。
 
 ## 入口を選ぶ
 
@@ -19,7 +21,7 @@ Treasure DataのPBPを、非エンジニアでも**業務の言葉**で決めら
 
 ## 既存ポリシーの棚卸し（GETのみ・変更なし）
 
-`references/inventory.md` を読み、対象アカウントID・リージョンと、API収集か取得済みinventory JSONかを確認する。案件ファイルは `$WORKSPACE_ROOT/pbp-cases/` 内へ保存する。
+`references/inventory.md` を読み、現在のセッションから対象account / regionを取得して表示する。既存を読みたい依頼なら認証済みツールで収集し、ログイン・APIキー入力や既知のIDの再入力は求めない。保存済みJSONの依頼ならオフライン要約へ。下記collectorは `--auth studio` が既定で、現在のtdx接続だけを使う。
 
 ```bash
 python3 -I -B "$SKILL_DIR/scripts/inventory_fetch.py" \
@@ -45,10 +47,9 @@ python3 -I -B "$SKILL_DIR/scripts/inventory_report.py" \
 
 ## Step 0: 前提の確認（1〜2問ずつ）
 
-1. 誰が決め、誰が承認するか。対象のTDアカウント（アカウントID、リージョン、sandbox / production）。リージョンは[公式Treasure Console URLs](https://docs.treasure.ai/apis/endpoints/endpoints#treasure-console-urls)と `assets/regions.json` で照合する。標準/v5のConsole URLから `us01` / `eu01` / `ap02` / `ap01` を確認し、日本の公式別名は `co.jp` とする（`jp01`は使わない）。Console URLをAPI URLとして使ったり文字置換で推測したりしない。
-2. PBP（Policies）機能が契約に含まれているか。PBPは購入済みのアカウントでのみ使える機能です。
-3. APIで既存を収集する場合／作成まで希望する場合：実行者がOwnerまたはAdministratorか。APIキーを安全な実行環境に設定できるか（会話には貼らない）。
-4. 既存のポリシー一覧（Control Panel > Policies）と、対象ユーザーに今付いているポリシー。
+1. 現在の接続から得た対象account / regionと、判明している環境を表示する。regionは `assets/regions.json` と[公式Console一覧](https://docs.treasure.ai/apis/endpoints/endpoints#treasure-console-urls)で照合（日本はap01 / co.jp）。既知の値やAdmin前提を質問し直さず、環境・承認者等の未確定事項だけを1〜2問ずつ聞く。
+2. PBP機能と実行先の操作ツールが利用可能かをread-onlyで確認する。機能未有効・接続エラーのときだけ案内し、機能有効化や認証設定を変更しない。
+3. 既存ポリシーや割当を認証済みツールで読み取って設計に利用する。情報が取れない場合だけ資料提供を依頼する。
 
 ## Step 1: 利用者タイプを決める
 
@@ -112,21 +113,18 @@ python3 -I -B "$SKILL_DIR/scripts/export_workbook.py" \
 
 ## Step 8: API作成（任意。明示承認の後だけ）
 
-詳細は `references/api-safety.md`。順序は次のとおりです。
+詳細は `references/api-safety.md`。Admin・ログイン済みでも、書き込みの明示承認は省略しない。
 
-1. `preview`：オフラインで作成内容と設計SHA-256を表示する（キー不要、通信なし）。
-2. `preflight`：読み取りのみで、アカウント、権限、既存名との衝突を確認する。
-3. 次の内容を提示し、**チャットでの明示承認**を得る：対象アカウント、リージョン、ポリシー名一覧、設計SHA-256、「既存は変更しない」「利用者は0人」。
-4. 承認を受けた後にだけ `apply` を実行する。承認記録ファイル（`approval.json`）は、承認を受けた直後にローカルへ作る。承認前には作らない。
+1. `preview`：オフラインで作成内容と設計SHA-256を表示する。
+2. 現在の認証済みツール、または既定studioモードの `preflight` で対象account・実行権限・既存名をread-only確認する。未取得項目を成功としない。
+3. 作成・通常権限設定・必要なら列ルール設定・未割当検査を行える**認証済みPBPツールが実際にあるか**、schemaで確認する。なければ設計書までで止める。APIキー発行やraw API有効化を求めない。
+4. 対象account / region、ポリシー名一覧、設計SHA-256、「既存変更なし・割当0人」を提示して**チャットの明示承認**を待つ。
+5. 承認後だけ公開PBPツールで新規作成し、その新規IDに限って権限を設定する。intent・新規ID・各結果をreceiptへ逐次記録し、GET比較と割当0人を検証する。未割当確認や列設定の必要な操作が欠けるなら、作成を始めない。
 
 ```bash
 python3 -I -B "$SKILL_DIR/scripts/policy_api.py" preview --plan "$CASE/plan.json"
 python3 -I -B "$SKILL_DIR/scripts/policy_api.py" preflight --plan "$CASE/plan.json"
-# 承認後のみ
-python3 -I -B "$SKILL_DIR/scripts/policy_api.py" apply --plan "$CASE/plan.json" \
-  --approved-sha256 "<承認されたSHA-256>" --confirm-account "<承認されたアカウントID>" \
-  --confirm-create-unassigned --approval-record "$CASE/approval.json" \
-  --receipt "$CASE/apply-v1-receipt.json"
+# 作成は最終承認後、実行先の公開PBPツールで行う（schemaと機能を確認）。
 ```
 
 承認の確認文の例：
@@ -137,7 +135,7 @@ python3 -I -B "$SKILL_DIR/scripts/policy_api.py" apply --plan "$CASE/plan.json" 
 > 設計SHA-256：〈完全な値〉
 > この内容で作成してよいですか？
 
-- APIの認証はTD_API_KEY（安全な実行環境に注入済みのもの）だけを使う。Treasure AI StudioのTDコネクタ接続やTreasure Workの再認証から自動取得できるとは仮定しない。キーを表示・抽出せず、未設定なら作成を止める。401・403なら管理者権限と実行先の認証設定を確認する。コネクタで許可された範囲を管理者RESTで無断に拡張しない。
+- Studio標準は既存SSOセッションと認証済みツール。ログインの実トークンを取り出したり、TD_API_KEY設定を通常要件にしたりしない。`--auth studio` が既定で、明示的な `--auth api-key` 以外では環境変数のキーへ切り替えない。tdx構造化CLIのみではPBP作成は未提供として停止する。401/403や未対応ツールの不足を、別認証・raw API・プロファイル切替で回避しない。
 - 失敗時は自動で再実行しない。receiptを読み、現状を管理者と確認する。作成済みの削除（rollback）も自動では行わない。
 
 ## Step 9: 完了報告と次の作業
@@ -172,7 +170,7 @@ python3 -I -B "$SKILL_DIR/scripts/policy_api.py" apply --plan "$CASE/plan.json" 
 - `references/api-safety.md`：API作成の範囲、承認、障害時の対応
 - `references/database-workflow-auth.md`：Database、Workflow、Authentication / Source / Destination の資料要約と出典
 - `references/audience-column-llm.md`：Audience Studio、列制御、LLM、AI Studio連携の資料要約と出典
-- `references/studio-runtime.md`：AI Studio / Workの配置・機能差・別環境テスト
+- `references/studio-runtime.md` / `scripts/studio_session.py`：Studio SSO・ログイン済みAdminの標準手順とtdx読取adapter
 - `references/sources.md`：公式資料の参照範囲と一般管理ルール
 - `assets/regions.json`：公式の標準/v5 Console URL・リージョン・APIホスト対応
 - `assets/permission-spec.json`：検証済みのresource・operationの定義

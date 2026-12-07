@@ -62,7 +62,7 @@ class InventoryTests(unittest.TestCase):
 
     def run_main(self, *extra):
         out, err = io.StringIO(), io.StringIO()
-        with mock.patch.object(inventory, "APIClient", return_value=self.fake) as factory, contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+        with mock.patch.object(inventory, "create_client", return_value=self.fake) as factory, contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
             code = inventory.main(["--region", "us01", "--account-id", "123", "--output", str(self.output), *extra])
         self.assertNotIn(SENTINEL, out.getvalue() + err.getvalue())
         return code, out.getvalue(), err.getvalue(), factory

@@ -153,10 +153,10 @@ class PolicyAPITests(unittest.TestCase):
 
     def arguments(self, command="apply", **overrides):
         if command != "apply":
-            return [command, "--plan", str(self.path)]
+            return [command, "--plan", str(self.path), "--auth", "api-key"]
         values = {"approved-sha256": api.plan_digest(self.plan), "confirm-account": self.plan["target"]["account_id"], "receipt": str(self.receipt)}
         values.update(overrides)
-        result = ["apply", "--plan", str(self.path), "--confirm-create-unassigned"]
+        result = ["apply", "--plan", str(self.path), "--auth", "api-key", "--confirm-create-unassigned"]
         for name, value in values.items():
             result.extend(["--" + name, value])
         return result

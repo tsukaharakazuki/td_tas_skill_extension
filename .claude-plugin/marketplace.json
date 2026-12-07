@@ -164,7 +164,7 @@
     },
     {
       "name": "td-pbp-policy-builder",
-      "description": "Use when the user wants to read and summarize existing Treasure Data Policies and Permissions (PBP), review policy grants and assignments, or design new policies through a use-case interview for non-engineer marketers. Outputs Japanese summaries and Excel or optional Google Sheets and creates only new unassigned policies after explicit approval. Triggers on PBP, 既存ポリシー一覧, 権限棚卸し, ポリシーの状況をまとめて, 権限設計, Permission Policy API, and カラム制御.",
+      "description": "Use when a logged-in Admin in Treasure AI Studio wants to read and summarize existing Treasure Data Policies and Permissions (PBP), review policy grants and assignments, or design new policies through a use-case interview for non-engineer marketers. Reuses the existing SSO session without API-key setup. Outputs Japanese summaries and Excel or optional Google Sheets and creates only new unassigned policies after explicit approval. Triggers on PBP, 既存ポリシー一覧, 権限棚卸し, ポリシーの状況をまとめて, 権限設計, Permission Policy API, and カラム制御.",
       "source": "./",
       "strict": false,
       "skills": [

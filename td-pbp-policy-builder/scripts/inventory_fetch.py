@@ -12,7 +12,7 @@ import re
 import sys
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from policy_api import APIClient, HOSTS, POLICIES, PolicyError, column_list, now, numeric_id, permissions_object
+from policy_api import create_client, HOSTS, POLICIES, PolicyError, column_list, now, numeric_id, permissions_object
 
 MAX_SNAPSHOT_BYTES = 8 * 1024 * 1024
 SECTIONS = ("permissions", "column_permissions", "users")
@@ -59,9 +59,9 @@ def _account(value):
 
 class ReadOnlyClient:
     """GET-only boundary even when the underlying API client supports writes."""
-    def __init__(self, region, transport=None):
+    def __init__(self, region, transport=None, auth_mode="studio"):
         _require(region in HOSTS)
-        self._transport = APIClient(region) if transport is None else transport
+        self._transport = create_client(region, auth_mode) if transport is None else transport
 
     def request(self, method, path, body=None):
         if method != "GET" or body is not None or not isinstance(path, str) or not _READ_PATH.fullmatch(path):
@@ -150,7 +150,7 @@ def validate_snapshot(snapshot):
         _json_safe(snapshot)
         _keys(snapshot, ("schema_version", "kind", "source", "target", "collection", "policies"))
         _require(type(snapshot["schema_version"]) is int and snapshot["schema_version"] == 1)
-        _require(snapshot["kind"] == "pbp_inventory" and snapshot["source"] in ("td_api", "imported", "sample"))
+        _require(snapshot["kind"] == "pbp_inventory" and snapshot["source"] in ("studio_session", "td_api", "imported", "sample"))
         target, collection = snapshot["target"], snapshot["collection"]
         _keys(target, ("region", "account_id"))
         _require(isinstance(target["region"], str) and target["region"] in HOSTS)
@@ -257,17 +257,24 @@ def main(argv=None):
     parser.add_argument("--account-id", required=True)
     parser.add_argument("--output", required=True)
     parser.add_argument("--max-policies", type=int, default=1000)
+    parser.add_argument("--auth", choices=("studio", "api-key"), default="studio",
+                        help="Use the existing Studio login by default. api-key is an explicit non-Studio option.")
     args = parser.parse_args(argv)
     try:
         _account(args.account_id)
         _require(args.max_policies > 0)
         output = check_output_path(args.output)  # Before client construction or network.
-        snapshot = collect_inventory(ReadOnlyClient(args.region), args.region, args.account_id, args.max_policies)
+        snapshot = collect_inventory(ReadOnlyClient(args.region, auth_mode=args.auth), args.region, args.account_id, args.max_policies)
+        snapshot['source'] = 'studio_session' if args.auth == 'studio' else 'td_api'
         output = save_snapshot(output, snapshot)
         unavailable = sum(section["status"] == "unavailable" for policy in snapshot["policies"] for section in policy["sections"].values())
         print(json.dumps({"status": "saved_partial" if unavailable else "saved", "policies": len(snapshot["policies"]),
                           "sections_ok": 3 * len(snapshot["policies"]) - unavailable, "sections_unavailable": unavailable, "output": str(output)}))
         return 2 if unavailable else 0
+    except PolicyError as error:
+        # Transport errors are fixed, sanitized messages; do not hide a tool gap as a login failure.
+        print("Error: Inventory blocked. " + str(error), file=sys.stderr)
+        return 1
     except (Exception, KeyboardInterrupt):
         print("Error: Inventory blocked; no credentials or API response bodies are displayed.", file=sys.stderr)
         return 1

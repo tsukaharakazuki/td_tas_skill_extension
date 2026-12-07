@@ -36,9 +36,11 @@
 
 ## 認証・ホスト
 
-クレデンシャルは安全に設定済みの実行環境変数 `TD_API_KEY` からのみ読む。APIキーを会話・コマンド引数・JSON・Excel・receipt・Gitへ入れない。`set -x`やenv表示も使わない。
+**標準は、Treasure AI Studioで対象TDにSSOログイン・接続済みのAdmin。** 認証済みの公開PBPツールを利用し、APIキーを発行・設定してもらう質問やログインのやり直しは行わない。tdxも既存セッションを利用する。根拠は [SSO Web](https://docs.treasure.ai/products/ai-studio/security/sso-login#web) と [sandboxの資格情報隔離](https://docs.treasure.ai/products/ai-studio/security#credentials-never-enter-the-sandbox)。詳細は `studio-runtime.md`。
 
-Treasure Workのプロファイルを切り替えない。アプリのログインやAI StudioのTDコネクタ接続と、補助Pythonプロセスの環境変数は別物であり、自動的にTD_API_KEYが渡ると約束しない。AI Studioでは対象folderの実行環境へ秘密値を安全に注入できることとHTTPS接続を確認する。資格情報が未設定なら作成を止め、Excel・JSON・previewまでを渡す。実行環境の違いは `references/studio-runtime.md` を参照。Workコネクタの401/403ならSettingsのAdd Account / Re-authenticateへ、Studioならその実行先の接続・認証設定へ案内する。権限不足は管理者に確認する。
+実トークン・Cookie・認証設定ファイルを抽出しない。コネクタの認可制限を別認証やraw APIで回避しない。`tdx api` をAIが有効化したり、構造化CLIにない作成機能をSDK等で迂回したりしない。セッション・account・機能・実際に公開される操作だけをread-onlyで確認し、エラー時に限り実行先の接続確認を案内する。
+
+Studio外の任意の互換手段としてのみ **`--auth api-key`** を残す。明示選択時に限り、安全に設定済みの `TD_API_KEY` を読む。既定の `--auth studio` が失敗しても自動でキー方式へ切り替えない。秘密値を会話・引数・ファイル・receipt・Gitへ出さず、プロファイル・siteを切り替えない。
 
 | region | HTTPS host |
 |---|---|
@@ -73,7 +75,7 @@ python3 -I "$SKILL_DIR/scripts/policy_api.py" preview --plan "$CASE_DIR/plan.jso
 python3 -I "$SKILL_DIR/scripts/policy_api.py" preflight --plan "$CASE_DIR/plan.json"
 ```
 
-GETだけ。Owner/Adminの操作者、実アカウントID、既存ポリシー名の衝突を確認。既存ポリシーがあれば既知のread API形も検査する。委任管理者のみの権限は本clientでは保守的に停止する。resourceそのものの存在は事前inventory証跡を使い、ここでは再解決しない。
+既定は `--auth studio`。認証済みtdxの構造化コマンドをGET相当の読み取りに使い、実アカウントIDと実行権限・既存名の衝突を確認する。Adminですかと聞き直さず、バックグラウンドの整合検査として行う。列ルールがCLIに未提供ならschema_probesへunavailableを残し、`read_only_preflight_partial` と返す。実行可能な書き込みツールの存在や列の読取成功を保証するものではない。対象resource自体の確認は事前inventory証跡を使う。
 
 ### 4. 人間の最終承認
 
@@ -88,9 +90,21 @@ GETだけ。Owner/Adminの操作者、実アカウントID、既存ポリシー�
 
 「Excelを作って」「良さそう」「APIで作成できるようにして」は実行承認ではない。顧客の具体的な作成依頼・対象確定後の最終承認が必要。返答が曖昧なら再確認し、previewの繰返しで同意を代替しない。
 
-### 5. 実行（承認後のみ）
+### 5. Studioの認証済みPBPツールで実行（承認後のみ）
 
-CLI端末がある環境では以下に加えて対話確認が必要。Treasure AI Studio / Treasure Work等の端末がない環境では、**実際のチャット承認を受けた後だけ** `approval.json` を案件フォルダに新規作成し、`--approval-record`で渡す。AI Studioでは `CASE_DIR="$WORKSPACE_ROOT/pbp-cases/<案件名>-<YYYYMMDD>"` を使う。
+最終承認を求める前に、その環境に作成・通常権限設定・必要な列設定・GET比較・未割当確認のツールがあるかschemaで確認する。確認できない場合は作成を始めず、「ログイン不足」ではなく「この環境の公開操作の不足」と説明する。ログインやAdmin前提でも、未提供操作を実行できると仮定しない。
+
+1. 明示承認後、設計SHA-256を再計算して一致を確認する。対象accountも読み戻して一致を確認する。
+2. 新規receiptへ対象、region、承認時刻、SHA、割当0人の作成スコープを記録する。
+3. 作成ツールを呼ぶ**前**にpending intentを保存する。成功した新規IDは次の操作の前に永続化する。
+4. 新規ID・account・名称・割当0人をGET検査してから、その新規ポリシーにだけ権限を設定する。各操作前後を記録し、列ルールは完全配列として扱う。
+5. GETで完全な定義を比較し、最後に割当0人を再確認する。不一致・不明・途中失敗なら停止し、自動再試行・削除・割当は行わない。
+
+ツール名とrequestは**実行先の公開schema**に従い、文書のHTTPパスを任意のツールに押し込まない。raw APIの無効化を別SDKやcurlで迂回しない。同梱tdx adapterは読み取り専用のため、`apply --auth studio` は書き込み前・receipt作成前に未対応として停止する。
+
+### 6. Studio外の任意API-key方式
+
+通常は使わない。管理者が明示選択した別環境で既存のREST clientを使う場合だけ、以下のapproval recordとコマンドが利用できる。CLIでは端末による確認、端末なしでは**実際のチャット承認後だけ** `approval.json` を新規作成して渡す。案件保存先は `$WORKSPACE_ROOT/pbp-cases/<案件名>-<YYYYMMDD>`。
 
 ```json
 {
@@ -105,7 +119,7 @@ CLI端末がある環境では以下に加えて対話確認が必要。Treasure
 承認記録は会話上の承認を保存する**監査用記録**で、人間本人を認証する署名ではない。承認前に生成・流用しない。自動stdinで端末確認を迂回しない。
 
 ```bash
-python3 -I "$SKILL_DIR/scripts/policy_api.py" apply \
+python3 -I "$SKILL_DIR/scripts/policy_api.py" apply --auth api-key \
   --plan "$CASE_DIR/plan.json" \
   --approved-sha256 "承認された完全なSHA-256" \
   --confirm-account "承認されたアカウントID" \

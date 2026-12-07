@@ -1,43 +1,86 @@
-# Treasure AI Studio / Treasure Work の実行環境
+# 標準実行環境 — Treasure AI Studio・SSOログイン済みAdmin
+
+## このSkillの運用前提
+
+**通常はTreasure AI Studio（Web）で実行し、対象Treasure Dataアカウントにログイン済み、実行ユーザーはTDのAdminである。** 既知の前提を最初から質問し直さない。
+
+- 「ログインしてください」「Adminですか」「APIキーを発行・設定してください」を開始時のチェックリストにしない。
+- まず、現在のStudioセッション・公開されているTD操作ツール・設定済みtdxを使う。認証の再設定、プロファイル切替、別アカウントへの接続はしない。
+- 接続先region / account IDを実行コンテキストまたは読み取り専用の取得結果から確認し、取得できた情報を利用者に提示する。既知の値を再入力させない。複数候補・不明・不一致の場合だけ対象を質問する。
+- Admin前提は対話を省くためのもの。操作時のaccount ID照合、権限エラー検知、PBP機能・ツールの利用可否、書き込み前の最終承認は省略しない。
+- TDユーザーがAdminであることと、StudioのOrganization設定の管理者ロールは別。Organization設定の変更は本Skillの機能ではない。
+
+## 公式のログインと認証の仕組み
+
+根拠：
+
+1. [SSO Login — Web](https://docs.treasure.ai/products/ai-studio/security/sso-login#web)
+2. [Security — Credentials Never Enter the Sandbox](https://docs.treasure.ai/products/ai-studio/security#credentials-never-enter-the-sandbox)
+3. [Access Control](https://docs.treasure.ai/products/ai-studio/security/access-control)
+4. [Treasure Data Connection](https://docs.treasure.ai/products/ai-studio/connections/treasure-data)
+
+公式説明では、Studioは既存TDアカウントをOAuth 2.0 Authorization Code + PKCEとSSOで認証する。Webは開いたURLでregionが選ばれ、通常のサインインに別のAPIキー管理は不要。regionはSettings > ProfileのEnvironment（例 `production-us01`）でも確認できる。
+
+実トークンはsandboxに置かれない。tdxはplatformが用意したplaceholderを使い、外向きリクエストの境界で実際の資格情報へ置換される。エージェントが実トークンを取り出す手順は不要であり、行ってはいけない。
+
+Studioのログインと個別のTD connector認可は同一の画面操作ではないが、このSkillでは**対象TDへの接続も済んでいる**前提で先へ進む。接続が実際に失敗したときだけ、実行先の接続確認・再認可を案内する。
+
+- Cookie、localStorage、ブラウザプロファイル、キーチェーン、認証設定ファイル、placeholderの読取元ファイルを開かない。
+- トークンを抽出してPythonへ渡す、環境変数へコピーする、自前のAuthorizationヘッダーへ転用する、といった方法を取らない。
+- コネクタに設定されたpolicyの制限をAdmin経路や別の資格情報で回避しない。
+- 401/403では、接続・権限・コネクタpolicy・機能・現在のセッションを確認する。通常の利用者へAPIキー発行を求めない。
+
+## 操作経路の優先順
+
+### 1. Studioが公開する認証済みTD / PBP操作ツール
+
+実行環境のツール一覧とschemaを調べる。ユーザー・account・既存policy一覧、権限、列制御、割当、作成・権限設定のうち、**実際に提供されている操作だけ**を使う。存在しないツール名やHTTP引数を捏造しない。
+
+読み取り専用の棚卸しには作成承認は不要。PBP作成には設計書・payload・SHA-256・対象・割当0人を示した別途の明示承認が必要。
+
+### 2. 認証済みtdxの構造化コマンド
+
+専用ツールで不足する読み取りは、platformに設定済みのtdxを使う。
+
+- `tdx user --json`：現在のユーザーの情報（最小限だけ利用）
+- `tdx policy --json`：現在ユーザーのaccount ID・ポリシー情報
+- `tdx policy list --json`：既存ポリシー一覧
+- `tdx policy show <正式ID> --json`：通常権限・割当等
+
+同梱 `studio_session.py` はこれらをプロファイル・site上書きなしで呼ぶ読み取り専用adapter。`inventory_fetch.py` と `policy_api.py preflight` の**既定は `--auth studio`**。TD_API_KEYが存在していても、自動でそちらへ切り替えない。
+
+現時点のtdx構造化showが列ルールを返さない場合は、不明として残す。将来の出力が変わっても、返されたときだけ採用する。作成・権限PATCHを行う構造化コマンドは確認できていないため、同梱tdx adapterのwriteは無効にしている。Studioの専用PBPツールが提供されていればそちらで実行し、なければ設計書・previewまでで止める。「ログイン済み＝どの操作も公開済み」と説明しない。
+
+`tdx status`のsite確認はCLIの既知の表示形式からsite部分だけを厳格に読む。形式不明・複数候補・region不一致なら停止し、別regionへの自動切替はしない。statusに含まれ得るユーザー詳細や認証情報をログ・帳票へ流さない。
+
+### 3. Studio外で明示的に選ぶREST API-key方式（任意）
+
+既存の `--auth api-key` はStudio外で管理者が明示選択する互換機能として残す。この場合のみ、事前に安全な環境へ設定済みのTD_API_KEYを利用する。**Studio標準フローでは選ばない・案内を最初にしない・自動fallbackしない**。
+
+`tdx api` は既定で無効のraw API機能。専用コマンドの不足を理由に、有効化設定をAIが書いたり、SDK・curl・別クレデンシャルで同じ制限を迂回したりしない。参考：[API Command Safety](https://tdx.treasure.ai/guide/api-command-safety)。
 
 ## 配置とパス
 
-- AI Studioで使う場合は、対象work folderの **`$WORKSPACE_ROOT/.claude/skills/td-pbp-policy-builder/`** にSkill一式を置く。`SKILL.md`だけでなく、assets / scripts / references / examples / testsも含める。
-- `WORKSPACE_ROOT` は対象work folderの絶対パスを使う。設定済みなら使い、未設定なら実行環境が示すwork folderを確認する。固定の `/Users/...`、`/home/...`、不明なcwdから推測しない。
-- AI Studioでは `SKILL_DIR="$WORKSPACE_ROOT/.claude/skills/td-pbp-policy-builder"`、案件出力は `CASE="$WORKSPACE_ROOT/pbp-cases/<案件名>-<YYYYMMDD>"`。案件フォルダはSkillの外へ作る。
-- Treasure Workのローカル実行ではインストール済みSkillの絶対パスを使ってよいが、その場所はAI Studioには自動共有されない。リモートにはfolder Skillとして配置する。
-- 同期されるwork folderの内容は、そのfolderの閲覧者にも見える。メールや割当案等の個人情報は必要最小限にし、APIキーを含むファイルを置かない。公開GitHubリポジトリには架空の見本だけを含める。
+- 対象work folderの `$WORKSPACE_ROOT/.claude/skills/td-pbp-policy-builder/` に一式を置く。SKILL.mdだけでなくassets / scripts / references / examples / testsも必要。
+- 案件の出力は `$WORKSPACE_ROOT/pbp-cases/<案件名>-<YYYYMMDD>/`（CASE）。固定の `/Users/...` や不明なcwdに依存しない。
+- WorkのローカルSkillはStudioには自動共有されない。folderへ配置する。
+- work folderの権限範囲を確認し、スナップショット・割当案等の運用情報は必要最小限にする。秘密値をファイルへ書かず、公開GitHubには架空の見本だけを含める。
 
-## 機能別の前提
+## ツール不足・セッションエラーの場合
 
-| 機能 | Treasure Work | Treasure AI Studio |
-|---|---|---|
-| 対話・設計書 | このSkillのファイル | 対象folderに配置したSkillのファイル |
-| JSON検証・XLSX | Python 3標準ライブラリ | Python 3実行・folderの読み書きが可能なら同じスクリプト。実機未検証 |
-| Google Sheets | 接続済みGoogle MCP | **その環境で利用可能な**Google連携を確認。WorkのMCP名を前提にしない |
-| 既存棚卸し | inventory_fetchは管理者資格情報でGETのみ。inventory_reportはsnapshotからオフライン | 同じスクリプト。安全な資格情報注入がなければ保存済みsnapshotの要約まで。実機未検証 |
-| API preview | Python、資格情報不要、オフライン | 同左 |
-| API preflight / apply | 管理者権限の安全なruntime資格情報 | 外向きHTTPSと安全に注入されたTD_API_KEYが必要。StudioのTD connector接続だけでは代用不可 |
-| 作成の承認 | チャット承認後にapproval記録 | 対象・SHAを提示し、実際のチャット返答後だけapproval記録 |
+- 専用PBPツールがなければtdxの読める範囲まで。列制御等の未対応箇所はunavailableとし、0件と偽らない。
+- Pythonがなければ対話・設定案まで。Excelを生成したと報告しない。
+- Google Sheetsはその実行先の連携を使い、保存先・共有対象は環境ごとに確認する。連携がなければXLSXで渡す。
+- セッション切れが確認されたときだけStudioのSSO・接続確認へ案内。ログインのためのregion変更や別ユーザーへの切替は行わない。
+- Work専用MCP名をStudioにもあると仮定しない。通常のチャットで質問し、利用可能なツールのschemaに従う。
 
-本パッケージはAI Studio側のコネクタ設定や秘密情報の注入方法を変更しない。`TD_API_KEY`が存在するかは値を表示せず確認し、未設定ならAPI操作を停止してExcel・JSON・previewまでを渡す。キーを会話で質問したり、アプリやユーザーのローカル設定から抽出したりしない。
+## 別環境での受入確認
 
-このPython clientは固定ホストへ直接RESTを呼ぶ方式であり、AI StudioのTDコネクタに設定されたpolicyの絞り込みが**自動で適用されるとは限らない**。管理者クレデンシャルを使う作成処理として、別途の明示承認と対象確認が必要。コネクタで見える範囲を管理者RESTで無断に拡張しない。
+1. オフラインのモックテストと架空sampleからのExcel生成。
+2. ログイン済みAdminセッションで、APIキーを発行せず現在のaccount / regionの整合を確認。
+3. 既存一覧・権限・割当を収集。不明な列ルールをunavailableと表示。
+4. 専用PBPの作成・設定ツールがある場合だけ、別途の最終承認後に新規・未割当ポリシーを作り、GET比較と割当0人を確認。
+5. ツールが提供されない場合は設計までで止まり、キー発行やraw API有効化を要求しないことを確認。
+6. 利用者への割当と実効権限試験は別工程・別承認。未実施はpassにしない。
 
-## 実行ツールがない場合
-
-- Python実行やファイル操作が利用できなければ、対話と設計案までに留める。XLSXやAPI呼び出しを実行済みと報告しない。
-- Google Sheets連携がなければXLSXを渡す。環境ごとに保存先・共有対象を確認し、特定フォルダを固定しない。利用可能なコネクタは実行先で確認する。
-- ブラウザのないStudio環境でも、仕様参照と対話は同梱の日本語referencesから行える。変更され得る仕様や不明点は、利用可能な公式資料の読み取りツールで再確認し、取れなければ未確認にする。
-- Work専用の `open_file`、`write_skill`、`google_sheets_*`、`AskUserQuestion` 等をStudioで呼べるとは仮定しない。問いかけは通常のチャットでも行える。
-
-## 別環境で行う受入確認
-
-1. `python3 -I -B -m unittest discover -s "$SKILL_DIR/tests" -t "$SKILL_DIR/tests"`（オフライン）。
-2. 新規案件フォルダへ架空のsample-planからXLSXを出力し、ファイルとして取得できることを確認。
-3. 資格情報なしのpreviewが動き、draftのpreflight/applyが止まることを確認。
-4. 顧客がAPI作成を希望した時だけ、実在IDと根拠を確認したreviewed planでread-only preflight。今回のSkill公開作業では実行していない。
-5. 別途の最終承認を受けてから、新規・未割当の少数ポリシーを作成し、GETの一致と割当0人を確認。自動rollbackはしない。
-6. 利用者への割当と実効権限の許可・拒否試験は別工程・別承認。未実施をpassにしない。
-
-ローカルのモックテスト成功は、AI Studioのネットワーク・認証・ファイル取得・Google連携の動作確認を意味しない。
+本更新では、実Studioセッションや実アカウントへの操作は実施しない。ローカルモックの成功を実機の認証・作成ツールの動作確認とは扱わない。
