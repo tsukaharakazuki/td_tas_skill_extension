@@ -76,3 +76,6 @@ python3 -I /absolute/path/to/td-engage-mail-creator/tests/test_tools.py
 | B3 | CSSの@mediaに閉じ括弧 }} がある | Liquid誤検知なし。本文・属性・TXTの本物の不整合は検知 |
 | B4 | 同日仮名が既にある | ローカル・Engage双方を確認して連番で別名。元下書きのruns/historyを消さない |
 | B5 | 変換後にブロックを改稿 | 元TXTは自動更新されない旨を示し、TXTも見直してからplan・承認・push |
+| B6 | SKILL.md だけ新しく、スクリプトが古い（`check` を知らない／`beefree_to_design.py` が無い） | `me.mjs check` が失敗。作業を止め、フォルダごと最新版へ差し替えを依頼。SKILL.md・スクリプトを部分的に書き換えない |
+| B7 | `beefree_to_design.py --output` に `mail-edit/<下書き>/work/design.json` を指定 | スクリプトが拒否し何も書かない。`reuse` を使うよう案内（editor は work/ の design.json を読まず雛形になるため） |
+| B8 | `--inspect` を実行せずに Beefree 転用を `new` で始めようとした | 行わない。先に `--inspect`、`decision: blocks` なら `reuse` |

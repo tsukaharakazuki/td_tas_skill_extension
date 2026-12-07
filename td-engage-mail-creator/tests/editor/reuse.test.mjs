@@ -86,6 +86,24 @@ function assertReusedContent() {
   assert.equal(fs.existsSync(path.join(dir(), 'design.json')), false);
 }
 
+test('check: 配置の版と部品を書き込みなしで確認し、欠けがあれば失敗する', () => {
+  const r = JSON.parse(me(['check']));
+  assert.equal(r.ok, true);
+  assert.ok(r.features.includes('reuse-beefree-blocks'));
+  assert.deepEqual(r.missing, []);
+  assert.match(r.python, /Python 3/);
+  // 一部だけ古い（変換スクリプトが無い）配置を再現: スキルを複製して1ファイル抜く
+  const copy = path.join(tmp, 'stale-skill');
+  fs.cpSync(path.join(here, '..', '..'), copy, { recursive: true, filter: (p) => !p.includes('__pycache__') });
+  fs.rmSync(path.join(copy, 'scripts', 'beefree_to_design.py'));
+  let stderr = '';
+  let stdout = '';
+  try { execFileSync(process.execPath, [path.join(copy, 'scripts', 'me.mjs'), 'check'], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }); } catch (e) { stderr = e.stderr; stdout = e.stdout; }
+  assert.match(stderr, /フォルダごと置き換え/);
+  assert.deepEqual(JSON.parse(stdout).missing, ['scripts/beefree_to_design.py']);
+  assert.equal(calls().length, 0);
+});
+
 test('new: 型の未指定は引き続きブロック型', () => {
   assert.match(me(['new', '--workspace', WS, '--name', NAME]), /ブロック型/);
   assert.equal(readJson(path.join(dir(), 'draft.json')).mode, 'blocks');

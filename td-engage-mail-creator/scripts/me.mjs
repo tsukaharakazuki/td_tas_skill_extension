@@ -13,9 +13,13 @@
 //   node me.mjs plan    --draft <下書き名>
 //   node me.mjs push    --run <実行フォルダ> [--yes]
 //   node me.mjs rollback --run <実行フォルダ> [--yes]
+//   node me.mjs check                                （配置の版と部品の確認。書き込みなし。古い me.mjs はこのコマンドを知らない）
 //
 // 下書きは --base で指定したフォルダ（既定は実行したフォルダ）の mail-edit/ に置く。Skill では --base に案件フォルダ（CASE_DIR）を渡す。
+import fs from 'node:fs';
 import path from 'node:path';
+import { spawnSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
 import { openDraft, newDraft, reuseDraft, importPackage, rebuildEditor, listDrafts, setMode } from './lib/drafts.mjs';
 import { makePlan, push, rollback } from './lib/publish.mjs';
 import { planMarkdown, resultMarkdown, rollbackMarkdown, writeMd } from './lib/report.mjs';
@@ -51,7 +55,30 @@ function printOpened(r, verb) {
   r.notes.forEach((n) => console.log(`注意: ${n}`));
 }
 
+// 「SKILL.md は新しいがスクリプトは古い」状態を止めるための確認。何も書き込まない。
+// features はこの版の me.mjs が持つ機能。SKILL.md はこれを前提に手順を書いている。
+const FEATURES = ['reuse-beefree-blocks', 'reuse-auto-name', 'inspect', 'liquid-css-safe', 'work-output-guard'];
+function checkInstall() {
+  const scripts = path.dirname(fileURLToPath(import.meta.url));
+  const skill = path.dirname(scripts);
+  const manifest = fs.readFileSync(path.join(skill, 'setup', 'manifest.txt'), 'utf8').split('\n').map((s) => s.trim()).filter((s) => s && !s.startsWith('#'));
+  const missing = manifest.filter((rel) => !fs.existsSync(path.join(skill, rel)) || fs.statSync(path.join(skill, rel)).size === 0);
+  const required = ['scripts/beefree_to_design.py', 'scripts/extract_email.py', 'scripts/lib/drafts.mjs'].filter((rel) => !manifest.includes(rel));
+  const py = spawnSync('python3', ['--version'], { encoding: 'utf8' });
+  const python = py.status === 0 ? `${py.stdout || py.stderr}`.trim() : null;
+  const ok = !missing.length && !required.length && Boolean(python);
+  return { ok, features: FEATURES, node: process.version, python, missing, manifest_lacks: required };
+}
+
 const commands = {
+  check() {
+    const r = checkInstall();
+    console.log(JSON.stringify(r, null, 2));
+    if (!r.ok) {
+      console.error('エラー: 配置が不完全か古い版です。SKILL.md とスクリプトを一部だけ合わせず、リポジトリの最新版にフォルダごと置き換えてください。');
+      process.exit(1);
+    }
+  },
   open(base, o) { need(o, 'workspace', 'name'); printOpened(openDraft(base, o), '下書きを作りました'); },
   new(base, o) { need(o, 'workspace', 'name'); printOpened(newDraft(base, o), '新規の下書きを作りました'); },
   reuse(base, o) { need(o, 'source', 'workspace'); printOpened(reuseDraft(base, o), '流用して別名の新規下書きを作りました'); },
@@ -103,7 +130,7 @@ const commands = {
 
 try {
   const { cmd, opt } = parseArgs(process.argv.slice(2));
-  if (!commands[cmd]) throw new Error(`使い方: node me.mjs <open|new|reuse|import|editor|mode|list|plan|push|rollback> ...（先頭のコメントを参照）`);
+  if (!commands[cmd]) throw new Error(`使い方: node me.mjs <check|open|new|reuse|import|editor|mode|list|plan|push|rollback> ...（先頭のコメントを参照）`);
   if (opt.run) opt.run = path.resolve(opt.run);
   commands[cmd](path.resolve(opt.base || '.'), opt);
 } catch (e) {

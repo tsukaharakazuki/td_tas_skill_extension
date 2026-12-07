@@ -196,6 +196,8 @@ HTML 型に切り替えた後は、同じテンプレートをブロック型に
 | 認証エラー（401 など） | Settings → Add Account / Re-authenticate へ案内する。`tdx auth status` の結果を見せてもらう |
 | この下書きはブロック型です。HTML 型のエディタの保存ファイルは取り込めません | 古い editor.html で作った保存ファイル。`editor --draft` で作り直したエディタで直し、もう一度「push 用にコピー」して貼ってもらう |
 | 下書きの HTML・テキスト版が design.json から作ったものと一致しません | AI が design.json を直した後に `editor --draft` をしていない。実行してから plan する |
+| Beefree を転用したのに、空の雛形（BRAND／見出しを入力）や HTML ソースのエディタが開く | 配置が古い（`setup_workspace.py --check-only` が `ok: false`）か、`reuse` を使わずに手作業で組んだ（`design.json` を `work/` に置いた等）。最新版に差し替え、`--inspect` → `reuse`（別名、名前省略可）で作り直す。前の下書きは消さない |
+| `beefree_to_design.py` が「work/ folder」と言って止まる | `design.json` の出力先に `work/` を指定した。手で出力先を指定せず、`reuse` を使う |
 | `check_email.py` が「独立に確認された配信停止 URL が必要」と言う | 配信停止 URL を利用者に確認してもらい、`--unsubscribe-marker` で渡す。確認できないなら登録しない |
 
 詳しい仕組みと安全装置は [エディタの仕組み](editor-spec.md)、AI Studio での入れ方と使い方は [AI Studio](editor-ai-studio.md)、ブロック型の項目は [ブロック型の設計データ](editor-blocks.md) を参照する。
