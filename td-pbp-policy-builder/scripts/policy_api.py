@@ -26,7 +26,7 @@ from pbp_model import load_plan, plan_digest, validate_plan
 HOSTS = {
     "us01": "api.treasuredata.com",
     "ap01": "api.treasuredata.co.jp",  # canonical Japan region
-    "jp01": "api.treasuredata.co.jp",  # accepted alias; never an arbitrary host
+    "co.jp": "api.treasuredata.co.jp",  # official Japan alias; never an arbitrary host
     "eu01": "api.eu01.treasuredata.com",
     "ap02": "api.ap02.treasuredata.com",
 }

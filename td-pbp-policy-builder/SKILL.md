@@ -7,7 +7,7 @@ description: Use when the user wants to design Treasure Data Policies and Permis
 
 Treasure DataのPBPを、非エンジニアでも**業務の言葉**で決められるように対話で設計するSkillです。流れは「ヒアリング → 設計JSON → 検証 → Excel / Googleスプレッドシート → 人の最終確認 → （任意）新規・未割当ポリシーのAPI作成」です。設計が確定するまで、TDの権限は一切変更しません。
 
-この `SKILL_DIR` は、このSKILL.mdがあるフォルダを指します（例：`~/.treasure-work/.claude/skills/td-pbp-policy-builder`）。案件のデータは `SKILL_DIR` の中には置きません。
+この `SKILL_DIR` は、このSKILL.mdがあるフォルダを指します。Treasure AI Studioでは `$WORKSPACE_ROOT/.claude/skills/td-pbp-policy-builder` に一式を配置し、案件の出力は `$WORKSPACE_ROOT/pbp-cases/` へ保存します。Treasure WorkのローカルSkillはリモートへ自動共有されません。最初に `references/studio-runtime.md` を読み、実行先のPython・ファイル操作・Google連携・資格情報の利用可否を確認します。未確認の環境で実行済みと報告しません。
 
 ## 最初に伝えること
 
@@ -19,7 +19,7 @@ Treasure DataのPBPを、非エンジニアでも**業務の言葉**で決めら
 
 ## Step 0: 前提の確認（1〜2問ずつ）
 
-1. 誰が決め、誰が承認するか。対象のTDアカウント（アカウントID、リージョン、sandbox / production）。
+1. 誰が決め、誰が承認するか。対象のTDアカウント（アカウントID、リージョン、sandbox / production）。リージョンは[公式Treasure Console URLs](https://docs.treasure.ai/apis/endpoints/endpoints#treasure-console-urls)と `assets/regions.json` で照合する。標準/v5のConsole URLから `us01` / `eu01` / `ap02` / `ap01` を確認し、日本の公式別名は `co.jp` とする（`jp01`は使わない）。Console URLをAPI URLとして使ったり文字置換で推測したりしない。
 2. PBP（Policies）機能が契約に含まれているか。PBPは購入済みのアカウントでのみ使える機能です。
 3. API作成まで希望する場合：実行者がOwnerまたはAdministratorか。APIキーを安全な実行環境に設定できるか（会話には貼らない）。
 4. 既存のポリシー一覧（Control Panel > Policies）と、対象ユーザーに今付いているポリシー。
@@ -52,7 +52,7 @@ Treasure DataのPBPを、非エンジニアでも**業務の言葉**で決めら
 - 形式とキーの一覧は `references/plan-and-export.md`。見本は `examples/sample-plan.json`（架空の値。そのまま実行不可）。
 - 権限のresource・operation・必須項目は `assets/permission-spec.json` を基準にする。**推測で追加しない。**
 - IDや名称は実在を確認したものだけ `verified: true` にし、確認した根拠（evidence）を書く。
-- 案件の作業フォルダは、現在のワークスペース直下の `pbp-cases/<案件名>-<YYYYMMDD>/` を既定にする。
+- 案件の作業フォルダは `$WORKSPACE_ROOT/pbp-cases/<案件名>-<YYYYMMDD>/`（`CASE`）を既定にする。WORKSPACE_ROOTは実際の対象work folderで確定し、cwdや固定のローカルパスに依存しない。Skill／公開リポジトリの中へ顧客データを置かない。
 
 ## Step 5: 検証してExcelを出力する
 
@@ -111,7 +111,7 @@ python3 -I -B "$SKILL_DIR/scripts/policy_api.py" apply --plan "$CASE/plan.json" 
 > 設計SHA-256：〈完全な値〉
 > この内容で作成してよいですか？
 
-- APIの認証はTD_API_KEY（安全な実行環境に設定済みのもの）だけを使う。Treasure Workの接続の再認証とは別物なので、設定の有無を確認して案内する。401・403なら、管理者権限と実行環境の設定を確認するよう案内する。
+- APIの認証はTD_API_KEY（安全な実行環境に注入済みのもの）だけを使う。Treasure AI StudioのTDコネクタ接続やTreasure Workの再認証から自動取得できるとは仮定しない。キーを表示・抽出せず、未設定なら作成を止める。401・403なら管理者権限と実行先の認証設定を確認する。コネクタで許可された範囲を管理者RESTで無断に拡張しない。
 - 失敗時は自動で再実行しない。receiptを読み、現状を管理者と確認する。作成済みの削除（rollback）も自動では行わない。
 
 ## Step 9: 完了報告と次の作業
@@ -143,6 +143,9 @@ python3 -I -B "$SKILL_DIR/scripts/policy_api.py" apply --plan "$CASE/plan.json" 
 - `references/api-safety.md`：API作成の範囲、承認、障害時の対応
 - `references/database-workflow-auth.md`：Database、Workflow、Authentication / Source / Destination の資料要約と出典
 - `references/audience-column-llm.md`：Audience Studio、列制御、LLM、AI Studio連携の資料要約と出典
+- `references/studio-runtime.md`：AI Studio / Workの配置・機能差・別環境テスト
+- `references/sources.md`：公式資料の参照範囲と一般管理ルール
+- `assets/regions.json`：公式の標準/v5 Console URL・リージョン・APIホスト対応
 - `assets/permission-spec.json`：検証済みのresource・operationの定義
 - `scripts/pbp_model.py`、`scripts/export_workbook.py`、`scripts/policy_api.py`：検証、Excel出力、API（標準ライブラリのみ）
 - `examples/sample-plan.json`：架空の見本

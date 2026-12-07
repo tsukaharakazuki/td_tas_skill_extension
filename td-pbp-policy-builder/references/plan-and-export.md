@@ -3,7 +3,7 @@
 ## 正本と保存先
 
 - 正本は `plan.json`。Excel・Sheets・API previewを**同じJSON**から作る。手作業で別のAPI payloadを作らない。
-- 顧客別ファイルはSkill／公開リポジトリの外の新しい案件用フォルダへ保存する。APIキーや接続秘密値を一切入れない。
+- 顧客別ファイルはSkill／公開リポジトリの外の `$WORKSPACE_ROOT/pbp-cases/<案件名>-<YYYYMMDD>/` へ保存する。APIキーや接続秘密値を一切入れない。AI Studioでは対象work folder内だけで実行する。環境差は `references/studio-runtime.md` を参照する。
 - 既存Excelを再利用しても、以前のYやチェックを無条件に現在の許可へ変換しない。旧FullとPBP Fullの範囲、新しい機能、PIIを再確認する。
 - `examples/sample-plan.json` は架空のドラフト。ID、タグ、確認状態、承認をそのまま実行に使わない。
 
@@ -25,7 +25,7 @@
 ```json
 {"region":"ap01","account_id":"123456789","environment":"sandbox","evidence":"管理者がConsoleの対象アカウントで確認。確認日と確認経路を記録する"}
 ```
-東京の正規表記は `ap01`。`jp01`も同じ固定ホストの別名として受け付ける。`us01`・`eu01`・`ap02`に対応。その他のsiteは未検証としてAPIを止める。アカウントIDは正の数値文字列。環境は `sandbox` / `production`。
+[公式Treasure Console URLs](https://docs.treasure.ai/apis/endpoints/endpoints#treasure-console-urls)に従い、日本は `ap01` または `co.jp`。設計JSONでは `ap01` を基本とし、公式別名 `co.jp` も同じ固定APIホストとして受け付ける。`jp01` は公式一覧にないため受け付けない。`us01`・`eu01`・`ap02`にも対応。標準/v5のConsole URLとAPIホストの対応は `assets/regions.json` を参照し、Console URLの文字置換でAPIホストを推測しない。その他のsiteは未検証としてAPIを止める。アカウントIDは正の数値文字列。環境は `sandbox` / `production`。
 
 ## role
 
@@ -110,9 +110,9 @@ python3 -I "$SKILL_DIR/scripts/export_workbook.py" \
 1. 同じJSONからExcelと `--sheets-json` を生成する。ローカルExcelは標準成果物として残す。
 2. 新規作成か既存への更新か、保存先・閲覧対象を確認。既存の参考シートへは書き込まない。
 3. 新規ならtitleと11タブ、書き込み範囲、顧客情報を含むことを説明し、保存先がユーザーの依頼に含まれていなければ承認を得る。
-4. Google Sheets MCPのschemaを取得し、create_spreadsheet → 必要タブ作成 → update_range等で同じvaluesを**RAW**で書く。USER_ENTEREDだと式注入になるため使わない。
+4. **実行先で使える**Google Sheets連携のschemaを取得し、新規spreadsheet → 必要タブ作成 → 範囲更新の順で同じvaluesを**RAW**で書く。Treasure WorkのMCP名は例でありAI Studioでは同名を前提にしない。USER_ENTEREDだと式注入になるため使わない。
 5. 既存なら先に全対象範囲をreadして、前後差分・上書き範囲を明示し、個別承認後にのみ更新する。
 6. 書き込み後に主要ヘッダー・行数・ポリシー名・設計SHAをread-backし、URLを渡す。公開リンク化や共有範囲の変更はしない。
-7. Google未接続ならSettings → Connectorsへ案内。権限不足時は管理者確認を促し、Excelを代替として渡す。
+7. Google未接続なら、Treasure WorkではSettings → Connectors、AI Studioでは実行先のGoogle接続設定を案内。利用可能な連携がない場合や権限不足時は管理者確認を促し、XLSXを代替として渡す。保存先や共有範囲は環境ごとに確認し、固定しない。
 
 Sheetsの編集も正本JSONへ逆同期されない。変更は対話でJSONに反映し、再出力・再承認する。

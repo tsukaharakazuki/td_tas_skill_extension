@@ -515,7 +515,7 @@ class TransportTests(unittest.TestCase):
     def test_fixed_hosts_only_and_arbitrary_paths_refused(self):
         for region, host in api.HOSTS.items():
             self.assertEqual(api.APIClient(region)._base, "https://" + host)
-        self.assertEqual(api.APIClient("ap01")._base, api.APIClient("jp01")._base)
+        self.assertEqual(api.APIClient("ap01")._base, api.APIClient("co.jp")._base)
         self.assertEqual(len(set(api.HOSTS.values())), 4)
         with mock.patch.object(urllib.request, "build_opener") as build:
             for invalid in ("https://attacker.invalid", "ap03"):

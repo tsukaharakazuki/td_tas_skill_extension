@@ -38,16 +38,16 @@
 
 クレデンシャルは安全に設定済みの実行環境変数 `TD_API_KEY` からのみ読む。APIキーを会話・コマンド引数・JSON・Excel・receipt・Gitへ入れない。`set -x`やenv表示も使わない。
 
-Treasure Workのプロファイルを切り替えない。アプリのログインと補助Pythonプロセスの環境変数は別物であり、Settings操作で自動的にTD_API_KEYが渡ると約束しない。資格情報が未設定なら作成を止め、管理者に安全な実行環境を用意してもらう。コネクタの401/403ならSettingsのAdd Account / Re-authenticateへ案内する。権限不足は管理者に確認する。
+Treasure Workのプロファイルを切り替えない。アプリのログインやAI StudioのTDコネクタ接続と、補助Pythonプロセスの環境変数は別物であり、自動的にTD_API_KEYが渡ると約束しない。AI Studioでは対象folderの実行環境へ秘密値を安全に注入できることとHTTPS接続を確認する。資格情報が未設定なら作成を止め、Excel・JSON・previewまでを渡す。実行環境の違いは `references/studio-runtime.md` を参照。Workコネクタの401/403ならSettingsのAdd Account / Re-authenticateへ、Studioならその実行先の接続・認証設定へ案内する。権限不足は管理者に確認する。
 
 | region | HTTPS host |
 |---|---|
 | us01 | api.treasuredata.com |
-| ap01（jp01は別名） | api.treasuredata.co.jp |
+| ap01（公式別名 co.jp） | api.treasuredata.co.jp |
 | eu01 | api.eu01.treasuredata.com |
 | ap02 | api.ap02.treasuredata.com |
 
-[Endpoint一覧](https://docs.treasure.ai/apis/endpoints/endpoints)とOpenAPIの共通の4 hostのみ許可する。任意URL・host・pathの上書き、HTTP、redirectを許可しない。ap03等は未検証で停止する。
+[公式Treasure Console URLsとEndpoint一覧](https://docs.treasure.ai/apis/endpoints/endpoints#treasure-console-urls)とOpenAPIにある4 hostのみ許可する。標準/v5のConsole URL対応は `assets/regions.json` を使う。`jp01` は公式別名ではないため拒否し、任意URL・host・pathの上書き、HTTP、redirectを許可しない。ap03等は未検証で停止する。
 
 ## 実行手順
 
@@ -90,7 +90,7 @@ GETだけ。Owner/Adminの操作者、実アカウントID、既存ポリシー�
 
 ### 5. 実行（承認後のみ）
 
-CLI端末がある環境では以下に加えて対話確認が必要。Treasure Work等の端末がない環境では、**実際のチャット承認を受けた後だけ** `approval.json` をローカルに新規作成し、`--approval-record`で渡す。
+CLI端末がある環境では以下に加えて対話確認が必要。Treasure AI Studio / Treasure Work等の端末がない環境では、**実際のチャット承認を受けた後だけ** `approval.json` を案件フォルダに新規作成し、`--approval-record`で渡す。AI Studioでは `CASE_DIR="$WORKSPACE_ROOT/pbp-cases/<案件名>-<YYYYMMDD>"` を使う。
 
 ```json
 {

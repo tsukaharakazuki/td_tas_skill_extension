@@ -11,7 +11,9 @@ Treasure DataのPBP（Policies and Permissions）を、非エンジニアのマ�
 
 ## 導入
 
-- `SKILL.md` を入口にしてください。Treasure Workでは `~/.treasure-work/.claude/skills/td-pbp-policy-builder/` に配置して使います。
+- `SKILL.md` を入口にしてください。**Treasure AI Studio**では、対象work folderの `$WORKSPACE_ROOT/.claude/skills/td-pbp-policy-builder/` にフォルダ一式を配置します。Treasure Workのローカル版は `~/.treasure-work/.claude/skills/td-pbp-policy-builder/` です。ローカルの配置だけではStudioに共有されません。
+- 案件出力は `$WORKSPACE_ROOT/pbp-cases/<案件名>-<YYYYMMDD>/` へ保存します。実行先ごとのツール・認証の前提は [studio-runtime.md](references/studio-runtime.md) を参照してください。AI Studio実機テストは別環境で実施予定です。
+- リージョンは[公式Treasure Console URLs](https://docs.treasure.ai/apis/endpoints/endpoints#treasure-console-urls)に従い `us01` / `eu01` / `ap02` / `ap01`（日本の公式別名 `co.jp`）。標準/v5 Console URLとAPIホストの対応は `assets/regions.json` に収録しています。非公式の `jp01` は使用しません。
 - スクリプトは Python 3 の標準ライブラリだけで動きます（追加のインストールは不要）。
 - API作成を行う場合のみ、管理者（Owner / Administrator）の APIキーを `TD_API_KEY` として安全な実行環境に設定します。会話やファイルには書かないでください。
 
@@ -34,6 +36,9 @@ python3 -I -B scripts/export_workbook.py --plan examples/sample-plan.json --outp
 | `references/api-safety.md` | API作成の範囲、承認、障害時の対応 |
 | `references/database-workflow-auth.md` | Database / Workflow / Authentication の公式資料の要約と出典 |
 | `references/audience-column-llm.md` | Audience Studio / 列制御 / LLM / AI Studio連携の公式資料の要約と出典 |
+| `references/studio-runtime.md` | Studio / Workの配置、利用可能機能、別環境テスト |
+| `references/sources.md` | 参照範囲・一般管理ルールと出典 |
+| `assets/regions.json` | 公式Console URL（標準/v5）とAPIホストの対応 |
 | `assets/permission-spec.json` | 検証済みのresource・operation定義 |
 | `scripts/` | 設計JSONの検証、Excel出力、API（preview / preflight / apply） |
 | `examples/` | 架空の設計JSON |

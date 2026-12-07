@@ -1,0 +1,10 @@
+{
+  "source": "https://docs.treasure.ai/apis/endpoints/endpoints#treasure-console-urls",
+  "verified_at": "2026-12-07",
+  "regions": [
+    {"id":"us01","label":"US","aliases":[],"console_urls":["https://console.us01.treasuredata.com","https://console-next.us01.treasuredata.com"],"api_host":"api.treasuredata.com"},
+    {"id":"eu01","label":"Europe","aliases":[],"console_urls":["https://console.eu01.treasuredata.com","https://console-next.eu01.treasuredata.com"],"api_host":"api.eu01.treasuredata.com"},
+    {"id":"ap02","label":"Korea","aliases":[],"console_urls":["https://console.ap02.treasuredata.com","https://console-next.ap02.treasuredata.com"],"api_host":"api.ap02.treasuredata.com"},
+    {"id":"ap01","label":"Japan","aliases":["co.jp"],"console_urls":["https://console.treasuredata.co.jp","https://console-next.treasuredata.co.jp"],"api_host":"api.treasuredata.co.jp"}
+  ]
+}

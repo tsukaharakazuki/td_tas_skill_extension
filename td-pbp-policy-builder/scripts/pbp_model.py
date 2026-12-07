@@ -8,7 +8,8 @@ import re
 ROOT = Path(__file__).resolve().parent.parent
 SPEC = json.loads((ROOT / 'assets' / 'permission-spec.json').read_text(encoding='utf-8'))
 CATEGORIES = SPEC['categories']
-REGIONS = ('us01', 'ap01', 'jp01', 'eu01', 'ap02')
+# Official Japan notation is ap01 or co.jp; jp01 is not documented.
+REGIONS = ('us01', 'ap01', 'co.jp', 'eu01', 'ap02')
 
 
 def _object(pairs):
