@@ -18,13 +18,17 @@ export function lintMail(m) {
   if (has(/<script[\s>]/i)) add('error', 'script', '<script> は使えません（送信時に除去・拒否されます）。');
   if (has(/<form[\s>]/i)) add('warn', 'form', '<form> は多くのメールソフトで動きません。');
 
-  const htmlBody = stripLiquidLiteral(html); const textBody = stripLiquidLiteral(text);
+  // CSSのネストした閉じ括弧（}}）はLiquidではない。元HTMLは変更せず検査用だけ除外する。
+  const htmlBody = stripLiquidLiteral(html)
+    .replace(/<!--[\s\S]*?(?:-->|$)/g, '')
+    .replace(/<(style|script)\b[^>]*>[\s\S]*?(?:<\/\1\s*>|$)/gi, '');
+  const textBody = stripLiquidLiteral(text);
   const braces = (open, close) => htmlBody.split(open).length !== htmlBody.split(close).length;
   if (braces('{{', '}}') || braces('{%', '%}')) add('error', 'liquid', '差し込み（{{ }} / {% %}）の開き・閉じの数が合いません。');
   const textBraces = (open, close) => textBody.split(open).length !== textBody.split(close).length;
   if (textBraces('{{', '}}') || textBraces('{%', '%}')) add('error', 'liquid-text', 'テキスト版の差し込み（{{ }} / {% %}）の開き・閉じの数が合いません。');
 
-  const badHtml = liquidBlocks(html); const badText = liquidBlocks(text);
+  const badHtml = liquidBlocks(htmlBody); const badText = liquidBlocks(text);
   if (badHtml) add('error', 'liquid-block', `差し込みの ${badHtml} の対応が合いません。`);
   if (badText) add('error', 'liquid-block-text', `テキスト版の差し込みの ${badText} の対応が合いません。`);
   if (has(/<head[\s\S]*<style[\s>]/i)) add('warn', 'head-style', '<head> の <style> は Engage の保存時に消えることがあります。見た目に必要な指定は style 属性（インライン）にしてください。');

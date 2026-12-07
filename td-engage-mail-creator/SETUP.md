@@ -17,6 +17,7 @@
    ```bash
    python3 -I "WORKSPACE/.claude/skills/td-engage-mail-creator/scripts/setup_workspace.py" --workspace "WORKSPACE"
    python3 -I "WORKSPACE/.claude/skills/td-engage-mail-creator/tests/test_tools.py"
+   python3 -I "WORKSPACE/.claude/skills/td-engage-mail-creator/tests/test_beefree_to_design.py"
    cd "WORKSPACE/.claude/skills/td-engage-mail-creator" && node --test tests/editor/*.test.mjs
    ```
 
@@ -41,4 +42,4 @@ AI Studio の作業フォルダに置く場合は、zip の作り方と置き方
 
 ## 利用者が起動したとき
 
-[SKILL.md](SKILL.md) の「0. 起動時」に従い、担当者名、案件名を聞いてから `new_case.py` で案件フォルダを作る。作り方（白紙・派生・既存の直接更新）を聞いて、経路AかBを決める。
+[SKILL.md](SKILL.md) の「0. 起動時」に従い、担当者名、案件名を聞いてから `new_case.py` で案件フォルダを作る。型を毎回選ばせず、白紙新規はブロック型、grapesjs転用はHTML型、Beefree構造ありは中身入りブロック型への近似変換で開く。

@@ -18,6 +18,7 @@ scripts/check_email.py
 scripts/check_image.py
 scripts/new_case.py
 scripts/setup_workspace.py
+scripts/beefree_to_design.py
 scripts/me.mjs
 scripts/lib/blocks.mjs
 scripts/lib/checks.mjs
@@ -37,6 +38,7 @@ templates/email.yaml
 templates/email.html
 templates/email.txt
 tests/test_tools.py
+tests/test_beefree_to_design.py
 tests/editor/blocks.test.mjs
 tests/editor/flow.test.mjs
 tests/editor/units.test.mjs

@@ -1,8 +1,15 @@
-# 既存メールの取得とBeefree → HTML移行
+# 既存メールの取得とBeefree移行
 
 ## 移行の意味
 
-保存済みの**完成HTML**を抽出し、HTML型の新しいメールとして登録する。Beefreeの設計データ（beefreeJson）をGrapesJSへ変換する処理ではない。元メールは変更せず、`beefreeJson`は渡さない。`htmlTemplate`が空なら、この方式では移行できない。
+Beefree転用は2方式。どちらも元を変更せず別名で作る。
+
+1. **ブロック型への近似変換（既定）**: beefreeJsonの行・列・モジュールを `beefree_to_design.py` でdesign.jsonへ移す。文・画像・ボタン等の内容を入れて編集できる。部分的な色・サイズ・列の横並び・幅の完全な再現はしない。
+2. **完成HTMLの流用（構造がない場合）**: htmlTemplateを別名のHTML型に移す。構造も完成HTMLもない場合のみエクスポートを依頼する。
+
+取得直後は `python3 -I "$SKILL_DIR/scripts/beefree_to_design.py" "$CASE_DIR/source/response.json" --inspect` で判定する。独自コードでsubject/preheader/htmlという存在しないフィールドを読まない。beefreeJsonのdictのキー数や文字数だけで中身なしとしない。正しいテンプレートフィールドと行・モジュールを確認する。
+
+`reuse` がこの判定と変換を自動実行する。`--mode html` の明示時だけ構造があっても保存済みHTMLを使う。両方式とも `beefreeJson` 自体はwork/や配信定義に入れず、変換入力としてsource/だけに保持する。
 
 Beefree SDKの利用可否と、APIに保存されたHTMLを読めるかどうかは別問題である。ビジュアルエディタが使えなくても、保存済みHTMLが残っていれば流用を試みられる。API取得権限と対象フィールドの有無は必ず確認する。
 
@@ -29,12 +36,12 @@ python3 -I "$SKILL_DIR/scripts/extract_email.py" parse-url "$SOURCE_URL"
 `CASE_DIR/source/`の新規フォルダに保存する。既存ファイルは上書きしない。
 
 ```bash
-tdx engage template show "TEMPLATE_ID" --workspace "WORKSPACE" --full --json 2>/dev/null > "$CASE_DIR/source/response.json"
+tdx engage template show "TEMPLATE_ID" --workspace "WS" --full --json 2>/dev/null > "$CASE_DIR/source/response.json"
 ```
 
 - `--full --json`の出力は**1件の配列**（`[ {...} ]`）として返ることを確認済み。`extract_email.py`はこの形を受け付ける。複数件、ラッパー付き、一覧形式は拒否される。
 - 進捗行はstderrに出るため、`2>/dev/null`を付けてJSONだけを保存する。
-- Always-Onの場合は`tdx engage always-on-campaign show "CAMPAIGN_ID" --workspace "WORKSPACE" --full --json 2>/dev/null`を使う。
+- Always-Onの場合は`tdx engage always-on-campaign show "CAMPAIGN_ID" --workspace "WS" --full --json 2>/dev/null`を使う。
 - One-Offが依頼された場合は`tdx engage campaign show`を使い、実レスポンスを確認する。
 - 任意のネストを再帰的に探索して最初のHTMLを採用しない。
 - 元の件名、preheader、変数定義、TXT、editorType、workspaceを、取得したfullレスポンスから確認する。
@@ -56,7 +63,7 @@ python3 -I "$SKILL_DIR/scripts/extract_email.py" extract "$CASE_DIR/source/respo
 
 ```bash
 python3 -I "$SKILL_DIR/scripts/extract_email.py" draft "$CASE_DIR/source/response.json" \
-  --output-dir "$CASE_DIR/draft" --name "新しいテンプレート名" --workspace "WORKSPACE"
+  --output-dir "$CASE_DIR/draft" --name "新しいテンプレート名" --workspace "WS"
 ```
 
 `draft`は次を行う。
@@ -101,7 +108,7 @@ python3 -I "$SKILL_DIR/scripts/extract_email.py" extract "$CASE_DIR/source/respo
 1. 抽出したHTMLを確認し、空の表示・壊れた画像・文字化けがないか見る。未検証の外部リソースを無差別に取得しない。
 2. 元デザインを維持する部分と改稿する部分を分け、HTMLとTXTを作る。
 3. 新規YAMLには許可された項目だけを使う。`type: template`、新しい名前、確認済みworkspace、`editor_type: grapesjs`。
-4. 元の`id`、キャンペーンID、配信状態、オーディエンス、送信者ID、スケジュール、Journey参照、beefreeJsonは持ち込まない。
+4. 元の`id`、キャンペーンID、配信状態、オーディエンス、送信者ID、スケジュール、Journey参照、beefreeJson自体は持ち込まない（変換入力にだけ使う）。
 
 ### 実際の移行で確認された挙動（デモ1件、2026-12-02）
 
