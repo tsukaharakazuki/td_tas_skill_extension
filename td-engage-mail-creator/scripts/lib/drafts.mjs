@@ -1,6 +1,7 @@
 // 下書きを作る・取り込む・一覧する（Engage には書き込まない）
 import fs from 'node:fs';
 import path from 'node:path';
+import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { ROOT, sha, stamp, slugOf, draftDir, readJson, writeJson, readWork, writeWork, createWork, baseShaOf } from './draft.mjs';
 import { showTemplate, pullTemplate } from './tdx.mjs';
@@ -15,7 +16,7 @@ const STARTER = path.join(here, '..', '..', 'assets', 'starter.html');
 
 function assertEditable(remote) {
   if (remote.editorType === 'beefree') {
-    throw new Error(`「${remote.name}」は Beefree（ビジュアルエディタ）のテンプレートです。tdx の push は Beefree の設計データを持たないため、このスキルでは編集しません（画面で編集してください）。`);
+    throw new Error(`「${remote.name}」は Beefree（ビジュアルエディタ）のテンプレートなので、open で直接編集しません。元を残して流用するなら、保存済みの full JSON レスポンスを --source に渡し、reuse --workspace <保存先> --name <元と異なる新しい名前> で HTML 型の新規下書きを作ってください（保存済み HTML が必要です）。元のビジュアル設計を編集する場合は Engage の画面を使ってください。`);
   }
 }
 
@@ -85,6 +86,7 @@ export function openDraft(base, { workspace, name, force }) {
 }
 
 export function newDraft(base, { workspace, name, subject, htmlFile, mode, force }) {
+  if (mode === 'blocks' && htmlFile) throw new Error('--mode blocks と --html-file は同時に指定できません。HTML を取り込むなら --mode html を使ってください。');
   if (showTemplate(workspace, name)) throw new Error(`「${name}」は既にあります。編集するなら open を使ってください。`);
   const slug = slugOf(name);
   const dir = path.join(base, ROOT, slug);
@@ -101,6 +103,56 @@ export function newDraft(base, { workspace, name, subject, htmlFile, mode, force
   if (kind === 'blocks') renderInto(dir, defaultDesign());
   writeJson(path.join(dir, 'draft.json'), { slug, workspace, templateName: name, mode: kind, openedAt: new Date().toISOString(), remote: null });
   return { slug, dir, mode: kind, editor: buildEditor(dir).path, notes: [] };
+}
+
+// 保存済みのテンプレートから別名の HTML 型を作る。抽出・変数の正規化は Python の draft に一本化する。
+// work/・メタデータ・エディタを一時フォルダで完成させ、新規の下書きフォルダへまとめて移す。
+export function reuseDraft(base, { workspace, name, source }) {
+  workspace = (workspace || '').trim();
+  name = (name || '').trim();
+  if (!workspace || !name || !source) throw new Error('--source / --workspace / --name を指定してください。');
+  if (showTemplate(workspace, name)) throw new Error(`「${name}」は既にあります。流用では元と異なる未使用の名前を指定してください。`);
+  const slug = slugOf(name);
+  const root = path.join(base, ROOT);
+  const dir = path.join(root, slug);
+  const assertNew = () => {
+    if (fs.existsSync(dir)) throw new Error(`下書きフォルダ「${slug}」が既にあります。既存の下書きは上書きしません。別の新しい名前を指定してください。`);
+  };
+  assertNew();
+  fs.mkdirSync(root, { recursive: true });
+  const staged = fs.mkdtempSync(path.join(root, '.reuse-'));
+  const work = path.join(staged, 'work');
+  try {
+    const response = path.resolve(source);
+    const result = spawnSync('python3', ['-I', path.join(here, '..', 'extract_email.py'), 'draft', response,
+      '--output-dir', work, '--workspace', workspace, '--name', name], { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
+    if (result.error || result.status !== 0) {
+      const detail = result.error?.message || (result.stderr || '').trim();
+      throw new Error(`保存済みレスポンスから流用できません。テンプレート（emailTemplates）1件の full JSON と、元と異なる名前を確認してください。HTML が無い場合は、元のエディタから HTML をエクスポートしてください（Beefree JSON からの変換はしません）。\n${detail}`);
+    }
+    const { meta, content } = readWork(work);
+    const report = readJson(path.join(work, 'draft-report.json'));
+    if (meta.name !== name || meta.workspace !== workspace || meta.editorType !== 'grapesjs'
+      || !content.subject.trim() || !content.html.trim() || (meta.plaintextFile && content.plaintext === null)
+      || report.name !== name || report.workspace !== workspace || report.editor_type !== 'grapesjs'
+      || !Array.isArray(report.warnings) || !Array.isArray(report.files)
+      || !report.files.every((f) => fs.existsSync(path.join(work, f)))) {
+      throw new Error('生成した下書きの本文・保存先・レポートを確認できません。既存の下書きは変更していません。');
+    }
+    writeJson(path.join(work, 'tdx.json'), { engage_workspace: workspace });
+    writeJson(path.join(staged, 'draft.json'), {
+      slug, workspace, templateName: name, mode: 'html', openedAt: new Date().toISOString(), remote: null,
+      source: { file: response, id: report.source_id, editorType: report.source_editor_type, report: 'work/draft-report.json' },
+    });
+    buildEditor(staged);
+    assertNew();
+    fs.renameSync(staged, dir);
+    const notes = [...report.warnings];
+    if (report.source_editor_type === 'beefree') notes.unshift('Beefree の保存済み HTML を流用しました。元のテンプレートは変更していません。ビジュアル設計は引き継がず、HTML 型で編集します。');
+    return { slug, dir, mode: 'html', editor: path.join(dir, 'editor.html'), notes };
+  } finally {
+    fs.rmSync(staged, { recursive: true, force: true });
+  }
 }
 
 function validatePackage(pkg) {

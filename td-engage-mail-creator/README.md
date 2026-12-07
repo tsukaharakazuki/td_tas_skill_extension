@@ -5,6 +5,8 @@ Engage StudioのHTMLメールテンプレートを作成・編集し、承認を
 - **経路A: 派生・登録。** 白紙、または既存のURL・テンプレートから別名の新規を作る。**Beefreeの保存済みHTMLを取得し、HTMLエディタ用の別名テンプレートにする**流れを含む。
 - **経路B: エディタ。** 作業フォルダの `editor.html` で、新規はブロックを並べて組み（ブロック型）、既存はHTMLを直す（HTML型）。取り込み後は plan → 承認 → push の順で反映し、元に戻せる。
 
+通常は経路Bを使い、**型指定のない新規はブロック型、既存転用は情報入りのHTML型**を表示します。「HTMLメールを作って」だけではHTML型を選びません。転用は `reuse` が経路Aの抽出処理を内部で再利用し、件名・プレヘッダー・本文・TXT・変数を引き継ぎます。Beefreeも完成HTMLがあれば対象です。経路Aだけのファイル作成は明示依頼時の手順です。
+
 どちらの経路も、最後は `tdx engage template push` で、承認なしには登録しません。
 
 ## 対応範囲
@@ -13,7 +15,7 @@ Engage StudioのHTMLメールテンプレートを作成・編集し、承認を
 |---|---|---|
 | メールの目的・内容・デザイン指示 | HTML + YAML + プレーンテキスト | A |
 | EngageテンプレートのConsole URL／名前 | 元HTMLを取得し、新しいメールへ編集 | A |
-| Beefree製テンプレート | `.data.attributes.htmlTemplate`から完成HTMLを抽出し、HTML型の下書きを作成（別名） | A |
+| Beefree製テンプレート | `.data.attributes.htmlTemplate`から完成HTMLを抽出し、HTML型の下書きを作成（別名）。`reuse`で、件名・preheader・TXT・変数を取り込んだ編集画面を開く | A・B |
 | Always-Onメール | `.data.attributes.emailContent.htmlTemplate`から完成HTMLを抽出。キャンペーン自体は変更しない | A |
 | 白紙から新しく、ブロックを並べて組む | 作業フォルダの editor.html で組み、plan → 承認 → push | B |
 | 既存のテンプレートを、HTMLを直して更新する | editor.html で直し、plan → 承認 → push。対象名の名指しと利用中キャンペーンの確認が条件 | B |
@@ -51,7 +53,7 @@ td-engage-mail-creator/
     check_image.py            # 画像の形式・名前の検査とコピー（オフライン。アップロードはしない）
     new_case.py               # 担当者・案件フォルダの作成（既存は残す。my は予約語）
     setup_workspace.py        # 配置の検証と CLAUDE.md の管理ブロック更新（バックアップ付き）
-    me.mjs                    # 経路B のコマンド（open / new / import / editor / mode / list / plan / push / rollback）
+    me.mjs                    # 経路B のコマンド（open / new / reuse / import / editor / mode / list / plan / push / rollback）
     lib/*.mjs                 # 経路B の内部処理（依存パッケージなし）
   assets/
     editor.html               # HTML型のエディタ
@@ -149,7 +151,8 @@ python3 -I "$SKILL_DIR/scripts/check_email.py" --help
 
 ```bash
 ME="$SKILL_DIR/scripts/me.mjs"
-node "$ME" new  --base "$CASE_DIR" --workspace "WS" --name "新しい名前" --subject "件名"
+node "$ME" new  --base "$CASE_DIR" --workspace "WS" --name "新しい名前" --subject "件名"   # 型の指定なし＝ブロック型
+node "$ME" reuse --base "$CASE_DIR" --source "$CASE_DIR/source/response.json" --workspace "WS" --name "新しい名前"   # 既存の転用（HTML型・情報入り。Beefreeも可）
 node "$ME" plan --base "$CASE_DIR" --draft "新しい名前"
 node "$ME" push --base "$CASE_DIR" --run "<plan が表示した実行フォルダ>" --yes
 ```
@@ -170,7 +173,7 @@ cd "$SKILL_DIR" && node --test tests/editor/*.test.mjs
 - **既存テンプレートの直接更新（経路Bの`open`）は既定ではない。** 対象名の名指しの依頼、利用中キャンペーンの読み取り確認、バックアップ（`history/`・`before/`）、UPDATE の表、名指しの承認の5つを満たすときだけ行う。
 - 経路Bの承認は、plan の表への「OK」（未解決のエラーがないとき）。保存ファイル（JSON）や「push 用にコピー」の貼り付けは承認ではない。表の後に下書きが変わったら、表は無効になる。
 - `push`には`--workspace`が必要。
-- Beefree由来の`templateVariables`は、そのまま使わない。`draft`が`{{profile.*}}`へ揃え、警告を出す。Beefree のテンプレートは、エディタでも開かず push もしない。
+- Beefree由来の`templateVariables`は、`reuse` が呼ぶ `draft` で `{{profile.*}}` のpreviewに揃え、列確認と既定値の警告を出す。元Beefreeテンプレートの直接更新は禁止するが、別名のgrapesjs下書きへのHTML移行・編集・承認後の登録は可能。完成HTMLがない場合は、HTMLのエクスポートを依頼する。
 - 未解決のQAエラーが残るとき、承認は未解決事項を名指しした文に限る。
 - 保存時のHTML変化は、必須項目と情報項目に分けて報告する。モバイルメニューの`input`は残ることを確認済み。
 - 静的QA（`check_email.py`・エディタの検査）はレンダラー、セキュリティ監査、法令確認の代替ではない。
@@ -185,6 +188,6 @@ cd "$SKILL_DIR" && node --test tests/editor/*.test.mjs
 - [コンテンツ作成公式ドキュメント](https://docs.treasure.ai/products/marketing-cloud/engage-studio/channels/email/engage-content-creation#getting-started)
 - [tdx Engageコマンド](https://docs.treasure.ai/treasure-code/commands/engage#email-templates)
 
-経路Bは、利用者から提供された `engage-mail-editor`（2026-12-06 版）を統合した。統合後のオフラインの自動テストは、Python 69件・Node.js 45件が成功している。共有フォルダへの配置リハーサル（manifestどおりの配置、検証、案件フォルダ作成、CLAUDE.mdの再実行）は経路A側で確認済み。実アカウントでのデモ1件の登録と照合も1回実施した。経路Bの実 Engage 反映と AI Studio 上の統合後の動作は、統合版では未確認。詳細は [VALIDATION.md](VALIDATION.md) を参照。
+経路Bは、利用者から提供された `engage-mail-editor`（2026-12-06 版）を統合した。統合後のオフラインの自動テストは、Python 69件・Node.js 62件（既存45件＋reuse 17件）が成功している。共有フォルダへの配置リハーサル（manifestどおりの配置、検証、案件フォルダ作成、CLAUDE.mdの再実行）は経路A側で確認済み。実アカウントでのデモ1件の登録と照合も1回実施した。経路Bの実 Engage 反映と AI Studio 上の統合後の動作は、統合版では未確認。詳細は [VALIDATION.md](VALIDATION.md) を参照。
 
 作成支援: Treasure Work
