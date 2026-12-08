@@ -15,6 +15,7 @@ Treasure DataのPBP（Policies and Permissions）を、非エンジニアのマ�
 **Treasure AI Studio Webで、対象TDへSSOログイン・接続済み、実行ユーザーはAdmin。** [SSO Loginの公式説明](https://docs.treasure.ai/products/ai-studio/security/sso-login#web)に基づき、通常は既存の認証済みツール・tdxを使います。ログイン・Admin確認・APIキー発行を最初から要求しません。対象account / regionは現在の接続から確認し、曖昧な場合だけ質問します。
 
 - 既存の読み取りとpreflightは既定の `--auth studio`。別の資格情報へ自動fallbackせず、プロファイル・siteも変えません。
+- Studioの実行環境でtdxがキーチェーンを読めず失敗する場合は、`references/studio-runtime.md` の「tdx認証の回復」に従います（Connectionsの再認可など）。
 - 作成は、承認後にStudioで公開されているPBPツールを使います。現在のtdx構造化コマンドだけでは作成・列設定が不足するため、専用操作がなければ設計書までで停止します。
 - 実トークンはsandbox外で管理されます。認証ファイル・Cookie等から資格情報を抽出しません。
 
