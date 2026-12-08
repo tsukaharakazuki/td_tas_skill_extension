@@ -64,7 +64,10 @@ mail-edit/<下書き名>/
 
 ## Engage 側の事実（共通ヘッダー・フッター反映スキルの検証より）
 
-- HTML エディタ版は保存時にサニタイズされる（HTML コメント・data-*・head の style の削除、tbody の補完など）。push 後に保存された本文が違えば `pushed-modified` として、HTML 型の下書きは保存後の内容に置き換える（ブロック型は上記のとおり置き換えない）。
+- HTML エディタ版の保存時の整え方は時期によって違う。
+  - 2026-12-06 の実 Engage への push では、HTML コメント・data-*・head の style の削除、tbody の補完などが起き、`pushed-modified` になった。push 後に保存された本文が違えば `pushed-modified` として、HTML 型の下書きは保存後の内容に置き換える（ブロック型は上記のとおり置き換えない）。
+  - 2026-12-08 の検証（検証用ワークスペースで `tdx engage template create`、保存後に削除。画面の Import・Generate Preview・保存は未確認）では、HTML コメント・`<script>`・`<iframe>`・`onclick`・`javascript:` リンク・data-*・head の style がすべて残り、保存後の本文は送った内容と一致した。
+  - そのため、保存で必ず整えられる前提では確認しない。送った内容と保存後の本文を毎回比べる。
 - キャンペーンは作成時にテンプレートの本文を写す。テンプレートを直しても既存のキャンペーンには反映されない。
 
 ## 確認済み（2026-12-06）
