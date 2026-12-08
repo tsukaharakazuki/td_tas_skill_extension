@@ -15,7 +15,7 @@ export function lintMail(m) {
   if (!subject.trim()) add('error', 'subject-empty', '件名が空です。');
   if (!html.trim()) add('error', 'html-empty', 'HTML が空です。');
   if (pre.length > 220) add('error', 'preheader-long', `プレヘッダーが ${pre.length} 文字です（220 文字まで）。`);
-  if (has(/<script[\s>]/i)) add('error', 'script', '<script> は使えません（送信時に除去・拒否されます）。');
+  if (has(/<script[\s>]/i)) add('error', 'script', '<script> は使えません。2026-12-08 の検証では Engage が API 保存時に除去しなかったため（画面の保存は未確認）、送る前に削除してください。');
   if (has(/<form[\s>]/i)) add('warn', 'form', '<form> は多くのメールソフトで動きません。');
 
   // CSSのネストした閉じ括弧（}}）はLiquidではない。元HTMLは変更せず検査用だけ除外する。

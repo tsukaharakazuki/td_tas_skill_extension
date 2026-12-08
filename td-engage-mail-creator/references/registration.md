@@ -81,7 +81,7 @@ python3 -I "$SKILL_DIR/scripts/extract_email.py" compare "$CASE_DIR/source/respo
 
 1. Email Templates → 新規作成 → 名前を入力 → **HTML**を選ぶ。
 2. HTML Editorで件名を入力する。
-3. ImportからHTMLを貼り付け、Generate Previewでサニタイズ結果を確認してImportする。
+3. ImportからHTMLを貼り付け、Generate Previewで表示を確認してImportする。画面の整え方は時期で違う（`editor-spec.md`の「Engage 側の事実」）ため、保存後に開き直して本文を確認する。
 4. TXT、差し込み変数、配信停止を設定・確認して保存する。
 5. 保存後に開き直し、PC・モバイル表示を確認する。
 
