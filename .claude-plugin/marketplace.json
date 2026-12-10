@@ -5,8 +5,8 @@
     "email": "kazuki.tsukahara@treasuredata.com"
   },
   "metadata": {
-    "version": "1.18.0",
-    "description": "Treasure Data skill extensions — tdx CLI connection, read-only connection, Excel, Engage, workflow, recommendation, datafeed, cart-abandonment, CRM PDCA automation, ad acquisition/purchase analytics, unified TD SQL/Workflow reference, US→Tokyo table migration builder, CJO journey + Engage Studio setup, Engage Studio delivery analytics, and PBP (Policies and Permissions) design builder"
+    "version": "1.19.0",
+    "description": "Treasure Data skill extensions — tdx CLI connection, read-only connection, Excel, Engage, workflow, recommendation, datafeed, cart-abandonment, CRM PDCA automation, ad acquisition/purchase analytics, unified TD SQL/Workflow reference, US→Tokyo table migration builder, CJO journey + Engage Studio setup, Engage Studio delivery analytics, PBP (Policies and Permissions) design builder, and column-level access control"
   },
   "plugins": [
     {
@@ -169,6 +169,15 @@
       "strict": false,
       "skills": [
         "./td-pbp-policy-builder"
+      ]
+    },
+    {
+      "name": "td-column-level-access-control",
+      "description": "Use when the user wants to discover personal-data columns and configure Treasure Data column-level access control in Treasure AI Studio. Covers information_schema inventory, private sampling, AI PII candidates requiring human review, one Policy tag per column, resumable Saved Query/Workflow/connector lineage with execution logs, tag-preserving DELETE+INSERT remediation, approval-gated tagging, and policy-user-tag Excel reporting. Triggers on カラムレベルアクセスコントロール, PIIタグ, 個人情報カラム, タグが消える, and column-level access control.",
+      "source": "./",
+      "strict": false,
+      "skills": [
+        "./td-column-level-access-control"
       ]
     },
     {

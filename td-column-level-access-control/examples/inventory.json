@@ -1,0 +1,11 @@
+{
+  "target": {"account_id": "fictitious-account", "region": "fictitious-region"},
+  "status": "complete",
+  "evidence": ["synthetic:inventory-001"],
+  "tables": [
+    {"database": "demo_alpha", "name": "members", "table_id": "fictitious-table-a",
+     "columns": [{"name": "time", "type": "long"}, {"name": "contact_token", "type": "string"}]},
+    {"database": "demo_beta", "name": "events", "table_id": "fictitious-table-b",
+     "columns": [{"name": "time", "type": "long"}, {"name": "event_kind", "type": "string"}]}
+  ]
+}

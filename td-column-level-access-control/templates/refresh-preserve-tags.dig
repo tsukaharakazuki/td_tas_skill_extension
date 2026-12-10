@@ -1,0 +1,30 @@
+# Template only. Disabled by default: run nothing until tables, SQL, impact and rollback are approved.
+# Replaces create_table (DROP + CTAS) with DELETE then INSERT on persistent tables.
+# Not atomic: readers can see an empty or partial table between steps.
+
+_export:
+  td:
+    database: your_database
+    engine: presto
+  preserve_tags_enabled: false
+
++guard:
+  if>: ${preserve_tags_enabled}
+  _do:
+    +truncate_tables:
+      for_each>:
+        truncate:
+          - table_a
+          - table_b
+      _parallel: true
+      _do:
+        td>:
+        query: DELETE FROM ${truncate} WHERE 1 = 1
+
+    +load_table_a:
+      td>: queries/table_a_select.sql
+      insert_into: table_a
+
+    +load_table_b:
+      td>: queries/table_b_select.sql
+      insert_into: table_b
