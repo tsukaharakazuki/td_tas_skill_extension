@@ -1,0 +1,35 @@
+{
+  "target": {
+    "account_id": "fictitious-account",
+    "region": "fictitious-region"
+  },
+  "database": "demo_alpha",
+  "name": "members",
+  "table_id": "fictitious-table-a",
+  "schema_fingerprint": "d338f5664a9254458f6b7cea16f1a603b6d58d682339a9a45da9e038e4a8cce1",
+  "stage": "sample",
+  "status": "complete",
+  "evidence": [
+    "synthetic:sample-status-only"
+  ],
+  "columns": [
+    {
+      "name": "time",
+      "sample": {
+        "status": "complete",
+        "evidence": [
+          "synthetic:sample-no-values"
+        ]
+      }
+    },
+    {
+      "name": "contact_token",
+      "sample": {
+        "status": "complete",
+        "evidence": [
+          "synthetic:sample-no-values"
+        ]
+      }
+    }
+  ]
+}

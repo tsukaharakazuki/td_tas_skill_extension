@@ -1,0 +1,428 @@
+{
+  "format_version": 1,
+  "target": {
+    "account_id": "fictitious-account",
+    "region": "fictitious-region"
+  },
+  "revision": 0,
+  "updated_at": "",
+  "inventory": {
+    "status": "complete",
+    "evidence": [
+      "synthetic:inventory-001"
+    ],
+    "databases": [
+      "*"
+    ]
+  },
+  "tables": [
+    {
+      "database": "demo_alpha",
+      "name": "members",
+      "table_id": "fictitious-table-a",
+      "schema_fingerprint": "d338f5664a9254458f6b7cea16f1a603b6d58d682339a9a45da9e038e4a8cce1",
+      "columns": [
+        {
+          "name": "time",
+          "type": "long",
+          "sample": {
+            "status": "complete",
+            "evidence": [
+              "synthetic:sample-no-values"
+            ]
+          },
+          "classification": {
+            "status": "clear",
+            "evidence": [
+              "synthetic:review-time"
+            ],
+            "candidates": []
+          },
+          "tags": []
+        },
+        {
+          "name": "contact_token",
+          "type": "string",
+          "sample": {
+            "status": "complete",
+            "evidence": [
+              "synthetic:sample-no-values"
+            ]
+          },
+          "classification": {
+            "status": "candidate",
+            "evidence": [
+              "synthetic:review-token"
+            ],
+            "candidates": [
+              {
+                "tag": "demo-contact",
+                "reason": "Fictitious identifier class; no raw values retained",
+                "confidence": "review_required",
+                "evidence": [
+                  "synthetic:classification-rule"
+                ]
+              }
+            ]
+          },
+          "tags": [
+            "demo-contact"
+          ]
+        }
+      ],
+      "present": true,
+      "stages": {
+        "inventory": {
+          "status": "complete",
+          "evidence": [
+            "synthetic:inventory-001"
+          ]
+        },
+        "sample": {
+          "status": "complete",
+          "evidence": [
+            "synthetic:sample-status-only"
+          ]
+        },
+        "classification": {
+          "status": "complete",
+          "evidence": [
+            "synthetic:classification-reviewed"
+          ]
+        },
+        "lineage": {
+          "status": "complete",
+          "evidence": [
+            "synthetic:no-lineage"
+          ]
+        },
+        "remediation": {
+          "status": "complete",
+          "evidence": [
+            "synthetic:no-remediation"
+          ]
+        },
+        "tagging": {
+          "status": "complete",
+          "evidence": [
+            "synthetic:tag-observation"
+          ]
+        },
+        "verification": {
+          "status": "complete",
+          "evidence": [
+            "synthetic:check"
+          ]
+        }
+      },
+      "lineage": [],
+      "remediation": [],
+      "verification": [
+        {
+          "column": "contact_token",
+          "scenario": "fictitious engine check",
+          "expected": "Masked",
+          "actual": "Masked",
+          "status": "pass",
+          "evidence": [
+            "synthetic:check-no-values"
+          ]
+        }
+      ]
+    },
+    {
+      "database": "demo_beta",
+      "name": "events",
+      "table_id": "fictitious-table-b",
+      "schema_fingerprint": "f3453ea01a2fd868027ee21339b967bd56316c9ad26f2595072c793c66edab76",
+      "columns": [
+        {
+          "name": "time",
+          "type": "long",
+          "sample": {
+            "status": "unknown",
+            "evidence": []
+          },
+          "classification": {
+            "status": "unknown",
+            "evidence": [],
+            "candidates": []
+          },
+          "tags": []
+        },
+        {
+          "name": "event_kind",
+          "type": "string",
+          "sample": {
+            "status": "error",
+            "evidence": [
+              "synthetic:simulated-timeout"
+            ]
+          },
+          "classification": {
+            "status": "unknown",
+            "evidence": [],
+            "candidates": []
+          },
+          "tags": []
+        }
+      ],
+      "present": true,
+      "stages": {
+        "inventory": {
+          "status": "complete",
+          "evidence": [
+            "synthetic:inventory-001"
+          ]
+        },
+        "sample": {
+          "status": "error",
+          "evidence": [
+            "synthetic:simulated-timeout"
+          ]
+        },
+        "classification": {
+          "status": "unknown",
+          "evidence": []
+        },
+        "lineage": {
+          "status": "unknown",
+          "evidence": []
+        },
+        "remediation": {
+          "status": "unknown",
+          "evidence": []
+        },
+        "tagging": {
+          "status": "unknown",
+          "evidence": []
+        },
+        "verification": {
+          "status": "unknown",
+          "evidence": []
+        }
+      },
+      "lineage": [],
+      "remediation": [],
+      "verification": []
+    }
+  ],
+  "collections": {
+    "tags": {
+      "status": "complete",
+      "evidence": [
+        "synthetic:tags"
+      ],
+      "items": [
+        {
+          "tag_id": "fictitious-tag-a",
+          "name": "demo-contact",
+          "evidence": [
+            "synthetic:tag-definition"
+          ]
+        }
+      ]
+    },
+    "policies": {
+      "status": "complete",
+      "evidence": [
+        "synthetic:policies"
+      ],
+      "items": [
+        {
+          "policy_id": "fictitious-policy-a",
+          "name": "Example scoped rules",
+          "rules_status": "collected",
+          "evidence": [
+            "synthetic:policy-a"
+          ],
+          "rules": [
+            {
+              "rule_id": "fictitious-rule-a",
+              "tags": [
+                "demo-contact"
+              ],
+              "except": false,
+              "masking": "hash",
+              "scope": {
+                "type": "database",
+                "names": [
+                  "demo_alpha"
+                ]
+              },
+              "stated_access": "Masked",
+              "evidence": [
+                "synthetic:scoped-rule"
+              ]
+            },
+            {
+              "rule_id": "fictitious-rule-b",
+              "tags": [
+                "demo-contact"
+              ],
+              "except": true,
+              "masking": "",
+              "scope": {
+                "type": "database",
+                "names": [
+                  "demo_beta"
+                ]
+              },
+              "stated_access": "None",
+              "evidence": [
+                "synthetic:none-rule"
+              ]
+            }
+          ]
+        },
+        {
+          "policy_id": "fictitious-policy-b",
+          "name": "Example unscoped rule",
+          "rules_status": "collected",
+          "evidence": [
+            "synthetic:policy-b"
+          ],
+          "rules": [
+            {
+              "rule_id": "fictitious-rule-c",
+              "tags": [
+                "demo-contact"
+              ],
+              "except": false,
+              "masking": "",
+              "stated_access": "View",
+              "evidence": [
+                "synthetic:unscoped-rule"
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    "users": {
+      "status": "complete",
+      "evidence": [
+        "synthetic:users"
+      ],
+      "items": [
+        {
+          "user_id": "fictitious-user-a",
+          "name": "Example Analyst",
+          "user_type": "regular",
+          "roles": [],
+          "admin": false,
+          "owner": false,
+          "direct_permissions_status": "unknown",
+          "evidence": [
+            "synthetic:user-a"
+          ]
+        },
+        {
+          "user_id": "fictitious-user-b",
+          "name": "Example Steward",
+          "user_type": "unknown",
+          "roles": [
+            "fictitious-role"
+          ],
+          "admin": true,
+          "owner": false,
+          "direct_permissions_status": "unknown",
+          "evidence": [
+            "synthetic:user-b"
+          ]
+        }
+      ]
+    },
+    "assignments": {
+      "status": "complete",
+      "evidence": [
+        "synthetic:assignments"
+      ],
+      "items": [
+        {
+          "user_id": "fictitious-user-a",
+          "policy_id": "fictitious-policy-a",
+          "evidence": [
+            "synthetic:assignment-a"
+          ]
+        },
+        {
+          "user_id": "fictitious-user-b",
+          "policy_id": "fictitious-policy-b",
+          "evidence": [
+            "synthetic:assignment-b"
+          ]
+        }
+      ]
+    },
+    "engine_tests": {
+      "status": "complete",
+      "evidence": [
+        "synthetic:tests"
+      ],
+      "items": [
+        {
+          "user_id": "fictitious-user-a",
+          "tag": "demo-contact",
+          "database": "demo_alpha",
+          "table": "members",
+          "column": "contact_token",
+          "table_id": "fictitious-table-a",
+          "schema_fingerprint": "d338f5664a9254458f6b7cea16f1a603b6d58d682339a9a45da9e038e4a8cce1",
+          "engine": "fictitious-engine",
+          "result": "Masked",
+          "status": "pass",
+          "checked_at": "2000-01-01T00:00:00+00:00",
+          "evidence": [
+            "synthetic:engine-observation-no-values"
+          ]
+        }
+      ]
+    },
+    "database_permissions": {
+      "status": "complete",
+      "evidence": [
+        "synthetic:database-permissions"
+      ],
+      "items": [
+        {
+          "user_id": "fictitious-user-a",
+          "database": "demo_alpha",
+          "permission": "query",
+          "evidence": [
+            "synthetic:db-permission"
+          ]
+        },
+        {
+          "user_id": "fictitious-user-a",
+          "database": "demo_beta",
+          "permission": "edit",
+          "evidence": [
+            "synthetic:db-permission"
+          ]
+        },
+        {
+          "user_id": "fictitious-user-b",
+          "database": "demo_alpha",
+          "permission": "query",
+          "evidence": [
+            "synthetic:db-permission"
+          ]
+        },
+        {
+          "user_id": "fictitious-user-b",
+          "database": "demo_beta",
+          "permission": "none",
+          "evidence": [
+            "synthetic:db-permission"
+          ]
+        }
+      ]
+    }
+  },
+  "evidence": [],
+  "unresolved": [
+    "Fictitious beta sampling timeout; resume sample stage.",
+    "Admin/roles/direct permissions and independent DB access require real user engine tests."
+  ]
+}

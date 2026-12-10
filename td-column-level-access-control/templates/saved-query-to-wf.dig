@@ -1,0 +1,21 @@
+# Template only. Replace a Saved Query that recreates its target with two dependent tasks.
+# Do not use a single WITH ... DELETE ... INSERT statement.
+# Disable the old Saved Query schedule or result export after approval so it does not run twice.
+
+_export:
+  td:
+    database: your_database
+    engine: presto
+  migrated_saved_query_enabled: false
+
++guard:
+  if>: ${migrated_saved_query_enabled}
+  _do:
+    +delete_existing_rows:
+      td>:
+      query: DELETE FROM target_table WHERE 1 = 1
+
+    +insert_new_rows:
+      # The SQL must contain only the SELECT returned by the former Saved Query.
+      td>: queries/target_table_select.sql
+      insert_into: target_table

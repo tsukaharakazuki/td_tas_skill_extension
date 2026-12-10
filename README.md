@@ -22,4 +22,5 @@ Treasure Data / Treasure AI Studio 向けの Claude スキル・プラグイン�
 | [td-engage-studio-analytics-builder](./td-engage-studio-analytics-builder) | Engage Studio（メール / LINE）の配信結果を全体・メッセージ単位で集計するWFを構築し、TDブランドのHTMLダッシュボードと日次HTMLメールレポートを作るSkill |
 | [td-js-sdk-creator](./td-js-sdk-creator) | Personalization Studio・独自RT 2.0・通常計測の用途を確認し、td-js-sdk／td-web-sdk／Publicブラウザ直接API／サーバー中継を選択。GTMタグ・ID Sync・PAPI連携・SDK移行を支援するSkill |
 | [td-pbp-policy-builder](./td-pbp-policy-builder) | 既存PBPを読み取り専用で棚卸し・日本語要約・Excel化し、ユースケース別の対話で新規ポリシーを設計するSkill。希望時はGoogle Sheets、承認後のみ新規・未割当ポリシーをAPI作成（既存変更・利用者割当なし） |
+| [td-column-level-access-control](./td-column-level-access-control) | information_schemaで全DBの列を棚卸しし、実値を出さないサンプル確認とAIの個人情報候補（要人確認）からPIIタグを設計。Saved Query / WF（実行ログ）/ Connectorの作成元を再開可能に調査し、DROP→CREATEでタグが消える処理の修正案、承認後のタグ設定、ポリシー×ユーザー×タグのExcel報告まで行うSkill |
 | [td-golden-path](./td-golden-path) | 流入 → 関心商品 → 回遊 → 購入の道筋を、Web CVまたは購買データとの結合で分析し、7日・30日の購入前経路、閲覧→購買・購入併買、新規既存をStudio用HTMLにまとめるSkill（設計・ローカル検証段階。顧客環境での実機テストは未実施） |
