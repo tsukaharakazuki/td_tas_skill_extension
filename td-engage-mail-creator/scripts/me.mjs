@@ -5,7 +5,9 @@
 //   node me.mjs new     --workspace <WS> --name <テンプレート名> [--subject <件名>] [--mode blocks|html] [--html-file <path>] [--force]
 //                       （既定はブロック型。--html-file を付けると HTML 型）
 //   node me.mjs reuse   --source <保存済み full JSON> --workspace <WS> [--name <新名>] [--mode html|blocks] [--subject <件名>]
-//                       （Beefreeの構造があれば中身入りblocks。名前省略は <元>-copy-<YYYYMMDD>。--mode html は明示指定のみ）
+//                       （Beefreeの行・モジュールがあれば中身入りblocks。完成HTMLだけなら変換待ち（HTML型・エディタなし）。
+//                         名前省略は <元>-copy-<YYYYMMDD>。--mode html は HTML 型を明示したときだけ）
+//   node me.mjs blockize --draft <下書き名>         （変換待ちの HTML を、AI が書いた design.json でブロック型にし、エディタを開く。欠けがあれば何も書かない）
 //   node me.mjs import  --file <下書き名>.mail.json [--force]
 //   node me.mjs editor  --draft <下書き名>          （AI が work/・design.json を直した後、エディタを作り直す）
 //   node me.mjs mode    --draft <下書き名> --to <blocks|html> [--force]
@@ -20,7 +22,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { openDraft, newDraft, reuseDraft, importPackage, rebuildEditor, listDrafts, setMode } from './lib/drafts.mjs';
+import { openDraft, newDraft, reuseDraft, importPackage, rebuildEditor, listDrafts, setMode, blockizeDraft } from './lib/drafts.mjs';
 import { makePlan, push, rollback } from './lib/publish.mjs';
 import { planMarkdown, resultMarkdown, rollbackMarkdown, writeMd } from './lib/report.mjs';
 
@@ -39,7 +41,24 @@ function parseArgs(argv) {
 
 const need = (opt, ...keys) => keys.forEach((k) => { if (!opt[k]) throw new Error(`--${k.replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`)} を指定してください。`); });
 
+function printConversion(conversion) {
+  if (!conversion || !Array.isArray(conversion.map)) return;
+  const cell = (s) => String(s || '').replace(/\|/g, '\\|').replace(/[\r\n]+/g, ' ');
+  console.log('| 元の行・要素 | ブロック | ID | 引き継ぎ・近似の注意 |\n|---|---|---|---|');
+  for (const row of conversion.map) console.log(`| ${cell(row.source)} | ${cell(row.block)} | ${cell(row.id)} | ${cell(row.note)} |`);
+}
+
 function printOpened(r, verb) {
+  if (r.pending) {
+    // 変換待ち: エディタは作らない。AI が元の HTML を読んで design.json を書き、blockize を実行する
+    const base = path.dirname(path.dirname(r.dir));
+    console.log(`${verb}: ${r.slug}（HTML 型の変換待ち。エディタはまだ作っていません）`);
+    console.log(`元の HTML: ${path.join(r.dir, 'work')}`);
+    console.log(`次の手順: 元の HTML を読み、${path.join(r.dir, 'design.json')} を書いてから、次を実行する（書き方は references/html-to-blocks.md）`);
+    console.log(`  node "${fileURLToPath(import.meta.url)}" blockize --base "${base}" --draft "${r.slug}"`);
+    r.notes.forEach((n) => console.log(`注意: ${n}`));
+    return;
+  }
   console.log(`${verb}: ${r.slug}（${r.mode === 'blocks' ? 'ブロック型' : 'HTML 型'}）`);
   console.log(`エディタ: ${r.editor}`);
   console.log(`下書き:   ${path.join(r.dir, 'work')}`);
@@ -47,17 +66,13 @@ function printOpened(r, verb) {
     const i = r.inspection;
     console.log(`取得確認: 件名 ${JSON.stringify(i.subjectTemplate)} / ${i.beefreeJson.rows}行・${i.beefreeJson.modules}モジュール / 判定 ${i.decision}`);
   }
-  if (r.conversion) {
-    const cell = (s) => String(s || '').replace(/\|/g, '\\|').replace(/[\r\n]+/g, ' ');
-    console.log('| 元の行・モジュール | ブロック | ID | 引き継ぎ・近似の注意 |\n|---|---|---|---|');
-    for (const row of r.conversion.map) console.log(`| ${cell(row.source)} | ${cell(row.block)} | ${cell(row.id)} | ${cell(row.note)} |`);
-  }
+  printConversion(r.conversion);
   r.notes.forEach((n) => console.log(`注意: ${n}`));
 }
 
 // 「SKILL.md は新しいがスクリプトは古い」状態を止めるための確認。何も書き込まない。
 // features はこの版の me.mjs が持つ機能。SKILL.md はこれを前提に手順を書いている。
-const FEATURES = ['reuse-beefree-blocks', 'reuse-auto-name', 'inspect', 'liquid-css-safe', 'work-output-guard'];
+const FEATURES = ['reuse-beefree-blocks', 'html-to-blocks', 'reuse-auto-name', 'inspect', 'liquid-css-safe', 'work-output-guard'];
 function checkInstall() {
   const scripts = path.dirname(fileURLToPath(import.meta.url));
   const skill = path.dirname(scripts);
@@ -82,6 +97,15 @@ const commands = {
   open(base, o) { need(o, 'workspace', 'name'); printOpened(openDraft(base, o), '下書きを作りました'); },
   new(base, o) { need(o, 'workspace', 'name'); printOpened(newDraft(base, o), '新規の下書きを作りました'); },
   reuse(base, o) { need(o, 'source', 'workspace'); printOpened(reuseDraft(base, o), '流用して別名の新規下書きを作りました'); },
+  blockize(base, o) {
+    need(o, 'draft');
+    const r = blockizeDraft(base, { slug: o.draft });
+    console.log(`ブロック型に変換しました: ${r.slug}`);
+    console.log(`エディタ: ${r.editor}`);
+    console.log(`検査: 文言 ${r.coverage.text} 行・リンク ${r.coverage.links} 件・画像 ${r.coverage.images} 件・差し込み ${r.coverage.liquid} 個を元と比べ、欠けはありませんでした。`);
+    printConversion(r.conversion);
+    r.warnings.forEach((w) => console.log(`注意: ${w}`));
+  },
   import(base, o) {
     need(o, 'file');
     const r = importPackage(base, o);
@@ -99,7 +123,7 @@ const commands = {
   mode(base, o) {
     need(o, 'draft', 'to');
     const r = setMode(base, { slug: o.draft, to: o.to, force: o.force });
-    console.log(r.changed ? `${o.to === 'blocks' ? 'ブロック型' : 'HTML 型'}に切り替えました（切り替え前: ${r.backup}）。` : '既にその型です。');
+    console.log(r.changed ? `${o.to === 'blocks' ? 'ブロック型' : 'HTML 型'}に切り替えました${r.backup ? `（切り替え前: ${r.backup}）` : ''}。` : '既にその型です。');
     console.log(`エディタ: ${r.editor}`);
   },
   list(base) {
@@ -130,7 +154,7 @@ const commands = {
 
 try {
   const { cmd, opt } = parseArgs(process.argv.slice(2));
-  if (!commands[cmd]) throw new Error(`使い方: node me.mjs <check|open|new|reuse|import|editor|mode|list|plan|push|rollback> ...（先頭のコメントを参照）`);
+  if (!commands[cmd]) throw new Error(`使い方: node me.mjs <check|open|new|reuse|blockize|import|editor|mode|list|plan|push|rollback> ...（先頭のコメントを参照）`);
   if (opt.run) opt.run = path.resolve(opt.run);
   commands[cmd](path.resolve(opt.base || '.'), opt);
 } catch (e) {

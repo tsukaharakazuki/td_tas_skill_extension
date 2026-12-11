@@ -281,6 +281,8 @@ export function lintDesign(design) {
     if (b.type === 'image' && !safeUrl(b.src)) add('error', 'image-src', `${name}: 画像の URL が https:// から始まっていません。`);
     if (b.type === 'button' && (!safeUrl(b.href) || /^https?:\/\/$/.test(b.href))) add('error', 'button-href', `${name}: リンク先が入っていません。`);
     if (b.type === 'footer' && /^https?:\/\/$/.test(b.unsubscribeUrl || '')) add('error', 'unsubscribe-url', `${name}: 配信停止の URL が入っていません。`);
+    if (b.type === 'html' && /<\s*(html|head|body|script)\b|<!doctype/i.test(String(b.html ?? ''))) add('error', 'html-structure', `${name}: html・head・body・script・doctype は入れられません。表の 1 行の中に入る部分だけにしてください。`);
+    if (b.type === 'html' && /<\s*style\b/i.test(String(b.html ?? ''))) add('warn', 'html-style', `${name}: <style> は Engage の保存時に消えることがあります。インライン style で書いてください。`);
     ['href', 'logoUrl', 'unsubscribeUrl'].forEach((k) => { if (bad(b[k])) add('error', 'bad-url', `${name}: URL の形が違います（${b[k]}）。`); });
     if ((b.items || []).length > MAX_ITEMS) add('error', 'items-max', `${name}: 商品は ${MAX_ITEMS} 個までです。`);
     const attrValues = ATTR_FIELDS.map((k) => b[k]).concat(b.type === 'header' ? [b.text] : [], (b.items || []).flatMap((it) => ITEM_ATTR_FIELDS.map((k) => it[k])));
