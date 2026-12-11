@@ -5,7 +5,7 @@ Engage StudioのHTMLメールテンプレートを作成・編集し、承認を
 - **経路A: 派生・登録。** 白紙、または既存のURL・テンプレートから別名の新規を作る。**Beefreeの構造を中身入りのブロック型へ近似変換し、別名テンプレートにする**流れを含む。
 - **経路B: エディタ。** 作業フォルダの `editor.html` で、新規はブロックを並べて組み（ブロック型）、既存はHTMLを直す（HTML型）。取り込み後は plan → 承認 → push の順で反映し、元に戻せる。
 
-通常は経路Bを使い、**型指定のない新規はブロック型、既存grapesjs転用は情報入りのHTML型（Beefree構造ありは中身入りブロック型への近似変換）**を表示します。「HTMLメールを作って」だけではHTML型を選びません。転用は `reuse` が経路Aの抽出処理を内部で再利用し、件名・プレヘッダー・本文・TXT・変数を引き継ぎます。BeefreeはbeefreeJsonの行・列・モジュールを使います。構造がない場合だけ完成HTMLでHTML型にします。型や変換の事前確認を取らず、変換表・警告を表示後に報告します。経路Aだけのファイル作成は明示依頼時の手順です。
+通常は経路Bを使い、**型指定のない新規はブロック型、既存grapesjs転用は完成HTMLをブロック型に変換（Beefree構造ありは中身入りブロック型への近似変換）**して表示します。「HTMLメールを作って」だけではHTML型を選びません。転用は `reuse` が経路Aの抽出処理を内部で再利用し、件名・プレヘッダー・本文・TXT・変数を引き継ぎます。BeefreeはbeefreeJsonの行・列・モジュールを使います。既存grapesjsの完成HTMLは、AIが読んでブロック型に変換します（`reuse` → design.json → `blockize`。欠けがあれば何も書かずに止まる）。HTML型は「HTML型で」と明示されたときだけです。型や変換の事前確認を取らず、変換表・警告を表示後に報告します。経路Aだけのファイル作成は明示依頼時の手順です。
 
 どちらの経路も、最後は `tdx engage template push` で、承認なしには登録しません。
 
@@ -15,7 +15,8 @@ Engage StudioのHTMLメールテンプレートを作成・編集し、承認を
 |---|---|---|
 | メールの目的・内容・デザイン指示 | HTML + YAML + プレーンテキスト | A |
 | EngageテンプレートのConsole URL／名前 | 元HTMLを取得し、新しいメールへ編集 | A |
-| Beefree製テンプレート | `reuse` 内で構造をdesign.jsonへ近似変換し、中身入りのブロックエディタを開く。構造がない場合だけ完成HTMLでHTML型。元は不変 | A・B |
+| Beefree製テンプレート | `reuse` 内で構造をdesign.jsonへ近似変換し、中身入りのブロックエディタを開く。構造がなく完成HTMLだけなら、下の grapesjs と同じ変換待ちになる。元は不変 | A・B |
+| grapesjsの既存テンプレート（完成HTML） | `reuse` で取り込み（変換待ち）→ AI が元HTMLを読んで design.json を書く → `blockize` が文言・リンク・画像・差し込みの欠けを検査して、ブロック型の editor.html を開く。元は不変。手順は `references/html-to-blocks.md` | B |
 | Always-Onメール | `.data.attributes.emailContent.htmlTemplate`から完成HTMLを抽出。キャンペーン自体は変更しない | A |
 | 白紙から新しく、ブロックを並べて組む | 作業フォルダの editor.html で組み、plan → 承認 → push | B |
 | 既存のテンプレートを、HTMLを直して更新する | editor.html で直し、plan → 承認 → push。対象名の名指しと利用中キャンペーンの確認が条件 | B |
@@ -54,7 +55,7 @@ td-engage-mail-creator/
     check_image.py            # 画像の形式・名前の検査とコピー（オフライン。アップロードはしない）
     new_case.py               # 担当者・案件フォルダの作成（既存は残す。my は予約語）
     setup_workspace.py        # 配置の検証と CLAUDE.md の管理ブロック更新（バックアップ付き）
-    me.mjs                    # 経路B のコマンド（open / new / reuse / import / editor / mode / list / plan / push / rollback）
+    me.mjs                    # 経路B のコマンド（open / new / reuse / blockize / import / editor / mode / list / plan / push / rollback）
     lib/*.mjs                 # 経路B の内部処理（依存パッケージなし）
   assets/
     editor.html               # HTML型のエディタ
@@ -154,7 +155,8 @@ python3 -I "$SKILL_DIR/scripts/check_email.py" --help
 ME="$SKILL_DIR/scripts/me.mjs"
 node "$ME" check   # 配置の版と部品の確認（書き込みなし。古い版はこのコマンドを知らない）
 node "$ME" new  --base "$CASE_DIR" --workspace "WS" --name "新しい名前" --subject "件名"   # 型の指定なし＝ブロック型
-node "$ME" reuse --base "$CASE_DIR" --source "$CASE_DIR/source/response.json" --workspace "WS" --name "新しい名前"   # 既存転用（Beefree構造ありは中身入りblocks、それ以外はhtml）
+node "$ME" reuse --base "$CASE_DIR" --source "$CASE_DIR/source/response.json" --workspace "WS" --name "新しい名前"   # 既存転用（Beefree行ありは中身入りblocks、完成HTMLだけは変換待ち）
+node "$ME" blockize --base "$CASE_DIR" --draft "新しい名前"   # 変換待ちのHTMLを、AIが書いた design.json でブロック型にする（欠けがあれば何も書かない）
 node "$ME" plan --base "$CASE_DIR" --draft "新しい名前"
 node "$ME" push --base "$CASE_DIR" --run "<plan が表示した実行フォルダ>" --yes
 ```

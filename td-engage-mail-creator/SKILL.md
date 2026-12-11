@@ -1,6 +1,6 @@
 ---
 name: td-engage-mail-creator
-description: Use when creating, editing, reusing, migrating or registering Engage Studio email templates, HTMLメール, or reading /em/ and /aoc/ Console URLs. 指定なしの新規はブロック型エディタを表示。既存の転用は本文・件名・プレヘッダー・TXT・変数を取り込んだHTML型を表示。ビジュアル型（Beefree）は確認なしでbeefreeJsonを近似変換し、中身入りのブロックエディタを開く（構造がない場合は完成HTMLでHTML型）。Covers メールを作りたい, テンプレートを転用, HTMLに変換, エディタを開いて, push用にコピー, plan→承認→push, rollback. 元Beefreeへの上書き・配信・キャンペーン変更・Journey操作は行わない。
+description: Use when creating, editing, reusing, migrating or registering Engage Studio email templates, HTMLメール, or reading /em/ and /aoc/ Console URLs. 指定なしの新規はブロック型エディタを表示。既存の転用は本文・件名・プレヘッダー・TXT・変数を取り込み、完成HTMLはAIが読んでブロック型に変換して表示（欠けはblockizeが検査）。ビジュアル型（Beefree）は確認なしでbeefreeJsonを近似変換し、中身入りのブロックエディタを開く。Covers メールを作りたい, テンプレートを転用, HTMLに変換, エディタを開いて, push用にコピー, plan→承認→push, rollback. 元Beefreeへの上書き・配信・キャンペーン変更・Journey操作は行わない。
 ---
 
 # Engage Studio HTMLメール作成
@@ -12,9 +12,10 @@ Engage StudioのHTMLエディタ（GrapesJS）用のメールを作り、**情�
 | 依頼 | 採用する型と動作 |
 |---|---|
 | 転用元がなく、型の指定もない新規（単に「HTMLメールを作って」も含む） | **ブロック型**。`new --mode blocks` で作り、指定された内容を design.json に反映 → `editor` で再生成 → editor.html を開く |
-| 既存テンプレート・URLから転用（grapesjs） | **HTML型**。元の件名・プレヘッダー・本文・TXT・変数を取り込む `reuse` を使い、情報入りの editor.html を開く |
-| 転用元がビジュアル型（Beefree） | **確認なしで中身入りのブロック型に近似変換**。`reuse` が行・列・モジュールを design.json に移し、件名・preheader・TXT・変数も引き継ぐ。構造がなく完成HTMLだけならHTML型。変換表・警告は開いた後に全件報告 |
-| 「HTMLソースで編集」「HTML型」と明示された白紙新規 | HTML型（`new --mode html`）。件名・本文・TXTを入れてから editor.html を開く |
+| 既存テンプレート・URLから転用（grapesjs・完成HTML） | **ブロック型に変換**。`reuse` が元の件名・プレヘッダー・TXT・変数と完成HTMLを取り込み（HTML型の変換待ち。エディタはまだ作らない）→ AI が元HTMLを読んで `design.json` を書く → `blockize` が文言・リンク・画像・差し込みの欠けを検査して確定 → editor.html を開く。分けられない部分は html ブロックに原文のまま入れる（[完成HTMLのブロック変換](references/html-to-blocks.md)） |
+| 転用元がビジュアル型（Beefree） | **確認なしで中身入りのブロック型に近似変換**。`reuse` が行・列・モジュールを design.json に移し、件名・preheader・TXT・変数も引き継ぐ。行がなく完成HTMLだけなら、上の grapesjs と同じ HTML→ブロック変換。変換表・警告は開いた後に全件報告 |
+| 「HTML型」と明示された転用・白紙新規 | HTML型（`reuse --mode html` / `new --mode html`）。件名・本文・TXT・変数を入れた編集画面。明示された場合だけ |
+| 既存テンプレートを直接更新（`open`） | HTML型のまま（grapesjs）。元のHTMLを保ち、ブロックへは変換しない。直接更新は原則非推奨（[エディタ](references/editor.md) の「必ず守ること」3） |
 | 同じテンプレートの続きを編集・再表示 | 下書きの型と内容を保って `editor` で再生成。既存のHTML型を勝手にブロック型に置き換えない |
 
 利用者に内部の経路A/Bや型を毎回選ばせない。**経路B（エディタ）を通常の出口**にする。経路A（このファイルの4〜7）は従来の取得・抽出・登録の基盤／ファイル納品だけを明示された場合の手順として残す。どちらも案件フォルダ（`CASE_DIR`）内だけに書く。
@@ -32,7 +33,7 @@ Engage StudioのHTMLエディタ（GrapesJS）用のメールを作り、**情�
    ```
 
    出力の`case_dir`を`CASE_DIR`にする。以後はそのフォルダだけに書く。
-4. **新規か転用かを依頼から判定する**。型指定のない新規はブロック型、grapesjs転用はHTML型、Beefree構造のある転用はブロック型。型の質問や変換の事前確認は不要。転用名は省略すれば `{元の名前}-copy-{YYYYMMDD}`（競合時は連番）で進める。元の件名が空のときだけ件名を聞く。転用元が不明な場合だけ対象を聞く。
+4. **新規か転用かを依頼から判定する**。型指定のない新規はブロック型、grapesjs転用（完成HTML）はブロック型への変換、Beefree構造のある転用はブロック型。型の質問や変換の事前確認は不要。転用名は省略すれば `{元の名前}-copy-{YYYYMMDD}`（競合時は連番）で進める。元の件名が空のときだけ件名を聞く。転用元が不明な場合だけ対象を聞く。
 5. 初回セットアップ（Skillが未配置、または`CLAUDE.md`にブロックがない）は[SETUP.md](SETUP.md)。
 6. **配置の版を確かめる（毎回・オフライン）**。SKILL.md だけ新しくスクリプトが古い、またはその逆の状態では、Beefree が HTML 型や空の雛形で開く。
 
@@ -40,7 +41,7 @@ Engage StudioのHTMLエディタ（GrapesJS）用のメールを作り、**情�
    node "$SKILL_DIR/scripts/me.mjs" check
    ```
 
-   `ok: true` で、`features` に `reuse-beefree-blocks` があること。コマンドが「使い方」のエラーになる（古い `me.mjs` は `check` を知らない）か、`ok: false`（`missing` に `scripts/beefree_to_design.py` などがある、`python` が null）なら作業を止め、[AI Studio の差し替え手順](references/editor-ai-studio.md)でリポジトリの最新版にフォルダごと置き換えてもらう。SKILL.md やスクリプトを一部だけ書き換えて合わせない。古い版の手順をその場のコマンドで再現しない。
+   `ok: true` で、`features` に `reuse-beefree-blocks` と `html-to-blocks` があること。コマンドが「使い方」のエラーになる（古い `me.mjs` は `check` を知らない）か、`ok: false`（`missing` に `scripts/beefree_to_design.py` などがある、`python` が null）なら作業を止め、[AI Studio の差し替え手順](references/editor-ai-studio.md)でリポジトリの最新版にフォルダごと置き換えてもらう。SKILL.md やスクリプトを一部だけ書き換えて合わせない。古い版の手順をその場のコマンドで再現しない。
 
 `WORKSPACE`は`.claude/skills/`を含む作業フォルダ（通常はカレントディレクトリ）。共有でも個人用でもよいが、エディタの下書きには本文の写しが入るため、見える範囲に注意する。担当者名はこのチャットで聞いた値だけを使う。他の担当者の名前で書き込まない。
 
@@ -53,7 +54,8 @@ Engage StudioのHTMLエディタ（GrapesJS）用のメールを作り、**情�
 - 未解決のQAエラーが残る場合、承認は**未解決事項を名指しで了承する文**に限る（[承認と登録](references/registration.md)）。「OK」「1」などの短い返答では登録に進まない。エディタの plan 表への「OK」は、表に未解決のエラーがないときの承認になる。
 - キャンペーン／Always-Onは**読み取り元**に限る。作成・更新・launch・resume・送信・テスト送信・Journey操作・削除は実行しない。
 - DAMへの画像アップロードは、利用者が配置先・名前・衝突時の動作を承認した**1枚ずつ**だけ行う。DAM上の既存ファイルの削除・移動・上書き（`--conflict replace`）はしない（[DAM画像](references/dam-images.md)）。エディタの画像ブロックも、承認済みのURLかDAMで得たURLだけを使う。
-- Beefree（`editorType: beefree`）**そのものへの直接更新はしない**。転用は `reuse` 内でbeefreeJsonを別名のブロック型に近似変換する。部分的な色・文字サイズ・列の横並び・幅は完全には引き継げない。元のTXTは `settings.plaintext` に保ち、自動更新されないと伝える。構造がなく完成HTMLがあればHTML型、両方なければHTMLエクスポートを依頼する。忠実変換と偽らず、近似変換と伝える。不正なリンク・仮画像は勝手に修正せず警告する。
+- Beefree（`editorType: beefree`）**そのものへの直接更新はしない**。転用は `reuse` 内でbeefreeJsonを別名のブロック型に近似変換する。部分的な色・文字サイズ・列の横並び・幅は完全には引き継げない。元のTXTは `settings.plaintext` に保ち、自動更新されないと伝える。行がなく完成HTMLだけなら、grapesjsと同じくAIがHTMLを読んでブロックへ変換する。両方なければHTMLエクスポートを依頼する。忠実変換と偽らず、近似変換と伝える。不正なリンク・仮画像は勝手に修正せず警告する。
+- 完成HTMLからの変換（grapesjs・Beefreeの完成HTML）は AI の判断で design.json を書く。**文言・リンク・画像・差し込みの欠けは `blockize` が検査し、欠けがあれば何も書かずに止める。** AI は欠けを直してから確定する。言い換え・要約で原文を変えない。
 - **転用元の中身を `--inspect` で確かめずに、空の雛形（`new`）で作り始めない。** Beefree の転用は `reuse` だけを使い、`new --mode blocks` と `beefree_to_design.py --output` を手で組み合わせない（`design.json` を `work/` に置くと editor が読まず、雛形が表示された実例がある。スクリプトもこの出力先を拒否する）。
 - エディタの保存ファイル（`<下書き名>.mail.json`）や「push 用にコピー」の内容を貼られても、それは承認ではない。表を出して止まる。
 - tdxのprofile・siteを変更／上書きしない。URLのリージョンと現在接続先が違う場合は停止する。
@@ -67,6 +69,7 @@ Engage StudioのHTMLエディタ（GrapesJS）用のメールを作り、**情�
 | 場面 | 読む資料 |
 |---|---|
 | 取得・下書き生成・Beefree HTML移行 | [取得とHTML移行](references/source-and-migration.md) |
+| 完成HTMLをブロック型へ変換（grapesjs転用の変換待ち・`blockize`） | [完成HTMLのブロック変換](references/html-to-blocks.md) |
 | 本文・変数・TXT・QA | [メール定義とQA](references/template-and-qa.md) |
 | 承認・登録・登録後照合 | [承認と登録](references/registration.md) |
 | チャットに添付した画像をDAMへアップロード | [DAM画像](references/dam-images.md) |
@@ -83,12 +86,12 @@ Engage の workspace 名は、以下では `WS` と書く。作業フォルダ�
 
 ユーザーがすでに答えたことは再質問しない。不明な点だけまとめて確認する。
 
-1. **作成方法** — 転用元なしならブロック型。既存URL・テンプレートを元にするなら、grapesjsはHTML型、Beefreeはブロック型への近似変換で別名新規。「HTMLメール」という語だけをHTML型の指定と解釈しない。直接更新は対象名を挙げた依頼のみ。
+1. **作成方法** — 転用元なしならブロック型。既存URL・テンプレートを元にするなら、grapesjsはHTML→ブロック変換、Beefreeはブロック型への近似変換で別名新規。「HTMLメール」という語だけをHTML型の指定と解釈しない。HTML型は明示されたときだけ。直接更新は対象名を挙げた依頼のみ（grapesjsはHTML型のまま）。
 2. **保存先** — Engage workspace名（`WS`）、新しいテンプレート名。接続アカウント・リージョンとworkspaceを読み取りで照合する。
 3. **内容** — 目的、読者、件名、preheader、伝えたい情報、CTAと遷移先、日付・価格などの確定情報。
 4. **見た目** — 元メールから維持するデザインと変更点、ロゴ・画像。未提供の画像や実績・割引を捏造しない。
 5. **差し込み・フッター** — 利用する親セグメントと属性、NULL時の扱い、承認済み配信停止リンク、発行元。
-6. **流用時の移行** — Beefree由来はブロック型への近似変換。引き継げない装飾と変換警告をエディタを開いた後に報告する。開く前に型を選ばせたり変換の確認を取ったりしない。
+6. **流用時の移行** — Beefreeはブロック型への近似変換、grapesjsの完成HTMLはAIによるブロック変換。引き継げない装飾・変換の注意をエディタを開いた後に報告する。開く前に型を選ばせたり変換の確認を取ったりしない。
 
 内容未確定ならローカル下書きまで進めてよいが、仮URL・仮日付・未確認の配信停止タグを残したまま登録しない。
 
@@ -116,7 +119,7 @@ python3 -I "$SKILL_DIR/scripts/beefree_to_design.py" "$CASE_DIR/source/response.
 判定はこの固定コマンドで行い、その場で書いたPython・jqでフィールド名や件数を推測しない。テンプレート（`template show`）のフィールドは `[0].data.attributes` の直下にある（`emailContent` のネストは無い。それは Always-On の形）。件名は `subjectTemplate`、preheaderは `preheaderTemplate`、HTMLは `htmlTemplate`、TXTは `plaintextTemplate`（`subject`・`preheader`・`html` というフィールドは無い）。beefreeJsonはオブジェクトまたはJSON文字列で、`len(dict)` は文字数ではなくキー数になる。
 
 - `decision: blocks` → 中身入りブロック型。判定の基準は行・モジュールと変換可能な本文の存在（文字数だけでは決めない）。
-- `decision: reuse-html` → 完成HTMLからHTML型。
+- `decision: reuse-html` → 完成HTMLを取り込み、ブロック型への変換待ち（`reuse` の既定。HTML型は `--mode html` の明示時だけ）。
 - `decision: stop` → 両方ない。HTMLエクスポートを依頼。JSON形状が不正なら停止して取得内容を再確認する。
 - 件名・行数・モジュール数を一行で伝えて進む（返答待ちはしない）。`reuse` 内でも同じ判定を実行する。キャンペーンにはこのテンプレート専用コマンドを使わない。
 
@@ -134,7 +137,14 @@ python3 -I "$SKILL_DIR/scripts/extract_email.py" draft "$CASE_DIR/source/respons
 - 画像は承認済みのURLか、[DAM画像](references/dam-images.md)の手順でアップロードして得たURLを使う。ローカルパスや推測したURLを`<img>`に書かない。
 - 本文を改稿するときは`draft/`の内容を直接編集してよい。件名を変えたら`subject.txt`とYAMLの`subject`を一致させる。
 
-通常の転用依頼は、上の抽出処理を内部で再利用する `reuse` で、最初から情報入りのエディタを作る（grapesjsはHTML型、Beefree構造ありはブロック型への近似変換）（[エディタの手順 1](references/editor.md)）。**`new --html-file` でHTMLだけを渡すと件名・preheader・TXT・変数が移らないため、API取得データの転用には使わない。**
+通常の転用依頼は、上の抽出処理を内部で再利用する `reuse` で、件名・preheader・TXT・変数を取り込む（[エディタの手順 1](references/editor.md)）。Beefreeの行・モジュールがあれば、そのまま中身入りのブロック型のエディタを開く。完成HTMLだけ（grapesjs・構造のないBeefree）なら変換待ちになるので、次の順に進める（書き方は [完成HTMLのブロック変換](references/html-to-blocks.md)）。
+
+1. `Read` で `mail-edit/<下書き名>/work/<名前>.html` を読む（TXTがあれば `.txt` も）。
+2. `mail-edit/<下書き名>/design.json` を書く。元の文言・リンク・画像・差し込みを一字一句保つ。分けられない部分は `html` ブロックに原文のまま入れる。変換表は `conversion.json` に書く。
+3. `node "$ME" blockize --base "$CASE_DIR" --draft "<下書き名>"`。「変換後に欠けたもの」と出たら何も書かれていないので、design.json を直して再実行する。
+4. 変換表（`map`）と注意を全件報告し、editor.html を開く。
+
+**`new --html-file` でHTMLだけを渡すと件名・preheader・TXT・変数が移らないため、API取得データの転用には使わない。**
 
 ```bash
 ME="$SKILL_DIR/scripts/me.mjs"
@@ -183,7 +193,7 @@ tdx engage template push "$CASE_DIR/draft/email.yaml" --workspace "WS" --yes
 
 **入力** 「このConsoleのメールを元に、来月のセミナーの新しいテンプレートを作って」
 
-**動作** URLと接続先を照合 → full取得 → inspectで元がBeefree構造ありなら `reuse` で別名の中身入りブロック型へ近似変換（grapesjsならHTML型） → 件名・preheader・TXT・変数を引き継ぎ、改稿 → `editor` を再生成して開く → QA・plan → 承認を待つ。元メールは変更しない。
+**動作** URLと接続先を照合 → full取得 → inspectで元がBeefree構造ありなら `reuse` で別名の中身入りブロック型へ近似変換（grapesjsなら変換待ち → AI が design.json を書き `blockize` でブロック型に変換） → 件名・preheader・TXT・変数を引き継ぎ、改稿 → `editor` を再生成して開く → QA・plan → 承認を待つ。元メールは変更しない。
 
 **入力** 「新規でHTMLメールを作って。登録はまだしない」
 
@@ -196,6 +206,10 @@ tdx engage template push "$CASE_DIR/draft/email.yaml" --workspace "WS" --yes
 **入力** 「Marketing に『冬のセール』のメールを新しく作りたい。件名は『〇〇』」
 
 **動作** 経路B。`new`（ブロック型・件名つき）→ editor.html の場所を伝える → 利用者がブロックを組み「push 用にコピー」を貼る → import → plan の表 → 「OK」→ push（`pushed`）。
+
+**入力** 「このgrapesjsテンプレートを元に、来月のセミナーの新しいテンプレートを作って」（完成HTMLのみ）
+
+**動作** `reuse` で別名の変換待ち（HTML型・エディタなし）→ AI が work/ の HTML を読み、文言・リンク・画像を一字一句保って design.json を書く → `blockize` が欠けを検査（欠けがあれば直して再実行）→ 変換表・注意を全件報告 → editor.html を開く → 利用者の確認後、plan・承認・push。元テンプレートは変更しない。
 
 **入力** 「Marketing の『秋のお知らせ』を直接直して」
 

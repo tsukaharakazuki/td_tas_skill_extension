@@ -5,7 +5,7 @@
 Beefree転用は2方式。どちらも元を変更せず別名で作る。
 
 1. **ブロック型への近似変換（既定）**: beefreeJsonの行・列・モジュールを `beefree_to_design.py` でdesign.jsonへ移す。文・画像・ボタン等の内容を入れて編集できる。部分的な色・サイズ・列の横並び・幅の完全な再現はしない。
-2. **完成HTMLの流用（構造がない場合）**: htmlTemplateを別名のHTML型に移す。構造も完成HTMLもない場合のみエクスポートを依頼する。
+2. **完成HTMLのブロック変換（構造がない場合・grapesjs）**: htmlTemplateを別名の変換待ちとして取り込み、AIが読んで `design.json` を書き、`blockize` でブロック型にする（[完成HTMLのブロック変換](html-to-blocks.md)）。HTML型のまま進めるのは `--mode html` を明示されたときだけ。構造も完成HTMLもない場合のみエクスポートを依頼する。
 
 取得直後は `python3 -I "$SKILL_DIR/scripts/beefree_to_design.py" "$CASE_DIR/source/response.json" --inspect` で判定する。独自コードでsubject/preheader/htmlという存在しないフィールドを読まない。beefreeJsonのdictのキー数や文字数だけで中身なしとしない。正しいテンプレートフィールドと行・モジュールを確認する。
 

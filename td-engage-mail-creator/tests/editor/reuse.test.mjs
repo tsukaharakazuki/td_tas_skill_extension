@@ -188,14 +188,21 @@ test('reuse: --mode html では構造があっても保存済みHTMLをそのま
   assertReusedContent();
 });
 
-test('reuse: HTML明示時の完成HTML欠落・不正mode・構造なしblocksで雛形を作らない', () => {
+test('reuse: HTML明示時の完成HTML欠落・不正modeで雛形を作らない。完成HTMLだけの元は変換待ちにする', () => {
   saveSource(beefree());
   assert.match(fail(reuse(NAME, ['--mode', 'html'])), /HTML/);
   assert.match(fail(reuse(NAME, ['--mode', 'invalid'])), /mode/);
-  saveSource();
-  assert.match(fail(reuse(NAME, ['--mode', 'blocks'])), /変換可能/);
   assert.equal(fs.existsSync(dir()), false);
   noTemporaryWork();
+  saveSource();
+  // 完成HTMLだけの元は、--mode blocks でも雛形ではなく変換待ち（HTML 型・エディタなし・design.json なし）
+  assert.match(me(reuse(NAME, ['--mode', 'blocks'])), /変換待ち/);
+  const draft = readJson(path.join(dir(), 'draft.json'));
+  assert.equal(draft.mode, 'html');
+  assert.equal(draft.pendingBlocks, true);
+  assert.equal(fs.existsSync(path.join(dir(), 'editor.html')), false);
+  assert.equal(fs.existsSync(path.join(dir(), 'design.json')), false);
+  assert.equal(readWork(work()).content.html, HTML);
 });
 
 test('reuse: 元の件名がない場合だけ --subject で補い、仮件名は作らない', () => {
@@ -244,7 +251,7 @@ test('reuse: 変換blocksの再生成→import→plan→fake pushで新規1件�
 test('reuse: grapesjs の HTML・Liquid・件名・プレヘッダー・TXT・変数・警告を保つ', () => {
   const originalBytes = fs.readFileSync(state, 'utf8');
   const responseBytes = fs.readFileSync(source, 'utf8');
-  const out = me(reuse());
+  const out = me(reuse(NAME, ['--mode', 'html']));
   assert.match(out, /HTML 型/);
   assertReusedContent();
   const draft = readJson(path.join(dir(), 'draft.json'));
@@ -274,7 +281,7 @@ test('reuse: Beefree の保存済み HTML も新規 grapesjs になり、元を�
   fs.writeFileSync(state, JSON.stringify(s));
   const before = fs.readFileSync(state, 'utf8');
   const response = fs.readFileSync(source, 'utf8');
-  assert.match(me(reuse()), /Beefree の保存済み HTML/);
+  assert.match(me(reuse(NAME, ['--mode', 'html'])), /Beefree の保存済み HTML/);
   assertReusedContent();
   assert.equal(readJson(path.join(dir(), 'draft.json')).source.editorType, 'beefree');
   assert.equal(fs.readFileSync(state, 'utf8'), before);
@@ -325,13 +332,13 @@ test('reuse: 不正 JSON・ラッパー・複数 resource・campaign・種別欠
 
 test('reuse: 単独 resource オブジェクトも受け付ける', () => {
   fs.writeFileSync(source, JSON.stringify(fixture()[0]));
-  me(reuse());
+  me(reuse(NAME, ['--mode', 'html']));
   assertReusedContent();
 });
 
 test('reuse: null の任意メタデータは空の仮データにせず保持する', () => {
   saveSource({ preheaderTemplate: null, plaintextTemplate: null, templateVariables: null });
-  me(reuse());
+  me(reuse(NAME, ['--mode', 'html']));
   assert.deepEqual(editorData().content, { subject: SUBJECT, html: HTML, preheader: null, plaintext: null });
   assert.match(yaml(), /^variables: \[\]$/m);
   assert.doesNotMatch(yaml(), /^plaintext_file:|^preheader:/m);
@@ -343,7 +350,7 @@ test('reuse: null の任意メタデータは空の仮データにせず保持�
 });
 
 test('reuse: 2回目は work・editor・draft・history・runs を上書きしない（force でも新規限定）', () => {
-  me(reuse());
+  me(reuse(NAME, ['--mode', 'html']));
   fs.mkdirSync(path.join(dir(), 'history', 'old'), { recursive: true });
   fs.writeFileSync(path.join(dir(), 'history', 'old', 'note.txt'), '残す');
   fs.mkdirSync(path.join(dir(), 'runs', 'old'), { recursive: true });
@@ -369,7 +376,7 @@ test('reuse: draft.json のない既存フォルダも勝手に置き換えな�
 
 test('reuse → editor → import → plan → fake push は別名の新規1件のみ', () => {
   const original = remoteState().templates[0];
-  me(reuse());
+  me(reuse(NAME, ['--mode', 'html']));
   const beforeYaml = yaml();
   const beforeData = editorData();
   me(['editor', '--draft', slugOf(NAME)]);
@@ -408,7 +415,7 @@ test('reuse → editor → import → plan → fake push は別名の新規1件�
 });
 
 test('reuse: plan 前に同名が現れたら新規限定の競合で止まる', () => {
-  me(reuse()); addTarget();
+  me(reuse(NAME, ['--mode', 'html'])); addTarget();
   const before = fs.readFileSync(state, 'utf8');
   assert.match(me(['plan', '--draft', slugOf(NAME)]), /競合/);
   assert.equal(fs.readFileSync(state, 'utf8'), before);
@@ -416,7 +423,7 @@ test('reuse: plan 前に同名が現れたら新規限定の競合で止まる',
 });
 
 test('reuse: plan 後に同名が現れたら push で上書きせず止まる', () => {
-  me(reuse());
+  me(reuse(NAME, ['--mode', 'html']));
   const run = runOf(me(['plan', '--draft', slugOf(NAME)]));
   addTarget();
   const before = fs.readFileSync(state, 'utf8');

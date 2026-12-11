@@ -12,6 +12,7 @@ references/dam-images.md
 references/editor.md
 references/editor-spec.md
 references/editor-blocks.md
+references/html-to-blocks.md
 references/editor-ai-studio.md
 scripts/extract_email.py
 scripts/check_email.py
@@ -22,6 +23,7 @@ scripts/beefree_to_design.py
 scripts/me.mjs
 scripts/lib/blocks.mjs
 scripts/lib/checks.mjs
+scripts/lib/coverage.mjs
 scripts/lib/design.mjs
 scripts/lib/diff.mjs
 scripts/lib/draft.mjs
@@ -40,6 +42,7 @@ templates/email.txt
 tests/test_tools.py
 tests/test_beefree_to_design.py
 tests/editor/blocks.test.mjs
+tests/editor/blockize.test.mjs
 tests/editor/flow.test.mjs
 tests/editor/units.test.mjs
 tests/editor/fake-tdx.mjs

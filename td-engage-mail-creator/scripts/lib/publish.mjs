@@ -78,6 +78,7 @@ function stageRun(dir, draft, plan, remote) {
 export function makePlan(base, { slug }) {
   const dir = draftDir(base, slug);
   const draft = readJson(path.join(dir, 'draft.json'));
+  if (draft.pendingBlocks) throw new Error('この下書きは HTML の変換待ちです。blockize でブロック型にしてから plan してください（HTML のまま登録するなら mode --to html）。');
   const work = readWork(path.join(dir, 'work')).content;
   const remote = showTemplate(draft.workspace, draft.remote ? draft.remote.id : draft.templateName);
   const lint = lintMail(work);

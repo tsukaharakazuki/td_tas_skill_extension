@@ -8,8 +8,12 @@ import { showTemplate, pullTemplate } from './tdx.mjs';
 import { buildEditor } from './editor.mjs';
 import { summarize } from './diff.mjs';
 import { contentSum } from './checks.mjs';
-import { defaultDesign, contentFromDesign } from './blocks.mjs';
+import { defaultDesign, contentFromDesign, lintDesign } from './blocks.mjs';
 import { hasDesign, renderInto, renderedContent, assertDesign, syncFromDesign, syncProblem, remoteDesign, dropDesign, editState, readDesign } from './design.mjs';
+import { checkCoverage, hasMissing } from './coverage.mjs';
+
+// HTML の変換待ち（pendingBlocks）の下書きはエディタを作らない。AI が design.json を書いて blockize するまで、HTML 型としても登録させない
+const PENDING_HINT = 'この下書きは HTML の変換待ちです。AI が work/ の HTML を読んで design.json を書き、blockize でブロック型にしてください（書き方は references/html-to-blocks.md）。HTML のまま進めるなら mode --to html。';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const STARTER = path.join(here, '..', '..', 'assets', 'starter.html');
@@ -125,8 +129,10 @@ export function reuseDraft(base, { workspace, name, source, mode, subject }) {
   const response = path.resolve(source);
   const inspection = pythonJson('beefree_to_design.py', [response, '--inspect']);
   if (inspection.decision === 'stop') throw new Error('保存済みレスポンスから流用できません。beefreeJson の行・モジュールと完成HTMLを確認できません。元の画面から HTML をエクスポートしてください（Beefree JSON の完全再現はしません）。');
+  // Beefree の行・モジュールは固定スクリプトで変換する（blocks）。完成HTMLだけの元（grapesjs・構造のないBeefree）は、
+  // AI が HTML を読んで design.json を書く変換待ち（pending）にする。HTML 型は mode html を明示したときだけ。
   const blocks = mode !== 'html' && inspection.decision === 'blocks';
-  if (mode === 'blocks' && !blocks) throw new Error('変換可能なBeefreeの行がありません。雛形への置き換えはせず停止しました。HTML型で転用してください。');
+  const pending = mode !== 'html' && !blocks;
   const root = path.join(base, ROOT);
   if (name !== undefined) {
     name = name.trim();
@@ -184,16 +190,18 @@ export function reuseDraft(base, { workspace, name, source, mode, subject }) {
       writeJson(path.join(staged, 'conversion.json'), conversion);
     }
     writeJson(path.join(staged, 'draft.json'), {
-      slug, workspace, templateName: name, mode: blocks ? 'blocks' : 'html', openedAt: new Date().toISOString(), remote: null,
+      slug, workspace, templateName: name, mode: blocks ? 'blocks' : 'html', pendingBlocks: pending, openedAt: new Date().toISOString(), remote: null,
       source: { file: response, id: report.source_id, editorType: report.source_editor_type, report: 'work/draft-report.json', ...(blocks ? { conversion: 'conversion.json' } : {}) },
     });
-    buildEditor(staged);
+    // 変換待ちはエディタを作らない（HTML 型のエディタを先に開かないため）。blockize で作る
+    if (!pending) buildEditor(staged);
     assertNew();
     fs.renameSync(staged, dir);
     const notes = [...report.warnings, ...(conversion?.warnings || inspection.warnings || [])];
     if (blocks) notes.unshift('Beefree の構成を中身入りのブロック型へ近似変換しました。元は変更していません。部分的な色・文字サイズ・横並び・メール幅は完全には再現されません。');
+    else if (pending) notes.unshift('完成HTMLを取り込みました（元は変更していません）。ブロック型へ変換する待ちです。AI が HTML を読んで design.json を書き、blockize を実行します。変換で落とせない部分は html ブロックに原文のまま入れます。');
     else if (report.source_editor_type === 'beefree') notes.unshift('Beefree の保存済み HTML を流用しました。元のテンプレートは変更していません。HTML 型で編集します。');
-    return { slug, dir, mode: blocks ? 'blocks' : 'html', editor: path.join(dir, 'editor.html'), inspection, conversion, notes };
+    return { slug, dir, mode: blocks ? 'blocks' : 'html', pending, editor: pending ? null : path.join(dir, 'editor.html'), inspection, conversion, notes };
   } finally {
     fs.rmSync(staged, { recursive: true, force: true });
   }
@@ -245,6 +253,7 @@ export function importPackage(base, { file, force }) {
   const content = validatePackage(pkg);
   const dir = draftDir(base, pkg.slug);
   const draft = readJson(path.join(dir, 'draft.json'));
+  if (draft.pendingBlocks) throw new Error(PENDING_HINT);
   if (pkg.workspace !== draft.workspace || pkg.templateName !== draft.templateName) {
     throw new Error(`保存ファイルの宛先（${pkg.workspace} / ${pkg.templateName}）が下書き（${draft.workspace} / ${draft.templateName}）と違います。`);
   }
@@ -272,6 +281,7 @@ export function importPackage(base, { file, force }) {
 export function rebuildEditor(base, { slug }) {
   const dir = draftDir(base, slug);
   const draft = readJson(path.join(dir, 'draft.json'));
+  if (draft.pendingBlocks) throw new Error(PENDING_HINT);
   let rerendered = false;
   if (draft.mode === 'blocks') {
     const before = backupWork(dir, 'before-rerender');
@@ -287,6 +297,12 @@ export function setMode(base, { slug, to, force }) {
   if (!['blocks', 'html'].includes(to)) throw new Error('--to は blocks か html を指定してください。');
   const dir = draftDir(base, slug);
   const draft = readJson(path.join(dir, 'draft.json'));
+  // 変換待ちは、HTML のまま進めると決めたときだけ HTML 型にできる（ブロック型への変換は blockize）
+  if (draft.pendingBlocks) {
+    if (to !== 'html') throw new Error(PENDING_HINT);
+    writeJson(path.join(dir, 'draft.json'), { ...draft, pendingBlocks: false });
+    return { slug, dir, changed: true, backup: null, editor: buildEditor(dir).path };
+  }
   if ((draft.mode || 'html') === to) return { slug, dir, changed: false, editor: buildEditor(dir).path };
   if (to === 'html' && hasDesign(dir) && syncProblem(dir)) {
     const st = editState(dir);
@@ -305,6 +321,69 @@ export function setMode(base, { slug, to, force }) {
   return { slug, dir, changed: true, backup, editor: buildEditor(dir).path };
 }
 
+// 欠けの報告。原文の行・リンク・画像・差し込みを、足りないものとして全件（多い場合は先頭 15 件）示す
+function missingMessage(m) {
+  const lines = [];
+  const list = (label, items) => {
+    if (!items.length) return;
+    lines.push(`${label}（${items.length} 件）:`);
+    items.slice(0, 15).forEach((s) => lines.push(`- ${s.length > 90 ? `${s.slice(0, 90)}…` : s}`));
+    if (items.length > 15) lines.push(`- ほか ${items.length - 15} 件`);
+  };
+  list('元にあって変換後に無い文言', m.text);
+  list('元にあって変換後に無いリンク', m.links);
+  list('元にあって変換後に無い画像', m.images);
+  list('元にあって変換後に無い差し込み', m.liquid);
+  return `変換後に欠けたものがあるため、何も書いていません。design.json に足すか（該当するブロック、または html ブロックに原文を入れる）、欠けが無い設計にしてから、もう一度 blockize してください。\n${lines.join('\n')}`;
+}
+
+// AI が work/ の HTML を読んで書いた design.json を検査し、ブロック型の下書きにする（HTML 型の変換待ちから）。
+// 検査に通らなければ何も書かない（design.json を直して、もう一度 blockize できる）。
+// 通ったら、元の HTML は history/ に退避してから work/ と design.json を作り直す。
+export function blockizeDraft(base, { slug }) {
+  const dir = draftDir(base, slug);
+  const draft = readJson(path.join(dir, 'draft.json'));
+  // reuse で取り込んだ完成HTMLの変換待ちにだけ使う。既存テンプレート（open）や手作業の HTML 型は対象外
+  if (!draft.pendingBlocks) {
+    throw new Error(draft.mode === 'blocks'
+      ? `下書き「${slug}」は既にブロック型です。設計データを直したら editor --draft で作り直してください。`
+      : `下書き「${slug}」は変換待ちではありません。blockize は reuse で取り込んだ完成HTMLの変換にだけ使います。`);
+  }
+  const designFile = path.join(dir, 'design.json');
+  if (!fs.existsSync(designFile)) {
+    throw new Error(`design.json がありません。work/ の HTML を読み、${designFile} を書いてから、もう一度 blockize してください（書き方は references/html-to-blocks.md）。`);
+  }
+  const design = readJson(designFile);
+  assertDesign(design);
+  const errors = lintDesign(design).filter((c) => c.level === 'error');
+  if (errors.length) throw new Error(`設計データに直す点があります（何も書いていません）:\n${errors.map((c) => `- ${c.text}`).join('\n')}`);
+
+  const current = readWork(path.join(dir, 'work')).content;
+  if (!current.html.trim()) throw new Error('work/ の HTML が空です。変換の元がないため、blockize を止めました。');
+  // Beefree 変換と同じく、元の TXT は settings.plaintext に保つ（ブロック編集では自動更新されない）
+  const keptPlaintext = !(design.settings && typeof design.settings.plaintext === 'string') && Boolean(current.plaintext && current.plaintext.trim());
+  if (keptPlaintext) design.settings = { ...(design.settings || {}), plaintext: current.plaintext };
+
+  const coverage = checkCoverage(current.html, renderedContent(design, current).html);
+  if (hasMissing(coverage.missing)) throw new Error(missingMessage(coverage.missing));
+
+  backupWork(dir, 'before-blockize');
+  renderInto(dir, design, current);
+  writeJson(path.join(dir, 'draft.json'), { ...draft, mode: 'blocks', pendingBlocks: false, blockizedAt: new Date().toISOString() });
+  const editor = buildEditor(dir).path;
+
+  const conversionFile = path.join(dir, 'conversion.json');
+  const conversion = fs.existsSync(conversionFile) ? readJson(conversionFile) : null;
+  const htmlBlocks = design.blocks.filter((b) => b.type === 'html').length;
+  const warnings = [];
+  if (keptPlaintext) warnings.push('元の TXT を settings.plaintext に保持しました。ブロック編集では自動更新されません。null にすると自動生成に戻ります。');
+  if (htmlBlocks) warnings.push(`html ブロックを ${htmlBlocks} 個残しました（その部分は HTML のまま。ブロックの欄では直せません）。`);
+  warnings.push('色・余白・フォント・レイアウトは比べていません（近似）。元の画面と見た目を確かめてください。');
+  warnings.push('display:none の要素（プリヘッダー用の隠し文字など）・head・style・script は変換の対象外です。');
+  if (!conversion || !Array.isArray(conversion.map)) warnings.push('変換表（conversion.json の map）がありません。どの要素をどのブロックにしたかを、利用者に示してください。');
+  return { slug, dir, editor, keptPlaintext, coverage: coverage.checked, htmlBlocks, conversion: Array.isArray(conversion?.map) ? conversion : null, warnings };
+}
+
 export function listDrafts(base) {
   const root = path.join(base, ROOT);
   if (!fs.existsSync(root)) return [];
@@ -320,9 +399,10 @@ export function listDrafts(base) {
     }
     return {
       slug: d, workspace: draft.workspace, templateName: draft.templateName,
-      kind: `${draft.remote ? '既存' : '新規'}・${draft.mode === 'blocks' ? 'ブロック型' : 'HTML 型'}`,
-      state: pending ? '設計データの反映待ち（editor で作り直す）'
-        : (draft.remote && now === baseShaOf(draft) ? '未編集（Engage と同じ）' : '編集あり（未 push）'),
+      kind: `${draft.remote ? '既存' : '新規'}・${draft.pendingBlocks ? 'HTML 型（ブロック変換待ち）' : (draft.mode === 'blocks' ? 'ブロック型' : 'HTML 型')}`,
+      state: draft.pendingBlocks ? '変換待ち（design.json を書いて blockize）'
+        : pending ? '設計データの反映待ち（editor で作り直す）'
+          : (draft.remote && now === baseShaOf(draft) ? '未編集（Engage と同じ）' : '編集あり（未 push）'),
       lastPush: draft.lastPush || null,
     };
   });
