@@ -13,7 +13,8 @@ const REQUIRED = [
 ];
 const SCENARIOS = ['novice-start','brand-email','shared-master','workspace-sharing','id-collision',
   'consent-conflict','multi-reactor','rt-routing-scope','mobile-inapp','triggered-payload',
-  'schema-not-ready','launch-boundary','secret-handoff','no-tools','persistence','resume'];
+  'schema-not-ready','launch-boundary','secret-handoff','no-tools','persistence','resume',
+  'minimal-mastertable','attribute-join'];
 function loadFiles(root) {
   const files = new Map();
   function walk(dir, prefix='') {
@@ -44,6 +45,7 @@ function validateFiles(files, options={}) {
     check(!/(?:\/Users\/|\/home\/|[A-Z]:\\Users\\)/.test(text),`User-specific absolute path: ${name}`);
     check(!/(?:gh[pousr]_[A-Za-z0-9]{20,}|\b\d{4,}\/[A-Za-z0-9]{24,})/.test(text),`Credential-looking value: ${name}`);
     if(name.endsWith('.md')) {
+      check(!/\bMaster\b(?! Table)|MasterTableTable/.test(text),`Abbreviated MasterTable terminology: ${name}`);
       for(const match of text.matchAll(/\[[^\]\n]*\]\(([^\s)]+)(?:\s+"[^"]*")?\)/g)) {
         const target=match[1];
         if(/^(?:https?:|mailto:|#)/.test(target)) continue;
@@ -77,7 +79,8 @@ function validateFiles(files, options={}) {
     for(const s of scenarios) check(typeof s.input==='string'&&s.input.length>0&&Array.isArray(s.must)&&s.must.length>0&&Array.isArray(s.must_not)&&s.must_not.length>0,`Invalid scenario: ${s.id}`);
   }
   const guards = {
-    'SKILL.md':['公式仕様／設計推奨／対象環境で要確認','設計承認と変更承認は別','2〜3','td-js-sdk-creator','仮設計','PS作成前に','メールのみならWebタグ引継ぎは対象外'],
+    'SKILL.md':['公式仕様／設計推奨／対象環境で要確認','設計承認と変更承認は別','2〜3','td-js-sdk-creator','仮設計','PS作成前に','メールのみならWebタグ引継ぎは対象外','一意のID＋PSフィルターに使用するカラムのみ','メールアドレス・同意情報・その他の顧客属性はアトリビュートとして設定する'],
+    'references/master-and-identity.md':['この例のMasterTableにはメール・同意・全社人物ID・その他会員情報を置かない','上表はMasterTableではない','属性のキー整合','属性の多重結合'],
     'references/engage-setup.md':['対象環境で要確認','td_log_member_id','automatic subscription updates','自動実行'],
     'references/personalization-setup.md':['Legacy','全経路','永続化','複数PS／reactor'],
     'references/safety-and-acceptance.md':['明示承認','--dry-run','実機検証済み'],

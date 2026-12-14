@@ -2,11 +2,11 @@
 
 調査日：2026-12-14。公開ドキュメントを参照。対象アカウントの実機確認は未実施。製品世代・提供機能・UI・権限で差があり得るため、実設定前に再確認する。以下は要約であり、公式資料の転載ではない。
 
-## Parent Segment・Master・権限
+## Parent Segment・MasterTable・権限
 
-- **S1** [Parent Segments](https://docs.treasure.ai/products/customer-data-platform/data-workbench/parent-segments#working-with-parent-segments) — Master／属性／行動の役割と結合、内部profile IDの生成・変更注意。設計するRT Profile Keyと区別する。
-- **S2** [Creating Parent Segments](https://docs.treasure.ai/products/customer-data-platform/data-workbench/parent-segments/creating-parent-segments#optional-specify-attribute-filters) — Master内の任意Attribute Filters。短い原文：`Attribute Filters only support text format values.` フィルターのAND／ORや結合適用順序、NULL処理まで断定しない。
-- **S3** [June 2024 Release Note](https://docs.treasure.ai/release-notes/2024/june-2024-release-note) — Market-level Access ControlでMasterをmarket／brand属性の条件により複数PSへ分ける構成を説明。共通Master利用は公式対応で、ブランドごとの物理Master分割は必須ではない。
+- **S1** [Parent Segments](https://docs.treasure.ai/products/customer-data-platform/data-workbench/parent-segments#working-with-parent-segments) — MasterTable／Attributes／Behaviorsの役割と結合、内部profile IDの生成・変更注意。設計するRT Profile Keyと区別する。別属性テーブルをPSへ登録する構成と、行動履歴をBehaviorsとして扱う役割分担の根拠。
+- **S2** [Creating Parent Segments](https://docs.treasure.ai/products/customer-data-platform/data-workbench/parent-segments/creating-parent-segments#optional-specify-attribute-filters) — MasterTable内の分類列を使う任意Attribute Filters。短い原文：`Attribute Filters only support text format values.` 別表から登録するAttributesのメールデータとは区別する。フィルターのAND／ORや結合適用順序、NULL処理まで断定しない。
+- **S3** [June 2024 Release Note](https://docs.treasure.ai/release-notes/2024/june-2024-release-note) — Market-level Access ControlでMasterTableをmarket／brand属性の条件により複数PSへ分ける構成を説明。共通MasterTable利用は公式対応で、ブランドごとの物理MasterTable分割は必須ではない。
 - **S4** [Data Workbench Permissions](https://docs.treasure.ai/products/control-panel/security/policies/policy-based-data-workbench-permissions) ／ [Audience Studio Permissions](https://docs.treasure.ai/products/control-panel/security/policies/setting-policy-based-audience-studio-permissions-using-td-console) — PS操作・可視性、属性／行動カラム、Owner権限、Raw Data Access等。フィルターと権限を分けて確認する。
 
 ## Engage・配信・同意
@@ -34,6 +34,14 @@
 - **S22** [TD Web SDK Integration](https://docs.treasure.ai/products/marketing-cloud/engage-studio/experiences/sdk-integration#step-2--initialize-the-sdk) — personalization endpoint／token、RT APIへのevent routing。DB保存の有無を全経路で断定できる根拠ではない。
 - **S23** [Creating Personalization Campaigns](https://docs.treasure.ai/products/marketing-cloud/personalization-studio/creating-campaigns) — PS、audience、page／spot、creative、優先順、Preview／Launch。初回launchのDB作成権限に言及。Previewの完全隔離は本調査で確認できず。
 - **S24** [Personalization Web SDK Integration](https://docs.treasure.ai/products/marketing-cloud/personalization-studio/web-sdk-integration) — SDKが顧客識別・評価・creative取得・DOM置換・効果計測を担当し、失敗時default表示。iframe編集のブラウザ要件はセキュリティ担当と確認。
+
+## 本Skillの設計推奨（製品制限ではない）
+
+S1〜S3の役割分担を踏まえ、本Skillでは次を推奨する。公式資料に「他の列を置けない」「分割すれば自動解決する」と記載されているという意味ではない。
+
+- **MasterTableの最小化**：業務列は一意で安定したID 1つ＋PSフィルター用分類列のみを基本とする。TDシステム時刻列は業務属性に数えない。メール・同意・一意キーに選ばないサービス会員ID・人物対応・その他顧客属性は、別属性テーブルを安定キーでPSのAttributes／アトリビュートに登録する。閲覧・購入等の履歴はBehaviorsに残す。
+- **サービス別メールと同意**：サービス範囲を限定したAttributes定義（取得元・テーブル・結合キー・対象列・PS表示名）から、実Campaign／Activation／Triggerの宛先map・除外処理まで追跡する。S7〜S12の方式差を確認し、PS分割だけでメール選択やWorkspaceの個数関係が自動解決するとは扱わない。別メールを格納するためだけのMasterTable分割は推奨しない。
+- **結合QA**：MasterTableと別属性テーブルの双方でキーのNULL・重複・型／名前空間・未結合、期待する多重度（cardinality）、結合前後の件数、複数属性行・宛先候補の選択規則を検証する。フィルターが結合や同意を自動補正する前提にしない。Behaviorsの1対多履歴は別に検証する。
 
 ## 本調査で確認できないこと
 

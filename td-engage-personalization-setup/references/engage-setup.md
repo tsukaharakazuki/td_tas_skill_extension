@@ -25,18 +25,27 @@ RT Triggeredの本文 `profile.<key>` はpayload由来で、配信時にプロ�
 
 ## 2. ブランド別のメールを固定する
 
+MasterTableの推奨業務列は一意で安定したID 1つとPSフィルター用の分類列だけとし、メール・同意・一意キー以外のサービス会員ID・人物対応・その他顧客属性は別属性テーブルからPSのAttributes／アトリビュートへ登録する。TDシステム時刻列は業務属性に数えない。これは構成を簡潔にする設計推奨であり、MasterTableの製品上の列制限ではない。行動履歴はBehaviorsに残す。
+
 宛先の確定まで次の線を追い、担当者と確認する。
 
 ```text
-Aの登録元 → Aのメール列 → PS属性
-          → AのCampaign／Activationのマッピング
-            または AのTrigger payload → 最終宛先
+MasterTable（安定ID＋分類列） ──────────────────→ PS
+Aの登録元 → A範囲の別属性テーブル（安定キー・メール・同意など）
+          → A限定のAttributes定義（対象列・PS表示名） ─────→ PS
+行動テーブル（閲覧・購入履歴） ──────────→ Behaviors → PS
+PSのAメール・同意Attributes → AのCampaign／Activationの宛先map・除外処理
+                          または AのTrigger recipient／payload → 最終受信者
 ```
 
+- MasterTable側キーと属性側の安定キーで結び、取得元・DB／テーブル・サービス対象条件・キーと型・公開列・PS表示名（alias）を記録する。A限定Attributesのソースや対象条件を確認し、Bメールを選択候補へ混入させない。属性定義だけで権限や配信停止が完全分離したとは扱わない。
+- PSのAttribute FilterはMasterTableの分類列で対象者を絞るもの。別表のメールを公開するAttributes定義とは別であり、メール列をフィルターのためにMasterTableへ集約しない。
+- 同意Attributesもサービス／目的／チャネル範囲と全社解除の優先順位を明示し、実際の配信経路で除外されるところまで確認する。
 - S12のbulk deliveryにはactivation出力 `email` を宛先へmapする記述があるが、V0を含む方式別資料。現行V1・RTなど全経路の共通設定としない。
 - S13の `member_id → td_log_member_id` はログ／分析突合用。送信先解決・会員lookupの説明へ置換しない。
-- 同じPSに `email_a` と `email_b` があれば、Workspaceごとに必ず選べるとは言わない。
-- PSを2個にすれば自動的に正しいメールが選ばれるとも言わない。サービス別PS／Masterでも最終mapを確認する。
+- 同じPSにAttributesとして `email_a` と `email_b` があれば、Workspaceごとに必ず選べるとは言わない。サービス別Attributes定義から、実Campaign／Activation／Triggerの宛先mapまで検証する。
+- PS分割だけで正しいメールが自動選択されるとも、PSとWorkspaceの個数関係が決まるとも言わない。別メールの格納先を作るためだけにMasterTableを分割しない。粒度や権限等で分割が必要な場合も、サービス別Attributesと最終mapは別途確認する。
+- 結合QAで双方のキーのNULL・重複・型／名前空間・未結合、期待する多重度（cardinality）と結合前後の件数を確認する。複数属性行や複数メール候補は、合意した最新値・サービス範囲・選択規則で解決し、不明なら送信可としない。
 - 検証用A会員・B会員・両方登録・メール欠損を用意し、実送信前に解決された宛先をマスク表示で比較する。テストメールを送る場合も別途、受信者・件数・影響の承認が必要。
 
 ## 3. 配信停止・suppressionを分けて確認
@@ -56,8 +65,8 @@ Aの登録元 → Aのメール列 → PS属性
 各項目を「目的→担当→現行画面の操作→確認証跡」の形で1つずつ案内する。ボタン名はS5〜S9と現行UIで確認し、資料にない画面を作らない。
 
 1. 契約・対象リージョン・管理者権限を確認する。
-2. ブランド対応表とPS名を照合し、Workspaceへの割当候補を確認する。
-3. 担当者別のリソース閲覧／操作権限を確認する。元DBとPS属性・行動も別確認。
+2. ブランド対応表のMasterTable列一覧、別属性テーブル→サービス別Attributes定義と結合QA、Behaviorsを照合し、PS名・MasterTable分類列のフィルター・refreshを確認する。そのうえでWorkspaceへの割当候補を確認する。
+3. 担当者別のリソース閲覧／操作権限を確認する。元DBとPSのAttributes・Behaviorsも別確認。
 4. 送信ドメイン／送信者／DNS認証／必要Authenticationの状態を確認する。DNS変更は管理者へ依頼する。
 5. チャネルと方式に合うCampaign・接続・payload／マッピングの設計を行う。
 6. 配信停止・同意・バウンス等の抑止と反映時間を確認する。

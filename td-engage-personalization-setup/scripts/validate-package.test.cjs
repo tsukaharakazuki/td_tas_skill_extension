@@ -29,4 +29,6 @@ test('scenario without prohibition fails',()=>rejects(altered('tests/scenarios.j
 test('missing approval guard fails',()=>rejects(altered('SKILL.md',x=>x.replace('設計承認と変更承認は別','')),/Missing guard/));
 test('missing source fails',()=>rejects(altered('references/sources.md',x=>x.replace('**S17**','S17')),/Missing source S17/));
 test('external links and anchors are not treated as local files',()=>assert.equal(validateFiles(altered('NOTICE.md',x=>x+'\n[web](https://example.invalid/a) [anchor](#local)')).ok,true));
+test('minimal MasterTable recommendation cannot disappear',()=>rejects(altered('SKILL.md',x=>x.replace('一意のID＋PSフィルターに使用するカラムのみ','')),/Missing guard/));
+test('abbreviated MasterTable terminology fails',()=>rejects(altered('README.md',x=>x+'\n共通'+'Master'+'を使う'),/Abbreviated MasterTable/));
 test('matching root manifest and skill paths pass',()=>{const e=JSON.parse(base.get('marketplace-entry.json'));assert.equal(validateFiles(base,{marketplace:{plugins:[e]},repositoryPaths:new Set(e.skills)}).ok,true);});

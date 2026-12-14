@@ -43,7 +43,7 @@ ID Sync、PAPI連携、クリック計測などは選んだものだけを生成
 
 ## 上流の設計から相談する場合
 
-Master Table・Parent Segmentの数、Engage Workspace、ブランド別会員ID／メール／同意、PersonalizationのRT構成から整理する場合は、[td-engage-personalization-setup](../td-engage-personalization-setup/README.md) を利用してください。合意済みの設計記録とタグ引継ぎ票を本Skillへ渡し、タグ実装を継続します。タグだけの依頼で上流設計を毎回やり直す必要はありません。
+MasterTable（一意ID＋フィルター列）・Parent Segmentの数、メール／同意などのPSアトリビュート、Engage Workspace、PersonalizationのRT構成から整理する場合は、[td-engage-personalization-setup](../td-engage-personalization-setup/README.md) を利用してください。合意済みの設計記録とタグ引継ぎ票を本Skillへ渡し、タグ実装を継続します。タグだけの依頼で上流設計を毎回やり直す必要はありません。
 
 ## 導入
 
