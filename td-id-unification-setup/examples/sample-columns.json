@@ -1,0 +1,9 @@
+[
+  {"table_schema":"sample_crm","table_name":"members","column_name":"time","data_type":"bigint","ordinal_position":1},
+  {"table_schema":"sample_crm","table_name":"members","column_name":"member_id","data_type":"varchar","ordinal_position":2},
+  {"table_schema":"sample_crm","table_name":"members","column_name":"loyalty_rank","data_type":"varchar","ordinal_position":3},
+  {"table_schema":"sample_web","table_name":"pageviews","column_name":"time","data_type":"bigint","ordinal_position":1},
+  {"table_schema":"sample_web","table_name":"pageviews","column_name":"login_member_id","data_type":"varchar","ordinal_position":2},
+  {"table_schema":"sample_web","table_name":"pageviews","column_name":"td_client_id","data_type":"varchar","ordinal_position":3},
+  {"table_schema":"sample_web","table_name":"pageviews","column_name":"last_channel","data_type":"varchar","ordinal_position":4}
+]
