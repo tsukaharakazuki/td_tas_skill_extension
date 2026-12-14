@@ -5,10 +5,19 @@
     "email": "kazuki.tsukahara@treasuredata.com"
   },
   "metadata": {
-    "version": "1.20.0",
-    "description": "Treasure Data skill extensions — tdx CLI connection, read-only connection, Excel, Engage, workflow, recommendation, datafeed, cart-abandonment, CRM PDCA automation, ad acquisition/purchase analytics, unified TD SQL/Workflow reference, US→Tokyo table migration builder, CJO journey + Engage Studio setup, Engage Studio delivery analytics, PBP (Policies and Permissions) design builder, column-level access control, and marketer-first Engage/Personalization setup with TD SDK handoff"
+    "version": "1.21.0",
+    "description": "Treasure Data skill extensions — tdx CLI connection, read-only connection, Excel, Engage, workflow, recommendation, datafeed, cart-abandonment, CRM PDCA automation, ad acquisition/purchase analytics, unified TD SQL/Workflow reference, US→Tokyo table migration builder, CJO journey + Engage Studio setup, Engage Studio delivery analytics, PBP (Policies and Permissions) design builder, column-level access control, marketer-first Engage/Personalization setup with TD SDK handoff, and native ID Unification setup with Excel and HTML lineage"
   },
   "plugins": [
+    {
+      "name": "td-id-unification-setup",
+      "description": "Use when a marketer wants to set up Treasure Data ID Unification, choose source tables and matching keys, build an ID統合 or 名寄せ Workflow, or requests td-id-unification-setup. Includes metadata discovery, masked SQL samples, interactive design, native WF generation, Japanese Excel and offline HTML lineage. Execution requires separate approval.",
+      "source": "./",
+      "strict": false,
+      "skills": [
+        "./td-id-unification-setup"
+      ]
+    },
     {
       "name": "td-claude2tdx-connect",
       "description": "Use when the user wants to query or operate Treasure Data from Claude — running SQL, listing databases and tables, checking schemas, CDP segments, journeys, Engage, workflows, jobs, or schedules — and immediately after this plugin is installed, to set up the connection. Diagnoses the environment and offers install plans that fit the customer's network policy (npm direct, internal npm mirror, verified offline bundle, or curl-only), then installs the tdx CLI, verifies it, and authenticates with a key file on the user's computer. Triggers on phrases like 'TDに繋ぎたい', 'TDのDBを教えて', 'TDでクエリして', 'テーブルの中身見せて', 'セグメントを確認して', 'ワークフロー流して', 'TDのセットアップして', 'query Treasure Data', 'connect Claude to Treasure Data'.",

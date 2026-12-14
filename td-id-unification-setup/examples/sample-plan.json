@@ -1,0 +1,62 @@
+{
+  "schema_version": 1,
+  "title": "架空サンプル｜会員とWeb接点のID統合",
+  "status": "design_unexecuted",
+  "project": "sample_id_unification",
+  "unification_name": "sample_idu_v1",
+  "staging_database": "sample_idu_stage_v1",
+  "output_database": "cdp_unification_sample_idu_v1",
+  "region": "tokyo",
+  "entity": "person",
+  "keys": [
+    {"name": "member_id", "logical_name": "共通会員番号", "namespace": "loyalty_common", "semantic": "member_id", "shared": false},
+    {"name": "browser_id", "logical_name": "ブラウザの目印", "namespace": "web_site_a", "semantic": "cookie_id", "shared": false}
+  ],
+  "sources": [
+    {
+      "alias": "members",
+      "database": "sample_crm",
+      "table": "members",
+      "window": {"start": 1796083200, "end": 1796688000},
+      "sample_window": {"start": 1796601600, "end": 1796688000},
+      "columns": [
+        {"name": "time", "type": "bigint", "logical_name": "TD時刻", "purpose": "今回の対象期間"},
+        {"name": "member_id", "type": "varchar", "logical_name": "会員番号", "purpose": "本人に固有の共通会員ID"},
+        {"name": "loyalty_rank", "type": "varchar", "logical_name": "会員ランク", "purpose": "統合後の属性"}
+      ],
+      "key_mappings": [
+        {"column": "member_id", "key": "member_id", "namespace": "loyalty_common", "normalization": "exact", "invalid_values": []}
+      ]
+    },
+    {
+      "alias": "web_events",
+      "database": "sample_web",
+      "table": "pageviews",
+      "window": {"start": 1796083200, "end": 1796688000},
+      "sample_window": {"start": 1796601600, "end": 1796688000},
+      "columns": [
+        {"name": "time", "type": "bigint", "logical_name": "TD時刻", "purpose": "今回の対象期間"},
+        {"name": "login_member_id", "type": "varchar", "logical_name": "ログイン会員番号", "purpose": "会員データと同じ番号体系"},
+        {"name": "td_client_id", "type": "varchar", "logical_name": "CookieのID", "purpose": "Web接点の対応付け"},
+        {"name": "last_channel", "type": "varchar", "logical_name": "流入チャネル", "purpose": "統合後の属性"}
+      ],
+      "key_mappings": [
+        {"column": "login_member_id", "key": "member_id", "namespace": "loyalty_common", "normalization": "exact", "invalid_values": []},
+        {"column": "td_client_id", "key": "browser_id", "namespace": "web_site_a", "normalization": "exact", "invalid_values": []}
+      ]
+    }
+  ],
+  "canonical_ids": [
+    {"name": "unified_person_id", "merge_by_keys": ["member_id", "browser_id"], "source_tables": ["members", "web_events"]}
+  ],
+  "master_tables": [
+    {"name": "customer_master", "canonical_id": "unified_person_id", "attributes": [
+      {"name": "loyalty_rank", "logical_name": "会員ランク", "source": "members", "column": "loyalty_rank", "strategy": "last"},
+      {"name": "last_channel", "logical_name": "直近チャネル", "source": "web_events", "column": "last_channel", "strategy": "last"}
+    ]}
+  ],
+  "quality_evidence": [],
+  "exclusions": ["メールアドレスは今回は照合に使用しない"],
+  "approvals": ["架空サンプル。実行・配信・本番利用の承認ではない"],
+  "open_questions": ["共有端末がない前提は架空例に限る。本番では共有Cookieと会員切替の確認が必要", "対象期間外の会員を含める必要性、削除反映、完全更新、ID継続性は本番で確認", "生成WFは実行無効。TD実機テスト未実施"]
+}

@@ -13,6 +13,7 @@ Treasure Data / Treasure AI Studio 向けの Claude スキル・プラグイン�
 
 | フォルダ | 内容 |
 |---|---|
+| [td-id-unification-setup](./td-id-unification-setup) | 非エンジニアと対話し、information_schemaとマスク済みSQLサンプルから入力/照合キーを提案。公式ID Unification WF・日本語Excel設定台帳・オフラインHTML列リネージュを生成するSkill（実行承認制、ローカル検証済・TD実機未実行） |
 | [td-skills-compact](./td-skills-compact) | Claude Desktopにドラッグ&ドロップで追加できるTD向けSkill 23個(SQL / tdx / Workflow) |
 | [td-ad-purchase-analytics](./td-ad-purchase-analytics) | 広告からの新規Cookie獲得・会員化・長期購買を追跡し、TD WorkflowとブランドHTMLダッシュボードを構築するSkill |
 | [cart-browser-abandonment-workflow](./cart-browser-abandonment-workflow) | カート放棄のみ／ブラウザ放棄のみ／両方をヒアリングで選び、共通設定・購入除外・頻度キャップを備えたメール配信Workflowを構築するSkill |
