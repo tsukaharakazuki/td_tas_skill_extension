@@ -41,6 +41,10 @@ SDKの有無と、APIの呼び出し方式は別です。独自RT 2.0はnative f
 
 ID Sync、PAPI連携、クリック計測などは選んだものだけを生成します。タグ設置・GTM公開・TD設定の変更・API Gateway/Lambdaデプロイ・Workflow起動・キャンペーン開始は、このSkillの導入だけでは実行しません。P13NのPOSTはイベントの取り込み・評価を伴うため、実接続試験も対象・件数・影響を説明して明示承認後に行います。
 
+## 上流の設計から相談する場合
+
+Master Table・Parent Segmentの数、Engage Workspace、ブランド別会員ID／メール／同意、PersonalizationのRT構成から整理する場合は、[td-engage-personalization-setup](../td-engage-personalization-setup/README.md) を利用してください。合意済みの設計記録とタグ引継ぎ票を本Skillへ渡し、タグ実装を継続します。タグだけの依頼で上流設計を毎回やり直す必要はありません。
+
 ## 導入
 
 ### GitHub URLから利用する

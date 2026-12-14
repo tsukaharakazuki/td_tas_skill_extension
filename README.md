@@ -20,6 +20,7 @@ Treasure Data / Treasure AI Studio 向けの Claude スキル・プラグイン�
 | [td2td-region-migration-builder](./td2td-region-migration-builder) | US (us01) → Tokyo (jp01) のテーブル移行を支援するSkill。移行候補とLast Importの確認、Hiveによる全件転送、25表単位の独立バッチ生成（1,000タスク上限対策）、移行完了ログと安全な復旧手順を含む（転送は承認制・既定で無効） |
 | [td-tas-cjo-engage](./td-tas-cjo-engage) | Treasure AI StudioでCJOジャーニーの新規作成・改修（テストジャーニー必須）とEngage Studioの契約確認・セットアップ・メール（AOC / テンプレート / プレーンテキスト）を行うSkill |
 | [td-engage-studio-analytics-builder](./td-engage-studio-analytics-builder) | Engage Studio（メール / LINE）の配信結果を全体・メッセージ単位で集計するWFを構築し、TDブランドのHTMLダッシュボードと日次HTMLメールレポートを作るSkill |
+| [td-engage-personalization-setup](./td-engage-personalization-setup) | 非エンジニアのマーケター向けに、Master・Parent Segment・Engage Workspace・サービス別メール／同意・Personalization／RTの構成を図解で比較し、設定支援と既存TD SDK Skillへの引継ぎを行うSkillセット（公開資料で未確認の仕様は確認ゲート化） |
 | [td-js-sdk-creator](./td-js-sdk-creator) | Personalization Studio・独自RT 2.0・通常計測の用途を確認し、td-js-sdk／td-web-sdk／Publicブラウザ直接API／サーバー中継を選択。GTMタグ・ID Sync・PAPI連携・SDK移行を支援するSkill |
 | [td-pbp-policy-builder](./td-pbp-policy-builder) | 既存PBPを読み取り専用で棚卸し・日本語要約・Excel化し、ユースケース別の対話で新規ポリシーを設計するSkill。希望時はGoogle Sheets、承認後のみ新規・未割当ポリシーをAPI作成（既存変更・利用者割当なし） |
 | [td-column-level-access-control](./td-column-level-access-control) | information_schemaで全DBの列を棚卸しし、実値を出さないサンプル確認とAIの個人情報候補（要人確認）からPIIタグを設計。Saved Query / WF（実行ログ）/ Connectorの作成元を再開可能に調査し、DROP→CREATEでタグが消える処理の修正案、承認後のタグ設定、ポリシー×ユーザー×タグのExcel報告まで行うSkill |

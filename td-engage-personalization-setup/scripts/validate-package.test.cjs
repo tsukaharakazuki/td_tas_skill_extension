@@ -1,0 +1,32 @@
+'use strict';
+const test=require('node:test');
+const assert=require('node:assert/strict');
+const path=require('node:path');
+const {loadFiles,validateFiles}=require('./validate-package.cjs');
+const base=loadFiles(path.resolve(__dirname,'..'));
+function altered(name,fn) { const f=new Map(base); f.set(name,fn(f.get(name)||'')); return f; }
+function rejects(files,pattern,options) { const result=validateFiles(files,options); assert.equal(result.ok,false); assert(result.errors.some(x=>pattern.test(x)),JSON.stringify(result.errors)); }
+test('complete local package passes',()=>assert.equal(validateFiles(base).ok,true));
+test('missing reference fails',()=>{const f=new Map(base);f.delete('references/glossary.md');rejects(f,/Missing required file/);});
+test('missing frontmatter fails',()=>rejects(altered('SKILL.md',x=>x.replace(/^---[\s\S]*?---\n/,'')),/frontmatter/));
+test('wrong skill name fails',()=>rejects(altered('SKILL.md',x=>x.replace('name: td-engage-personalization-setup','name: wrong')),/skill name/));
+test('folded description fails',()=>rejects(altered('SKILL.md',x=>x.replace('description: Use when','description: >-\nUse when')),/Description/));
+test('excessively long entry fails',()=>rejects(altered('SKILL.md',x=>x+'\n'.repeat(201)),/200-line/));
+test('broken relative link fails',()=>rejects(altered('README.md',x=>x+'\n[broken](missing.md)'),/Broken/));
+test('escaping local link fails',()=>rejects(altered('README.md',x=>x+'\n[escape](../../SKILL.md)'),/escaping/));
+test('absolute personal path fails',()=>rejects(altered('NOTICE.md',x=>x+'\n'+'/'+ 'Users'+'/someone/private'),/absolute path/));
+test('credential-shaped string fails',()=>rejects(altered('NOTICE.md',x=>x+'\n'+String(123456)+'/'+'z'.repeat(30)),/Credential-looking/));
+test('excluded env artifact fails',()=>{const f=new Map(base);f.set('.env','');rejects(f,/Excluded artifact/);});
+test('invalid fragment JSON fails',()=>rejects(altered('marketplace-entry.json',()=>'{'),/Invalid marketplace/));
+test('SDK dependency omission fails',()=>rejects(altered('marketplace-entry.json',x=>JSON.stringify({...JSON.parse(x),skills:['./td-engage-personalization-setup']})),/setup plus existing SDK/));
+test('root entry missing fails',()=>rejects(base,/exactly one/,{marketplace:{plugins:[]}}));
+test('duplicate root entry fails',()=>{const e=JSON.parse(base.get('marketplace-entry.json'));rejects(base,/exactly one/,{marketplace:{plugins:[e,e]}});});
+test('root entry mismatch fails',()=>{const e=JSON.parse(base.get('marketplace-entry.json'));rejects(base,/differs/,{marketplace:{plugins:[{...e,description:'changed'}]}});});
+test('missing installed SDK path fails',()=>rejects(base,/Missing installed skill path/,{repositoryPaths:new Set(['./td-engage-personalization-setup'])}));
+test('scenario missing critical case fails',()=>rejects(altered('tests/scenarios.json',x=>JSON.stringify(JSON.parse(x).filter(s=>s.id!=='multi-reactor'))),/multi-reactor/));
+test('duplicate scenario fails',()=>rejects(altered('tests/scenarios.json',x=>{const a=JSON.parse(x);return JSON.stringify([...a,a[0]]);}),/Duplicate/));
+test('scenario without prohibition fails',()=>rejects(altered('tests/scenarios.json',x=>{const a=JSON.parse(x);a[0].must_not=[];return JSON.stringify(a);}),/Invalid scenario/));
+test('missing approval guard fails',()=>rejects(altered('SKILL.md',x=>x.replace('設計承認と変更承認は別','')),/Missing guard/));
+test('missing source fails',()=>rejects(altered('references/sources.md',x=>x.replace('**S17**','S17')),/Missing source S17/));
+test('external links and anchors are not treated as local files',()=>assert.equal(validateFiles(altered('NOTICE.md',x=>x+'\n[web](https://example.invalid/a) [anchor](#local)')).ok,true));
+test('matching root manifest and skill paths pass',()=>{const e=JSON.parse(base.get('marketplace-entry.json'));assert.equal(validateFiles(base,{marketplace:{plugins:[e]},repositoryPaths:new Set(e.skills)}).ok,true);});

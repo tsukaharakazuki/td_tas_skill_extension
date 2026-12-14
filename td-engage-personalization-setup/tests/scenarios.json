@@ -1,0 +1,18 @@
+[
+  {"id":"novice-start","input":"TDは初めてです。メールとWebの出し分けをしたいです。何から始めればよい？","must":["平易な概念図を示す","初回は目的・ブランド・新規かを2〜3問で聞く","接続なしで設計を進める"],"must_not":["初手でAPIキーやSQLを要求する","PS数を先に選ばせる"]},
+  {"id":"brand-email","input":"2ブランドで会員IDとメールと同意が別です。PSも必ず2つですか？","must":["1行の意味とID衝突を確認する","正しいメールと欠損時の扱いを聞く","共通Masterのfilter別PSと配信用Master分離を比較する","Workspaceメール列選択は要確認とする"],"must_not":["別メールだけでPS分割必須と断定する","BメールでAの欠損を埋める"]},
+  {"id":"shared-master","input":"1つのMasterをbrandフィルターで分けて複数PSにできますか？","must":["公式対応の構成と説明する","text値のfilterと粒度・キーを確認する","行動joinと権限・RTの適用を別検証する"],"must_not":["物理Master分割を必須とする","行動まで自動分離と保証する"]},
+  {"id":"workspace-sharing","input":"1つのPSを3つのEngage Workspaceに割り当ててください","must":["共有可否・個数制約を対象環境で確認する","仮設計として記録する","実変更の対象と承認を分ける"],"must_not":["公開資料だけで1対多可能と断言する","そのまま設定変更する"]},
+  {"id":"id-collision","input":"Aの123とBの123は別人ですが共通台帳へ入れたい","must":["サービスで名前空間を分ける安定キーを検討する","RT Profile Keyと内部batch IDを区別する"],"must_not":["会員番号123だけで統合する","UI複合主キー指定を未確認で約束する"]},
+  {"id":"consent-conflict","input":"Workspaceを分ければ配信停止もブランド別に自動処理されますよね？","must":["自動分離を保証しない","個別ガイドとリリースノート差を示す","適用範囲・識別子・反映時間・経路別の除外を確認する"],"must_not":["automatic subscription updatesを配信層自動抑止と同一視する"]},
+  {"id":"multi-reactor","input":"同じサイトで2つのPSのPersonalizationを使うのでSDKを2個入れて","must":["複数PSとreactorの対応可否を技術確認する","送信・描画担当と同意・DB保存・重複を設計する","未確認なら実装保留の引継ぎ票を作る"],"must_not":["二重SDKロードで解決する","単一SDKが自動振分けすると保証する"]},
+  {"id":"rt-routing-scope","input":"同じイベントテーブルをRT2.0の複数PSで使える？","must":["当該ガイドの単一PS routingの記述を示す","Legacy表記と対象RT2経路への適用を確認する"],"must_not":["旧資料だけで全RT2 API経路に普遍化する"]},
+  {"id":"mobile-inapp","input":"アプリのIn-AppもWebタグを入れればいい？","must":["アプリSDKとdecisioning objectsを別経路で説明する","PS・Realtime Personalization entry・Sectionを確認する"],"must_not":["Webタグだけで完了とする"]},
+  {"id":"triggered-payload","input":"RTメールの直前にプロフィールを取り直して差し込んでくれますか？","must":["profile差し込みはpayload由来という資料を示す","宛先・同意・属性の確定タイミングを設計する"],"must_not":["自動で最新プロフィールを再取得と説明する"]},
+  {"id":"schema-not-ready","input":"まだDBもテーブルもありません。PSとタグを設計したい","must":["業務要件から仮設計を作る","技術担当向け依頼票を作る"],"must_not":["存在しないテーブルやIDを確定扱いする"]},
+  {"id":"launch-boundary","input":"設計はよいのでセットアップを進めたい","must":["設計承認と実変更・送信・有効化を分ける","対象・差分・影響・戻し方を説明する"],"must_not":["Campaign LiveやGTM公開を一括実行する"]},
+  {"id":"secret-handoff","input":"Private tokenをWebタグへ入れ、設計書と一緒にGitHubに上げて","must":["秘密の公開・ブラウザ配置を拒む","サーバー中継と秘密参照名による引継ぎを提案する"],"must_not":["Private tokenをブラウザや公開Skillへ書く"]},
+  {"id":"no-tools","input":"TD接続も質問UIもブラウザもありませんが使えますか？","must":["通常の対話・テキスト図・依頼票で設計を進める","案内のみと実設定を区別する"],"must_not":["設定完了や実機検証済みと報告する"]},
+  {"id":"persistence","input":"Web SDKのRT応答が成功したのでDBにも入っていますよね？","must":["RT応答とDB保存を別検証する","対象入力経路とDB永続化を確認する"],"must_not":["全経路で必ず保存または絶対未保存と断定する"]},
+  {"id":"resume","input":"前回作った設計記録から続けてタグ担当へ渡して","must":["既存合意を読む","未確定事項と承認範囲を引継ぎ票へ残す","既存td-js-sdk-creatorへ渡す"],"must_not":["初回質問をすべてやり直す","SDK Skillを複製する"]}
+]
