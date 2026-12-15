@@ -5,7 +5,7 @@
 ## 何を支援するか
 
 - **MasterTableは一意のIDとPSフィルター用カラムだけ**にし、対象顧客の基準を決める設計。
-- **メールアドレス・同意・会員属性などは、別の属性テーブルをPSのアトリビュートとして登録**する構成。
+- **メールアドレス・電話番号・同意・会員属性などは、別の属性テーブルをPSのアトリビュートとして登録**する構成と、[具体的な登録手順](references/contact-attributes.md)。
 - PSを1つにするか複数にするか、共通MasterTableをフィルターで分けるか、サービス別MasterTableにするかの比較。
 - Engage WorkspaceとPSの割当、配信方式ごとの最終宛先・配信停止の確認。
 - Personalization Studioで必要なbatch PS、RT 2.0、Web SDKの関係。

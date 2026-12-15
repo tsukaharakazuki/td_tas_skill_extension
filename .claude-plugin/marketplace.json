@@ -5,7 +5,7 @@
     "email": "kazuki.tsukahara@treasuredata.com"
   },
   "metadata": {
-    "version": "1.21.1",
+    "version": "1.21.2",
     "description": "Treasure Data skill extensions — tdx CLI connection, read-only connection, Excel, Engage, workflow, recommendation, datafeed, cart-abandonment, CRM PDCA automation, ad acquisition/purchase analytics, unified TD SQL/Workflow reference, US→Tokyo table migration builder, CJO journey + Engage Studio setup, Engage Studio delivery analytics, PBP (Policies and Permissions) design builder, column-level access control, marketer-first Engage/Personalization setup with TD SDK handoff, and native ID Unification setup with Excel and HTML lineage"
   },
   "plugins": [
@@ -200,7 +200,7 @@
     },
     {
       "name": "td-engage-personalization-setup",
-      "description": "Japanese marketer onboarding for Engage Studio and Personalization Studio. Recommend a minimal MasterTable with unique ID and filter columns, register email and customer data as Parent Segment Attributes, and compare brand workspace, identity, consent, permissions and RT 2.0 architecture; guide approved setup and hand off to the existing TD SDK creator. Includes both setup and SDK skills, with no automatic activation or campaign launch.",
+      "description": "Japanese marketer onboarding for Engage Studio and Personalization Studio. Recommend a minimal MasterTable with unique ID and filter columns, register email addresses, phone numbers and customer data as Parent Segment Attributes, and compare brand workspace, identity, consent, permissions and RT 2.0 architecture; guide approved setup and hand off to the existing TD SDK creator. Includes both setup and SDK skills, with no automatic activation or campaign launch.",
       "source": "./",
       "strict": false,
       "skills": [

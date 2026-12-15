@@ -33,11 +33,11 @@ PSのブランド別メールアトリビュート → 方式別の宛先map →
 
 別のアトリビュート用テーブルの説明例：
 
-| service_profile_key（結合用） | person_id | service_member_id | email_address | email_consent |
-|---|---|---|---|---|
-| A_123 | person_x | 123 | Aの登録メール | Aの同意 |
-| B_987 | person_x | 987 | Bの登録メール | Bの同意 |
-| B_123 | person_y | 123 | Bの登録メール | Bの同意 |
+| service_profile_key（結合用） | person_id | service_member_id | email_address | phone_number | email_consent |
+|---|---|---|---|---|---|
+| A_123 | person_x | 123 | Aの登録メール | Aの登録電話番号 | Aの同意 |
+| B_987 | person_x | 987 | Bの登録メール | Bの登録電話番号 | Bの同意 |
+| B_123 | person_y | 123 | Bの登録メール | Bの登録電話番号 | Bの同意 |
 
 上表はMasterTableではない。必要に応じてブランド別の物理テーブルや、データ担当がサービス範囲を保証した結合用テーブルを用意する。1つの共通元テーブルを利用できるかは構成に応じ確認し、未検証の結合filter機能をUIへ仮定しない。
 
@@ -54,6 +54,8 @@ PS設定では次を対応表にする。
 | 更新 | 正とする元データ、最新値の選択、refresh・解除の反映時間 |
 
 属性を結合するためにID列を属性側へ持つことと、メール等をMasterTableへ持つことは別。service_member_idを一意キーに選んだ場合は、そのID自体をMasterTableのキーに使ってよい。
+
+メールアドレス・電話番号はPSのアトリビュートとして登録し、[連絡先登録手順](contact-attributes.md)でID結合・Columns／Name・マスク済み値・欠損・型まで確認する。電話番号は先頭0や国番号を保持できる文字列で扱う。属性登録とメール／SMS／電話の利用同意・配信有効化は別である。
 
 ## 4. キーを混同しない
 

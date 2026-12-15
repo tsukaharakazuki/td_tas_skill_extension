@@ -1,6 +1,6 @@
 ---
 name: td-engage-personalization-setup
-description: Use when a company starting Treasure Data needs Engage Studio or Personalization Studio setup guidance, Parent Segment and MasterTable architecture, brand or service workspace design, service-specific member IDs and email addresses, consent boundaries, RT 2.0 prerequisites, or a TD website tag handoff. Trigger on Engage初期設定, Personalization導入, ペアレントセグメント設計, PSを何個作る, ブランド別メール, ワークスペース設計, td-engage-personalization-setup, and nontechnical marketer onboarding. Recommend a minimal MasterTable with a unique ID and filter columns, configure email and other customer data as Parent Segment Attributes, compare architectures, guide approved setup, and hand the agreed design to the existing td-js-sdk-creator without launching campaigns.
+description: Use when a company starting Treasure Data needs Engage Studio or Personalization Studio setup guidance, Parent Segment and MasterTable architecture, brand or service workspace design, service-specific member IDs and email addresses, consent boundaries, RT 2.0 prerequisites, or a TD website tag handoff. Trigger on Engage初期設定, Personalization導入, ペアレントセグメント設計, PSを何個作る, ブランド別メール, ワークスペース設計, td-engage-personalization-setup, and nontechnical marketer onboarding. Recommend a minimal MasterTable with a unique ID and filter columns, configure email addresses, phone numbers and other customer data as Parent Segment Attributes, compare architectures, guide approved setup, and hand the agreed design to the existing td-js-sdk-creator without launching campaigns.
 ---
 
 # Engage／Personalization 初期設計・セットアップ
@@ -12,7 +12,7 @@ TDに不慣れなマーケターと、対象顧客・アトリビュート・配
 - 設計相談・資料作成を既定とし、接続なしでも進める。設定済み／実機検証済みと誤認させない。
 - 根拠は [sources.md](references/sources.md)。回答を **公式仕様／設計推奨／対象環境で要確認** に分ける。世代差・文書間の不一致は保留する。
 - **MasterTableは略さずに表記する**。説明の標準は **MasterTable＝一意のID＋PSフィルターに使用するカラムのみ** とする。TDのシステム列は別扱いとし、これは製品の列制約ではなく分かりやすさのための設計推奨と明記する。
-- **メールアドレス・同意情報・その他の顧客属性はアトリビュートとして設定する**。別のアトリビュート用テーブルを用意し、共通のキーで結合してPSのAttributesへ登録する。行動履歴はBehaviorとして別に扱う。
+- **メールアドレス・電話番号をPSのアトリビュートへ登録する**ところまで支援する。[連絡先登録手順](references/contact-attributes.md)を読み、取得元・結合キー・Columns／Name・マスク済み確認結果を記録する。メールアドレス・同意情報・その他の顧客属性はアトリビュートとして設定する。別のアトリビュート用テーブルを用意し、共通のキーで結合してPSのAttributesへ登録する。行動履歴はBehaviorとして別に扱う。
 - 同じPSの複数Engage Workspace共有、Workspace別宛先選択、配信停止の適用範囲は [確認ゲート](references/engage-setup.md)。できる／できないを推測しない。
 - フィルター、PS分割、Workspace分割だけで権限・同意・配信停止が完全分離すると説明しない。ブランド別アトリビュートから最終宛先までの実マッピングを確認する。
 - 本番送信、Campaign Launch、Journey再開、Workflow実行、RT有効化、GTM公開、既存設定削除は自動実行しない。設計承認と変更承認は別。[安全・受入条件](references/safety-and-acceptance.md)を守る。
@@ -37,7 +37,7 @@ TDに不慣れなマーケターと、対象顧客・アトリビュート・配
 
 ```text
 MasterTable（一意ID＋対象を分けるフィルター列） ─┐
-アトリビュート用テーブル（メール・同意・会員属性）├→ Parent Segment
+アトリビュート用テーブル（メール・電話番号・同意等）├→ Parent Segment
 行動テーブル（閲覧・購入の履歴）              ─┘       ├ Engage Studio
                                                     └ RT＋Personalization Studio
 ```
@@ -86,7 +86,7 @@ PSごとにbatchアトリビュート、RTへ取り込む項目、RT属性、sti
 
 1. 構成図と、MasterTable最小列／アトリビュート定義／行動の対応表を示し、設計を確認してもらう。
 2. 設定チェックリストへ担当・確認証跡・状態を付ける。
-3. UI優先で、MasterTableとフィルター→アトリビュート用テーブルの結合・登録→行動→配信／RTの順に案内する。キーの事前確認はPS作成より先に行う。
+3. UI優先で、MasterTableとフィルター→属性テーブルの結合→メールアドレス・電話番号・同意項目をAttributesへ登録→行動→配信／RTの順に案内する。キーの事前確認はPS作成より先に行う。
 4. 1工程ずつ「目的／操作／担当／確認結果」を説明する。現行資料とUIが違えば止める。
 5. 読取専用で現状確認する。tdx利用時は `tdx-basic`、PSは `parent-segment`、Engageは `engage` 相当の導入済みSkillを読む。未導入ならUI・依頼票へ切り替え、架空のコマンド／APIを作らない。
 6. 実変更は対象・差分・影響・戻し方を説明して明示承認を得る。対応するvalidate／dry-runを先に行い、非対応の操作には架空のdry-runを付けない。

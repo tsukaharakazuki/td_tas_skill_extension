@@ -31,4 +31,5 @@ test('missing source fails',()=>rejects(altered('references/sources.md',x=>x.rep
 test('external links and anchors are not treated as local files',()=>assert.equal(validateFiles(altered('NOTICE.md',x=>x+'\n[web](https://example.invalid/a) [anchor](#local)')).ok,true));
 test('minimal MasterTable recommendation cannot disappear',()=>rejects(altered('SKILL.md',x=>x.replace('一意のID＋PSフィルターに使用するカラムのみ','')),/Missing guard/));
 test('abbreviated MasterTable terminology fails',()=>rejects(altered('README.md',x=>x+'\n共通'+'Master'+'を使う'),/Abbreviated MasterTable/));
+test('contact attribute registration guide cannot be omitted',()=>rejects(altered('references/contact-attributes.md',x=>x.replace('メールアドレス・電話番号を登録する','')),/Missing guard/));
 test('matching root manifest and skill paths pass',()=>{const e=JSON.parse(base.get('marketplace-entry.json'));assert.equal(validateFiles(base,{marketplace:{plugins:[e]},repositoryPaths:new Set(e.skills)}).ok,true);});

@@ -1,6 +1,6 @@
 {
   "name": "td-engage-personalization-setup",
-  "description": "Japanese marketer onboarding for Engage Studio and Personalization Studio. Recommend a minimal MasterTable with unique ID and filter columns, register email and customer data as Parent Segment Attributes, and compare brand workspace, identity, consent, permissions and RT 2.0 architecture; guide approved setup and hand off to the existing TD SDK creator. Includes both setup and SDK skills, with no automatic activation or campaign launch.",
+  "description": "Japanese marketer onboarding for Engage Studio and Personalization Studio. Recommend a minimal MasterTable with unique ID and filter columns, register email addresses, phone numbers and customer data as Parent Segment Attributes, and compare brand workspace, identity, consent, permissions and RT 2.0 architecture; guide approved setup and hand off to the existing TD SDK creator. Includes both setup and SDK skills, with no automatic activation or campaign launch.",
   "source": "./",
   "strict": false,
   "skills": [
