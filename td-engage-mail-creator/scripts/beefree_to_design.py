@@ -21,6 +21,8 @@ class ConversionError(ValueError):
 
 PREFIX = "mailup-bee-newsletter-modules-"
 UNSUB_RE = re.compile(r"配信停止|配信解除|unsubscribe|opt-?out", re.I)
+# 配信停止 URL として引き継げない値（サンプル・未入力・http(s) と差し込み以外）
+SAMPLE_URL_RE = re.compile(r"^https?://(?:www\.)?example\.(?:com|org|net|invalid)\b|^https?://$", re.I)
 VOID = {"area", "base", "br", "col", "embed", "hr", "img", "input", "link", "meta", "param", "source", "track", "wbr"}
 PARAGRAPHS = {"p", "div", "h1", "h2", "h3", "h4", "h5", "h6", "li"}
 LIQUID = re.compile(r"{{[\s\S]*?}}|{%[\s\S]*?%}")
@@ -393,6 +395,8 @@ class Converter:
         base_color = color_of(style.get("color"))
         if base_color:
             self.text_colors.append(base_color)
+        # 背景色: モジュール自身 → 行・列の順に、最初に色があるもの（Beefree の色付きの帯を落とさない）
+        bg = color_of(style.get("background-color")) or color_of(row_bg)
         info = probe(source)
         if not paras and not info.visible:
             self.note(label, "空の文章を省きました")
@@ -420,10 +424,12 @@ class Converter:
         colors = {s["color"] for _, s in runs if s["color"]}
         if sizes and min(sizes) >= 18 and len(text) <= 60 and not info.links:
             self.add(label, {"type": "heading", "text": paras_to_markdown(paras), "level": "2", "align": align,
-                             "color": next(iter(colors)) if len(colors) == 1 else base_color}, "大きい文字を見出しに近似変換")
+                             "color": next(iter(colors)) if len(colors) == 1 else base_color, "bg": bg},
+                     "大きい文字を見出しに近似変換" + (f"（背景色 {bg}）" if bg else ""))
         else:
-            self.add(label, {"type": "text", "text": paras_to_markdown(paras), "align": align, "color": base_color},
-                     "部分的な色・サイズと細かな装飾は標準に近似")
+            note = "部分的な色・サイズと細かな装飾は標準に近似"
+            self.add(label, {"type": "text", "text": paras_to_markdown(paras), "align": align, "color": base_color, "bg": bg},
+                     (f"背景色 {bg}／" if bg else "") + note)
         losses = []
         if colors - {base_color}:
             losses.append("部分的な文字色 " + ", ".join(sorted(colors - {base_color})))
@@ -438,19 +444,26 @@ class Converter:
     def footer(self, label, paras, unsub, align, row_bg, base_color):
         index = paras.index(unsub)
         first = next(i for i, (_, s) in enumerate(unsub) if s["href"] is not None)
-        href = unsub[first][1]["href"]
+        raw_href = unsub[first][1]["href"]
+        href = raw_href.strip()
         end = first
-        while end < len(unsub) and unsub[end][1]["href"] == href:
+        while end < len(unsub) and unsub[end][1]["href"] == raw_href:
             end += 1
         before = runs_to_markdown(unsub[:first]).split("\n")
         text = [paras_to_markdown(paras[:index]), "\n".join(before[:-1]).strip()]
         company = [runs_to_markdown(unsub[end:]), paras_to_markdown(paras[index + 1:])]
+        # 元テンプレートで実際に使われていた URL はそのまま引き継ぐ。サンプル・不正な形のときだけ警告する
+        note = "配信停止リンクをフッターに近似変換。後続の文・別リンクも保持"
+        if SAMPLE_URL_RE.search(href) or not re.match(r"^(https?://|\{\{|\{%)", href):
+            self.warn(label + f": 配信停止の URL がサンプルか不正な形です（{href}）。正しい URL に直してください")
+        else:
+            note += "（元テンプレートの配信停止 URL を引き継ぎ）"
         self.add(label, {"type": "footer", "text": "\n\n".join(filter(None, text)),
                          "unsubscribeText": before[-1].strip(), "unsubscribeLabel": "".join(t for t, _ in unsub[first:end]),
                          "unsubscribeUrl": href, "company": "\n".join(filter(None, company)),
                          "align": align, "bg": color_of(row_bg), "color": base_color},
-                 "配信停止リンクをフッターに近似変換。後続の文・別リンクも保持")
-        self.warn(label + ": フッターの配置・文字装飾を近似しました。配信停止リンクを確認してください。")
+                 note)
+        self.warn(label + ": フッターの配置・文字装飾を近似しました。")
 
     def module(self, label, module, grid=12, row_bg=""):
         before = len(self.blocks)
@@ -558,6 +571,9 @@ class Converter:
         columns = row.get("columns") or []
         label = f"行{index + 1}"
         row_bg = nested(nested(row, "content"), "style").get("background-color")
+        if not color_of(row_bg):
+            # 行の全幅の背景（container）だけに色がある場合も、帯として引き継ぐ
+            row_bg = nested(nested(row, "container"), "style").get("background-color") or row_bg
         if not columns:
             self.note(label, "列のない行を省きました")
             return
@@ -580,6 +596,8 @@ class Converter:
             self.warn(label + f": {len(columns)} 列の行を列順に縦に並べ直しました。背景・列幅・装飾は近似です。")
         for ci, column in enumerate(columns):
             modules = column.get("modules") or []
+            # 行の背景が無いときは列の背景色を使う（列ごとの色を落とさない）
+            col_bg = nested(column, "style").get("background-color")
             if not modules:
                 self.note(label + f"-列{ci + 1}", "空の列と装飾を省きました")
             for mi, module in enumerate(modules):
@@ -594,7 +612,8 @@ class Converter:
                                    "href": href, "align": "left", "bg": "", "color": ""}, "ロゴをヘッダーに近似変換。横並びは縦並び")
                     self.usable_modules += 1
                 else:
-                    self.module(lab, module, column.get("grid-columns", 12) if len(columns) > 1 else 12, row_bg)
+                    self.module(lab, module, column.get("grid-columns", 12) if len(columns) > 1 else 12,
+                                color_of(row_bg) or color_of(col_bg))
 
 
 def _convert_rows(bj):

@@ -112,13 +112,29 @@ python3 -I "$SKILL_DIR/scripts/extract_email.py" extract "$CASE_DIR/source/respo
 
 ### 実際の移行で確認された挙動（デモ1件、2026-12-02）
 
-登録後に再取得して比較した結果。
+登録後に再取得して比較した結果。**2026年12月のリリースでHTMLエディタのサニタイズは停止したため、下の「除去されたもの」「補完されたもの」は今は起きない想定**（`<style>`・`@media`・コメントは残る。HTMLとCSSの分離、一部のタグ名の変更はありうる）。登録後の`compare`で実際の差を確かめる。
 
 - **維持されたもの**: 本文テキスト、リンク（17件）、画像（9件、src・alt・width・height）、件名、preheader、TXT、変数定義。
 - **除去されたもの**: `<style>`ブロック（1件→0件）、HTMLコメント（Outlookの条件分岐コメントを含む23件→0件）。
 - **補完されたもの**: `tbody`（17→63）。
 - **残ったもの**: モバイルメニュー用の`<input type="checkbox">`。「HTMLエディタの保存で除去される」とは言えない。
 - **未確認**: styleブロックの内容がインライン化されたか。
+
+### サニタイズで消えたスマホ用 CSS を戻す（2026-12-16）
+
+2026-12 のリリースより前に登録・コピーしたテンプレートでは、Beefree の `<style>`（`@media (max-width:520px)` の `.row-content{width:100%}`・`.stack .column` の縦積み・`mobile_hide` / `desktop_hide`・行ごとのスマホ用の文字サイズや余白）が欠落している場合がある。class（`row-content`・`row-4` など）だけが残ると、スマホでも帯の固定幅・列の横並び・PC 用の文字サイズが適用され、背景や折り返しが崩れる。すべての旧テンプレートが該当するわけではないため、以下のチェックで確認してから修復する。
+
+- 検出: エディタ・plan（`beefree-mobile-css` の要修正）、`check_email.py`、`reuse` の警告。
+- 直し方: 元の Beefree テンプレート（`editorType: beefree`）を `template show --full --json` で取得し、その `<style>` を戻す。チャットで帯の幅や文字サイズを 1 か所ずつ直さない。
+
+```bash
+python3 -I "$SKILL_DIR/scripts/restore_beefree_css.py" "<直す HTML>" --check
+python3 -I "$SKILL_DIR/scripts/restore_beefree_css.py" "<直す HTML>" --from "$CASE_DIR/source/<元の Beefree>.json" --output "<直す HTML>"
+```
+
+- HTML 型の下書きなら `<直す HTML>` は `mail-edit/<下書き名>/work/<名前>.html`（経路Aは `draft/email.html`）。直したら `editor --draft` で作り直す。`--output` に同じパスを渡したときだけ上書きする。
+- 元の Beefree が見つからないときだけ `--generic`（Beefree 共通の指定だけ。行ごとの文字サイズ・余白は戻らないので、テスト送信で確かめる）。
+- 出力の `warnings` に「元の CSS が指す class の一部が無い」と出たら、行を足した・消した後の HTML。該当の行の見た目を確かめる。
 
 したがって、Outlook向けの装飾とモバイルメニューの動作は、登録後に**別途確認が必要**。HTMLの表示再現とHTMLエディタでの編集可能性も別々に確認する。
 

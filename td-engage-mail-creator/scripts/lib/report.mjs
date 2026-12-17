@@ -34,7 +34,7 @@ export function planMarkdown(plan) {
     `| 判定 | ${DECISION[plan.decision] || plan.decision} |`,
     `| 件名 | ${d.subject.changed ? `${full(d.subject.before)} → ${full(d.subject.after)}` : `変更なし（${full(d.subject.after)}）`} |`,
     `| プレヘッダー | ${d.preheader.changed ? `${full(d.preheader.before)} → ${full(d.preheader.after)}` : '変更なし'} |`,
-    `| HTML | ${yesNo(d.html.changed)}（${d.html.beforeBytes} → ${d.html.afterBytes} バイト） |`,
+    `| HTML | ${yesNo(d.html.changed)}（${d.html.beforeBytes} → ${d.html.afterBytes} バイト）${plan.rendererUpgraded ? '。スキルの更新で、スマホ表示の対策（<head> の CSS など）を入れた HTML に作り直しました（文面は変えていません）' : ''} |`,
     `| テキスト版 | ${yesNo(d.plaintext.changed)} |`,
     `| リンク | 追加 ${d.links.added.length} 件・削除 ${d.links.removed.length} 件 |`,
     `| 画像 | 追加 ${d.images.added.length} 件・削除 ${d.images.removed.length} 件 |`,

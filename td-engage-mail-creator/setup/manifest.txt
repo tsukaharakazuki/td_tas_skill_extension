@@ -20,8 +20,10 @@ scripts/check_image.py
 scripts/new_case.py
 scripts/setup_workspace.py
 scripts/beefree_to_design.py
+scripts/restore_beefree_css.py
 scripts/me.mjs
 scripts/lib/blocks.mjs
+scripts/lib/blocks-v1.mjs
 scripts/lib/checks.mjs
 scripts/lib/coverage.mjs
 scripts/lib/design.mjs
@@ -42,6 +44,8 @@ templates/email.txt
 tests/test_tools.py
 tests/test_beefree_to_design.py
 tests/editor/blocks.test.mjs
+tests/editor/engage-fixes.test.mjs
+tests/editor/preview-edit.test.mjs
 tests/editor/blockize.test.mjs
 tests/editor/flow.test.mjs
 tests/editor/units.test.mjs

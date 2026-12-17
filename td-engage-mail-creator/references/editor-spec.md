@@ -29,7 +29,8 @@ mail-edit/<下書き名>/
 ## ブロック型
 
 - HTML とテキスト版は、design.json から `scripts/lib/blocks.mjs` で作る。エディタ（ブラウザ）も同じファイルを埋め込んで使うので、画面のプレビューと送る HTML は同じ関数から出る。
-- 取り込み（import）では、保存ファイルの設計データから Node 側で HTML とテキスト版を作り直し、保存ファイルの本文と一致しなければ断る（エディタの版違い・手での書き換えを検出）。
+- 取り込み（import）では、保存ファイルの設計データから Node 側で HTML とテキスト版を作り直し、保存ファイルの本文と一致しなければ断る。例外は既知の旧レンダラー（`blocks-v1.mjs`）の出力と厳密に一致する旧保存ファイルだけで、その場合は現行版で作り直す。表示文だけの一致ではリンク先・画像・色・余白の変更を見逃すため、移行の根拠にしない。
+- `rendered.json` に描画の版（`renderer`）と設計データのハッシュ（`designSha`）を保存する。旧下書きの自動更新は、`work/` のハッシュが記録と一致し、設計データが未変更と確認できた場合だけ。更新前のファイルは `history/` に退避する。未知の版は自動で移行しない。
 - plan では、work/ が design.json から作ったものと一致するか（AI が design.json を直した後に `editor` を忘れていないか）と、設計データのチェック（URL 未入力など）を確かめる。
 - Engage は保存時に HTML を整える。ブロック型では保存後の HTML を下書きに取り込まず、design.json から作った内容を下書きのまま残し、「送った時点の下書きのハッシュ（localSha）」を Engage の版に対応づける。次の plan はこのハッシュと比べて変更の有無を決める。
 - open は、Engage の本文のハッシュが design-remote.json の記録と一致したときだけブロック型で開く。画面などで直された後は HTML 型で開く。
@@ -51,6 +52,7 @@ mail-edit/<下書き名>/
 ## 残っているリスク
 
 - plan・push の直前に Engage の状態を照合してから `tdx engage template push` を実行するまでの数秒の間に、別の人が画面で保存すると、その保存を上書きする。tdx と Engage API に「この版のときだけ更新する」指定が見当たらないため、この隙は無くせない。push の後に保存後の本文を取得し直して照合するので、送った内容と違えば `pushed-unverified` / `pushed-modified` で気づける。
+- 途中の保存は「下書き保存」（コピーしてチャットに貼る → AI が import だけする）で行う。下書きごとのエディタ ID（`draft.json` の `editorId`、`E-` ＋ 6 文字）で、別のチャットから `find --id` で呼び出せる。保存ファイルに `editorId` と `intent`（`save` / `push`）が入り、`editorId` が下書きと違えば import は止まる。`intent` は承認ではない。
 - エディタの画面が sandbox で localStorage を使えないと、自動保存ができない。チャットに貼って送る（または保存ファイルを作る）前に画面を離れると編集は消える（画面に注意を出す）。
 
 ## tdx の挙動（2026-12-03、tdx 2026.9.3 で確認）
@@ -65,7 +67,8 @@ mail-edit/<下書き名>/
 ## Engage 側の事実（共通ヘッダー・フッター反映スキルの検証より）
 
 - HTML エディタ版の保存時の整え方は時期によって違う。
-  - 2026-12-06 の実 Engage への push では、HTML コメント・data-*・head の style の削除、tbody の補完などが起き、`pushed-modified` になった。push 後に保存された本文が違えば `pushed-modified` として、HTML 型の下書きは保存後の内容に置き換える（ブロック型は上記のとおり置き換えない）。
+  - 2026-12 のリリース以降（December 2026 Release Note）は、インポート・プレビュー・編集・保存のときに HTML をサニタイズしない。`@media`・class 指定・`<style>` は残る。HTML と CSS の分離・一部のタグ名の変更は起こりうる。配信前にテスト送信で確かめる。
+  - 2026-12-06 の実 Engage への push では、HTML コメント・data-*・head の style の削除、tbody の補完などが起き、`pushed-modified` になった（サニタイズ停止前の結果）。push 後に保存された本文が違えば `pushed-modified` として、HTML 型の下書きは保存後の内容に置き換える（ブロック型は上記のとおり置き換えない）。
   - 2026-12-08 の検証（検証用ワークスペースで `tdx engage template create`、保存後に削除。画面の Import・Generate Preview・保存は未確認）では、HTML コメント・`<script>`・`<iframe>`・`onclick`・`javascript:` リンク・data-*・head の style がすべて残り、保存後の本文は送った内容と一致した。
   - そのため、保存で必ず整えられる前提では確認しない。送った内容と保存後の本文を毎回比べる。
 - キャンペーンは作成時にテンプレートの本文を写す。テンプレートを直しても既存のキャンペーンには反映されない。
@@ -74,7 +77,7 @@ mail-edit/<下書き名>/
 
 - AI Studio の閲覧画面: ダウンロードは不可、コピーは可（上記）。依頼文つきのコピーを貼って送るだけで、import → plan まで進む。
 - AI Studio のサンドボックスで `tdx engage template push` が動く（新規作成・更新・rollback）。
-- 実 Engage への push（手元の tdx と AI Studio の両方）: ブロック型の HTML は手を加えられずに保存され（`pushed`）、HTML 型は整えられて `pushed-modified` になった。rollback で本文と design.json が戻る。
+- 実 Engage への push（手元の tdx と AI Studio の両方）: ブロック型の HTML は手を加えられずに保存され（`pushed`）、HTML 型は整えられて `pushed-modified` になった（サニタイズ停止前の結果）。rollback で本文と design.json が戻る。
 
 ## 未確認
 

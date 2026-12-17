@@ -52,7 +52,8 @@ variables:
 - UTF-8とviewportを宣言する。重要情報を画像だけに埋め込まない。画像にはサイズとaltを指定する。
 - 相対URL、ローカルファイル、data URI、JavaScript、iframe、フォーム、外部JS/CSSは使わない。
 - 画像は、承認済みのURL、または[DAM画像](dam-images.md)の手順でアップロードして取得したURLを使う。DAMの一覧は読み取りで絞り込む。移動・削除・上書き（`replace`）はしない。
-- HTMLエディタのインポートは、コメント・非標準タグ・スクリプトを除去するとされる。ただし実際には、Beefree由来のモバイルメニュー用`<input>`は残った（確認済み）。`check_email.py`はこれをエラーにする。除去はメールの内容・見た目を変えるため、承認を得て行う。
+- [2026年12月のリリース](https://docs.treasure.ai/release-notes/2026/december-2026-release-note)以降、HTMLエディタはインポート・プレビュー・編集・保存のときにHTMLをサニタイズしない（`<style>`・`@media`・class指定・コメント・`data-*`は残る）。インポート時にHTMLとCSSが分けられることと、一部のタグ名が変わることはある。配信前に利用者がテスト送信で表示を確かめる（このSkillから送信は行わない）。
+- Beefree由来のモバイルメニュー用`<input>`などは残る。`check_email.py`はこれをエラーにする。除去はメールの内容・見た目を変えるため、承認を得て行う。
 - 流用元のロゴ・文字色・CTA・フッターなど、維持する要素をレビューで明記する。Webページとしての見栄えよりメールクライアントでの互換性を優先する。
 
 ## TXT・リンク・配信停止
@@ -60,7 +61,8 @@ variables:
 - 件名・CTA・日時・価格・特典条件・注意書き・発行元・配信停止をHTMLと対応させる。
 - リンクはラベルと実URLをセットで記載する。`&amp;`などのHTMLエンティティは、TXTの文脈に応じて適切に復元する。HTML全体をunescapeしない。
 - UTMは既存の設定を維持するのが既定。追加する場合は、source/medium/campaignと、キャンペーン側の自動付与の有無を確認する。同じリンクへの二重付与を避ける。
-- **配信停止タグ名に万能の既定値はない。** 元メールの機能するリンク、対象環境の公式設定、またはConsoleの「Unsubscribe Link / Unsubscribe Email」ブロックで確定する。推測したLiquidタグで代用しない。
+- **転用元テンプレートに入っている実URLの配信停止リンクは、有効なものとしてそのまま使う。** 毎回の確認・アラートは不要。
+- **配信停止タグ名に万能の既定値はない。** 新規で入れるときは、元メールの機能するリンク、対象環境の公式設定、またはConsoleの「Unsubscribe Link / Unsubscribe Email」ブロックで確定する。推測したLiquidタグで代用しない。
 - 元テンプレートの配信停止がサンプルURL（`example.com`など）の場合、それを**機能する配信停止として扱わない**。
 - 配信停止にUTMを付けない。既存のトークン付きURLを別workspaceへ無条件に流用しない。
 - TXT全文を利用者に提示する。画像の中身を読み取れなければ、不足として確認を依頼する。
@@ -72,15 +74,15 @@ python3 -I "$SKILL_DIR/scripts/check_email.py" "$CASE_DIR/draft/email.html" \
   --subject-file "$CASE_DIR/draft/subject.txt" \
   --plaintext "$CASE_DIR/draft/email.txt" \
   --preheader-file "$CASE_DIR/draft/preheader.txt" \
-  --variable first_name \
-  --unsubscribe-marker "$VERIFIED_UNSUBSCRIBE_MARKER"
+  --variable first_name
 ```
 
 - `--variable`には、**YAMLで実際に宣言した名前だけ**を繰り返し渡す。変数がなければ省く。
-- `--unsubscribe-marker`には、実環境で確認済みのタグまたはURLを渡す。確認できなければ省く（その場合はエラーになる）。
+- 配信停止は、HTML内の配信停止リンク（URL・リンクの文言・直前の文に「配信停止」などがあるもの）を自動で見つけ、出力の`unsubscribe_links`に出す。サンプル（`example.com`）・未入力（`https://`）は数えない。見つからないときだけエラーになる。
+- `--unsubscribe-marker`は、文言の無いリンクなどで自動で見つからないとき、または特定のURL・タグがHTMLとTXTの両方にあることを必ず確かめたいときだけ渡す。
 - preheaderを使わないなら`--preheader-file`を省く。
-- エラーは、未確定のプレースホルダー、危険・未対応のHTML、未宣言のprofile変数、空の件名・TXT、未確認または欠落した配信停止など。
-- 警告は、リンク集合の差、動的URL、画像のalt、Outlook条件コメント、styleブロック、残存する改行エスケープなど。差が意図的かを人が確認する。
+- エラーは、未確定のプレースホルダー、危険・未対応のHTML、未宣言のprofile変数、空の件名・TXT、欠落した配信停止など。
+- 警告は、リンク集合の差、TXTに無い配信停止URL、動的URL、画像のalt、残存する改行エスケープなど。差が意図的かを人が確認する。
 - これはサニタイザーではない。全CSSやHTML属性の安全性、完全なLiquid構文、到達性、実機の描画、法令適合は検証しない。
 - 終了コード0だけで登録可とはしない。YAMLは`tdx engage template validate`で別途確認する。
 - 未解決のエラーを残す場合は、[承認と登録](registration.md)の手順に従い、利用者が各項目を名指しで了承する。
@@ -102,5 +104,5 @@ python3 -I "$SKILL_DIR/scripts/check_email.py" "$CASE_DIR/draft/email.html" \
 
 経路Bの下書きにも、この文書の規則をそのまま適用する。
 - 差し込み: 使う属性を `work/<名前>.yaml` の `variables:` に宣言する（エディタの新規下書きは `variables: []` で作られる）。親セグメントと列の確認は上の「差し込み変数」の手順による。
-- 静的QA: `check_email.py` を承認の前に通す。件名・テキスト版・配信停止 URL（確認済みのもの）を渡す。手順は [エディタの手順 3](editor.md)。
+- 静的QA: `check_email.py` を承認の前に通す。件名・テキスト版を渡す（配信停止 URL はHTMLから自動で見つける）。手順は [エディタの手順 3](editor.md)。
 - 画像: 承認済みの URL か、[DAM画像](dam-images.md)の手順で得た URL だけを使う。エディタの画像ブロックでも同じ。

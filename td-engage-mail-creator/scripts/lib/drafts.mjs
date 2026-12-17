@@ -3,13 +3,13 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { ROOT, sha, stamp, slugOf, draftDir, readJson, writeJson, readWork, writeWork, createWork, baseShaOf } from './draft.mjs';
+import { ROOT, sha, stamp, slugOf, draftDir, readJson, writeJson, readWork, writeWork, createWork, baseShaOf, editorIdOf } from './draft.mjs';
 import { showTemplate, pullTemplate } from './tdx.mjs';
 import { buildEditor } from './editor.mjs';
 import { summarize } from './diff.mjs';
 import { contentSum } from './checks.mjs';
-import { defaultDesign, contentFromDesign, lintDesign } from './blocks.mjs';
-import { hasDesign, renderInto, renderedContent, assertDesign, syncFromDesign, syncProblem, remoteDesign, dropDesign, editState, readDesign } from './design.mjs';
+import { defaultDesign, contentFromDesign, lintDesign, RENDERER } from './blocks.mjs';
+import { hasDesign, renderInto, renderedContent, assertDesign, syncFromDesign, syncProblem, remoteDesign, dropDesign, editState, readDesign, legacyRenderMatches } from './design.mjs';
 import { checkCoverage, hasMissing } from './coverage.mjs';
 
 // HTML の変換待ち（pendingBlocks）の下書きはエディタを作らない。AI が design.json を書いて blockize するまで、HTML 型としても登録させない
@@ -17,6 +17,15 @@ const PENDING_HINT = 'この下書きは HTML の変換待ちです。AI が wor
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const STARTER = path.join(here, '..', '..', 'assets', 'starter.html');
+
+// 同じ下書きを開き直す・作り直すときも、エディタ ID と保存履歴は引き継ぐ。
+// lastImport は引き継がない（古い画面からの取り込みを同じ編集セッションとみなさないため）。
+const keepEditorHistory = (dir) => {
+  const file = path.join(dir, 'draft.json');
+  if (!fs.existsSync(file)) return {};
+  const { editorId, saves } = readJson(file);
+  return { ...(editorId ? { editorId } : {}), ...(Array.isArray(saves) ? { saves } : {}) };
+};
 
 function assertEditable(remote) {
   if (remote.editorType === 'beefree') {
@@ -85,8 +94,9 @@ export function openDraft(base, { workspace, name, force }) {
   } else {
     dropDesign(dir, path.join(dir, 'history', `${stamp()}-before-open-design`));
   }
-  writeJson(path.join(dir, 'draft.json'), { slug, workspace, templateName: name, mode: design ? 'blocks' : 'html', openedAt: new Date().toISOString(), remote: ref });
-  return { slug, dir, mode: design ? 'blocks' : 'html', editor: buildEditor(dir).path, notes };
+  writeJson(path.join(dir, 'draft.json'), { slug, workspace, templateName: name, mode: design ? 'blocks' : 'html', openedAt: new Date().toISOString(), remote: ref, ...keepEditorHistory(dir) });
+  const built = buildEditor(dir);
+  return { slug, dir, mode: design ? 'blocks' : 'html', editor: built.path, editorId: built.editorId, notes };
 }
 
 export function newDraft(base, { workspace, name, subject, htmlFile, mode, force }) {
@@ -99,14 +109,16 @@ export function newDraft(base, { workspace, name, subject, htmlFile, mode, force
   if (mode && !['blocks', 'html'].includes(mode)) throw new Error('--mode は blocks か html を指定してください。');
   const kind = htmlFile || mode === 'html' ? 'html' : 'blocks';
   const html = kind === 'html' ? fs.readFileSync(htmlFile || STARTER, 'utf8') : '';
+  const kept = keepEditorHistory(dir);
   const fresh = path.join(dir, `.work-${stamp()}`);
   createWork(fresh, { workspace, name, subject: subject || name, html, plaintext: '' });
   swapWork(dir, fresh, 'before-new');
   dropDesign(dir, null);
   fs.rmSync(path.join(dir, 'design-remote.json'), { force: true });
   if (kind === 'blocks') renderInto(dir, defaultDesign());
-  writeJson(path.join(dir, 'draft.json'), { slug, workspace, templateName: name, mode: kind, openedAt: new Date().toISOString(), remote: null });
-  return { slug, dir, mode: kind, editor: buildEditor(dir).path, notes: [] };
+  writeJson(path.join(dir, 'draft.json'), { slug, workspace, templateName: name, mode: kind, openedAt: new Date().toISOString(), remote: null, ...kept });
+  const built = buildEditor(dir);
+  return { slug, dir, mode: kind, editor: built.path, editorId: built.editorId, notes: [] };
 }
 
 // 判定と変換は固定のPythonスクリプトのみで行う（フィールド名の手書き推測をしない）。
@@ -194,14 +206,14 @@ export function reuseDraft(base, { workspace, name, source, mode, subject }) {
       source: { file: response, id: report.source_id, editorType: report.source_editor_type, report: 'work/draft-report.json', ...(blocks ? { conversion: 'conversion.json' } : {}) },
     });
     // 変換待ちはエディタを作らない（HTML 型のエディタを先に開かないため）。blockize で作る
-    if (!pending) buildEditor(staged);
+    const built = pending ? null : buildEditor(staged);
     assertNew();
     fs.renameSync(staged, dir);
     const notes = [...report.warnings, ...(conversion?.warnings || inspection.warnings || [])];
     if (blocks) notes.unshift('Beefree の構成を中身入りのブロック型へ近似変換しました。元は変更していません。部分的な色・文字サイズ・横並び・メール幅は完全には再現されません。');
     else if (pending) notes.unshift('完成HTMLを取り込みました（元は変更していません）。ブロック型へ変換する待ちです。AI が HTML を読んで design.json を書き、blockize を実行します。変換で落とせない部分は html ブロックに原文のまま入れます。');
     else if (report.source_editor_type === 'beefree') notes.unshift('Beefree の保存済み HTML を流用しました。元のテンプレートは変更していません。HTML 型で編集します。');
-    return { slug, dir, mode: blocks ? 'blocks' : 'html', pending, editor: pending ? null : path.join(dir, 'editor.html'), inspection, conversion, notes };
+    return { slug, dir, mode: blocks ? 'blocks' : 'html', pending, editor: pending ? null : path.join(dir, 'editor.html'), editorId: built ? built.editorId : null, inspection, conversion, notes };
   } finally {
     fs.rmSync(staged, { recursive: true, force: true });
   }
@@ -221,17 +233,23 @@ function validatePackage(pkg) {
   return { subject: c.subject, preheader: c.preheader === '' ? null : c.preheader, html: c.html, plaintext: c.plaintext ?? '' };
 }
 
-// ブロック型の保存ファイル: 設計データから作り直した本文が、保存ファイルの本文と一致するか
+// ブロック型の保存ファイル: 設計データから作り直した本文と完全一致するか。
+// 版の記録なし・版 1 の保存ファイルだけは、既知の旧版の出力と完全一致すれば今の版で作り直す。
+// 見た目の編集を移行と取り違えないよう、色・配置・画像属性等も省略せずに照合する。戻り値は作り直した本文か null
 function checkBlocksPackage(pkg, draft, content) {
   const blocks = pkg.mode === 'blocks';
   if (draft.mode === 'blocks' && !blocks) throw new Error('この下書きはブロック型です。HTML 型のエディタの保存ファイルは取り込めません。HTML のまま進めるなら、先に `mode --draft <下書き名> --to html` で切り替えてください。');
   if (draft.mode !== 'blocks' && blocks) throw new Error('この下書きは HTML 型です。ブロック型のエディタの保存ファイルは取り込めません（下書きの型が保存ファイルを作った後に変わっています）。');
-  if (!blocks) return;
+  if (!blocks) return null;
+  if (pkg.renderer !== undefined && pkg.renderer !== 1 && pkg.renderer !== RENDERER) {
+    throw new Error(`保存ファイルのエディタの版（${pkg.renderer}）には対応していません。editor --draft で作り直したエディタを使ってください。`);
+  }
   assertDesign(pkg.design);
   const expected = renderedContent(pkg.design, content);
-  if (expected.html !== content.html || (expected.plaintext || '') !== (content.plaintext || '')) {
-    throw new Error('保存ファイルの本文が、設計データから作ったものと一致しません（エディタの版が違うか、保存ファイルが手で直されています）。まず、コピーした内容をもう一度貼って送ってください。それでも止まるときは、`editor --draft` で作り直したエディタで直し、もう一度「push 用にコピー」して貼ってください。');
-  }
+  if (expected.html === content.html && (expected.plaintext || '') === (content.plaintext || '')) return null;
+  // 現行版の保存ファイルの不一致は移行ではない。旧版の出力と完全一致するものだけ作り直す。
+  if (legacyRenderMatches(pkg.design, content, pkg.renderer)) return expected;
+  throw new Error('保存ファイルの本文が、設計データから作ったものと一致しません（エディタの版が違うか、保存ファイルが手で直されています）。まず、コピーした内容をもう一度貼って送ってください。それでも止まるときは、`editor --draft` で作り直したエディタで直し、もう一度「push 用にコピー」して貼ってください。');
 }
 
 // エディタの「コピー」は先頭に取り込みの依頼文を付けるので、最初の { から最後の } までを保存ファイルとして読む。
@@ -267,14 +285,22 @@ export function importPackage(base, { file, force }) {
   if (draft.mode === 'blocks' && syncProblem(dir) && !force) {
     throw new Error('エディタを開いた後に、design.json が直されています（AI が直した等）。取り込むと、その変更は消えます。AI は自分の判断で --force を付けず、ユーザーに選んでもらってください: (a) `editor --draft` でエディタを作り直して編集し直す (b) 置き換えてよければ --force で取り込む。');
   }
-  checkBlocksPackage(pkg, draft, content);
+  const rerendered = checkBlocksPackage(pkg, draft, content);
+  if (pkg.editorId && draft.editorId && pkg.editorId !== draft.editorId) {
+    throw new Error(`保存ファイルのエディタ ID（${pkg.editorId}）が、この下書きのエディタ ID（${draft.editorId}）と違います。別の下書きのエディタからコピーした内容かもしれません。`);
+  }
   const backup = backupWork(dir, 'before-import');
   if (draft.mode === 'blocks') renderInto(dir, pkg.design, content);
   else writeWork(path.join(dir, 'work'), content);
-  const resultSha = sha(readWork(path.join(dir, 'work')).content);
-  writeJson(path.join(dir, 'draft.json'), { ...readJson(path.join(dir, 'draft.json')), lastImport: { baseSha: pkg.baseSha, resultSha, at: new Date().toISOString() } });
-  buildEditor(dir);
-  return { slug: pkg.slug, dir, backup, diff: summarize(before, content) };
+  const after = readWork(path.join(dir, 'work')).content;
+  const resultSha = sha(after);
+  const at = new Date().toISOString();
+  // 「下書き保存」（plan しない）も「push 用にコピー」も、取り込んだ時点を saves に残す（呼び出し・一覧で使う。最新 50 件）
+  const cur = readJson(path.join(dir, 'draft.json'));
+  const saves = [...(cur.saves || []), { at, sha: resultSha, intent: pkg.intent === 'save' ? 'save' : 'push', backup: backup ? path.basename(backup) : null }].slice(-50);
+  writeJson(path.join(dir, 'draft.json'), { ...cur, lastImport: { baseSha: pkg.baseSha, resultSha, at }, saves });
+  const built = buildEditor(dir);
+  return { slug: pkg.slug, dir, backup, diff: summarize(before, after), intent: pkg.intent === 'save' ? 'save' : 'push', editorId: built.editorId, editor: built.path, saves: saves.length, rerendered: Boolean(rerendered) };
 }
 
 // AI が work/（ブロック型なら design.json）を直した後に、エディタを作り直す
@@ -398,7 +424,8 @@ export function listDrafts(base) {
       return { slug: d, workspace: '-', templateName: '-', kind: '-', state: `壊れています（${e.message.split('\n')[0]}）`, lastPush: null };
     }
     return {
-      slug: d, workspace: draft.workspace, templateName: draft.templateName,
+      slug: d, workspace: draft.workspace, templateName: draft.templateName, editorId: draft.editorId || '-',
+      lastSave: draft.saves && draft.saves.length ? draft.saves[draft.saves.length - 1].at : null,
       kind: `${draft.remote ? '既存' : '新規'}・${draft.pendingBlocks ? 'HTML 型（ブロック変換待ち）' : (draft.mode === 'blocks' ? 'ブロック型' : 'HTML 型')}`,
       state: draft.pendingBlocks ? '変換待ち（design.json を書いて blockize）'
         : pending ? '設計データの反映待ち（editor で作り直す）'
@@ -406,4 +433,32 @@ export function listDrafts(base) {
       lastPush: draft.lastPush || null,
     };
   });
+}
+
+// エディタ ID から下書きを探す（作業フォルダの下の <担当者>/<案件>/mail-edit/<下書き名>/draft.json）。
+// チャットが変わっても「エディタID ○○ を開いて」で続きから開くため。深さは 6 段まで、node_modules・.claude は見ない
+export function findDraftById(root, id) {
+  const want = String(id || '').trim().toUpperCase().replace(/^E-?/, 'E-');
+  // 作るときと同じ文字だけを使う（0 O 1 I L は使わない）
+  if (!/^E-[23456789ABCDEFGHJKMNPQRSTUVWXYZ]{6}$/.test(want)) throw new Error(`エディタ ID の形が違います: ${id}（例: E-7K3Q9P）`);
+  const hits = [];
+  const walk = (dir, depth) => {
+    if (depth > 6) return;
+    let entries;
+    try { entries = fs.readdirSync(dir, { withFileTypes: true }); } catch (e) { return; }
+    for (const e of entries) {
+      if (!e.isDirectory() || e.name.startsWith('.') || e.name === 'node_modules') continue;
+      const sub = path.join(dir, e.name);
+      if (path.basename(dir) === ROOT) {
+        if (editorIdOf(sub) === want) {
+          const draft = readJson(path.join(sub, 'draft.json'));
+          hits.push({ base: path.dirname(dir), dir: sub, slug: draft.slug, workspace: draft.workspace, templateName: draft.templateName,
+            mode: draft.mode === 'blocks' ? 'ブロック型' : 'HTML 型', lastSave: draft.saves && draft.saves.length ? draft.saves[draft.saves.length - 1].at : null,
+            editor: path.join(sub, 'editor.html') });
+        }
+      } else walk(sub, depth + 1);
+    }
+  };
+  walk(root, 0);
+  return hits;
 }

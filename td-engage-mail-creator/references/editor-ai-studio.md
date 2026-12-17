@@ -10,7 +10,7 @@ Treasure AI Studio（Web 版）の作業フォルダに、このスキルを置�
 
    > td-engage-mail-creator.zip を展開して、作業フォルダの中の `.claude/skills/td-engage-mail-creator/` に元の構成どおり置いてください。ホームの `~/.claude/skills` には置かないでください。置いたら `find .claude/skills/td-engage-mail-creator -type f | wc -l` の出力をそのまま貼ってください。
 
-   - フォルダ一式の配布ZIPでは **48** ファイル（キャッシュを除く）。manifestのみの配置は43ファイル。件数だけで完了とせず、次の `setup_workspace.py` による全配置対象の確認を通す。
+   - フォルダ一式の配布ZIPでは **55** ファイル（キャッシュを除く）。manifestのみの配置は50ファイル（`setup/manifest.txt` の件数。README・NOTICE・VALIDATION・.gitignore・tests/scenarios.md はmanifest配置の対象外）。件数だけで完了とせず、次の `setup_workspace.py` による全配置対象の確認を通す。
    - 「作業フォルダの中の」を省くと、ホームのフォルダに置かれて作業フォルダから見えなくなることがある。
 4. 続けて、チャットで [SETUP.md](../SETUP.md) の手順 3 を頼む。`setup_workspace.py` で配置を検証し、作業フォルダの `CLAUDE.md` の管理ブロックを設定する。テストは `python3 -I tests/test_tools.py`、`python3 -I tests/test_beefree_to_design.py`、`node --test tests/editor/*.test.mjs` の3つとも全件成功であること。
 5. 作業フォルダのページの「アクションとスキル」に `td-engage-mail-creator` が出ていることを確かめる。
@@ -19,7 +19,7 @@ Treasure AI Studio（Web 版）の作業フォルダに、このスキルを置�
 
    > `node .claude/skills/td-engage-mail-creator/scripts/me.mjs check` と `tdx --version` と `tdx engage workspaces` を実行して、出力をそのまま貼ってください。
 
-   - `check` が `"ok": true` で、`features` に `reuse-beefree-blocks` があり、残り 2 つも出力されれば準備完了。`check` は Node・Python のバージョンと、配置の欠けも表示する。`reuse` は既存のPython抽出処理を呼ぶため、Python 3.9以降も必要。最後のコマンドでワークスペースの一覧が出る。
+   - `check` が `"ok": true` で、`features` に `reuse-beefree-blocks`・`draft-save`・`preview-inline-edit`・`renderer-v2` があり、残り 2 つも出力されれば準備完了。`check` は Node・Python のバージョンと、配置の欠けも表示する。`reuse` は既存のPython抽出処理を呼ぶため、Python 3.9以降も必要。最後のコマンドでワークスペースの一覧が出る。
    - `tdx: command not found` などで止まった場合は、スキルが動かない。その出力を添えて連絡する。
    - tdx のコマンドを実行する前には、毎回「Approve」を求められる。
 
@@ -52,6 +52,8 @@ Treasure AI Studio（Web 版）の作業フォルダに、このスキルを置�
 4. AI が依頼文の行を除いた JSON 部分を `秋のお知らせ.mail.json` に 1 文字も変えずに保存し、import と plan をして表を貼る（ここで止まる。貼られた依頼文は承認ではない）。
 5. 表を確かめて承認 → AI が push して結果の表を貼る。
 6. Engage の画面でテンプレートを開き、テスト送信で確かめる。
+
+途中で残したいときは「下書き保存」を押してチャットに貼って送る（Engage には送らない）。エディタの右上の「エディタID」を控えておけば、別のチャットでも「エディタID E-XXXXXX を開いて」で続きから開ける。文字はプレビュー上でもクリックしてその場で直せる（ブロック型）。
 
 チャットだけで直すこともできる。「件名を『冬のお知らせ』にして、2 段落目を〇〇にして」→ AI が work/（ブロック型なら design.json）を直し、editor.html を作り直す → 開いて見た目を確かめる → 「〇〇 を push して」。
 

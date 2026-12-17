@@ -8,7 +8,7 @@ import { lintMail } from './checks.mjs';
 import { summarize, anyChange, visibleLines } from './diff.mjs';
 import { buildEditor } from './editor.mjs';
 import { lintDesign } from './blocks.mjs';
-import { readDesign, renderedContent, renderInto, syncProblem, remoteDesign, saveRemoteDesign, dropDesign, hasDesign } from './design.mjs';
+import { readDesign, renderedContent, renderInto, syncProblem, remoteDesign, saveRemoteDesign, dropDesign, hasDesign, upgradeRender } from './design.mjs';
 
 const remoteRef = (r) => r && { id: r.id, name: r.name, updatedAt: r.updatedAt, sha: sha(r.content) };
 
@@ -79,6 +79,8 @@ export function makePlan(base, { slug }) {
   const dir = draftDir(base, slug);
   const draft = readJson(path.join(dir, 'draft.json'));
   if (draft.pendingBlocks) throw new Error('この下書きは HTML の変換待ちです。blockize でブロック型にしてから plan してください（HTML のまま登録するなら mode --to html）。');
+  // スキルの更新で HTML の作り方が変わっていれば、送る前に今の作り方で作り直す（スマホ用の CSS などが入る）
+  const upgraded = draft.mode === 'blocks' && upgradeRender(dir);
   const work = readWork(path.join(dir, 'work')).content;
   const remote = showTemplate(draft.workspace, draft.remote ? draft.remote.id : draft.templateName);
   const lint = lintMail(work);
@@ -95,7 +97,7 @@ export function makePlan(base, { slug }) {
   const plan = {
     createdAt: new Date().toISOString(), slug, workspace: draft.workspace, templateName: draft.templateName,
     mode: draft.remote ? 'update' : 'create', draftMode: draft.mode === 'blocks' ? 'blocks' : 'html', decision, reasons, lint, diff,
-    remoteAtPlan: remoteRef(remote), stagedSha: sha(work), runDir,
+    remoteAtPlan: remoteRef(remote), stagedSha: sha(work), runDir, rendererUpgraded: Boolean(upgraded),
   };
   if (decision === 'ready') stageRun(dir, draft, plan, remote);
   if (remote) fs.writeFileSync(path.join(runDir, 'preview-before.html'), remote.content.html);

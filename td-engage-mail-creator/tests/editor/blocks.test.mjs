@@ -128,7 +128,8 @@ test('描画: 差し込みは残し、文字は逃がし、危ない URL は使�
   d.blocks.push({ ...newBlock('text', 'z1'), text: '<script>x</script> **太字** [リンク](javascript:alert(1))' });
   const html = renderDesign(d, '件名');
   assert.ok(!/<script>/.test(html) && /<strong[^>]*>太字<\/strong>/.test(html) && !/javascript:/.test(html));
-  assert.ok(!/<style|<!--|data-/.test(html), 'Engage が消すものを使わない');
+  // <head> の <style> はスマホ用の指定として意図して入れる。本文（body）には <style>・コメント・data-* を入れない
+  assert.ok(!/<style|<!--|data-/.test(html.slice(html.indexOf('</head>'))), '本文に Engage が消すものを使わない');
   assert.deepEqual(lintDesign({ version: 1, blocks: [{ id: 'a', type: 'nope' }, { id: 'a', type: 'text' }] }).map((c) => c.code), ['block-type', 'block-id']);
   const filled = fillUrls('見出し')(defaultDesign());
   assert.deepEqual(lintDesign(filled), []);

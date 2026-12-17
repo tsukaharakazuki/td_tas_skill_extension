@@ -22,6 +22,16 @@ export const stamp = () => new Date().toISOString().replace(/[-:]/g, '').replace
 export const writeJson = (p, v) => { fs.mkdirSync(path.dirname(p), { recursive: true }); fs.writeFileSync(p, `${JSON.stringify(v, null, 2)}\n`); };
 export const readJson = (p) => JSON.parse(fs.readFileSync(p, 'utf8'));
 
+// エディタ ID: 下書きごとに 1 つ（作り直しても変わらない）。チャットで「エディタID ○○ を開いて」と呼び出すための名前。
+// 見間違えやすい文字（0 O 1 I L）を使わない 6 文字
+const ID_CHARS = '23456789ABCDEFGHJKMNPQRSTUVWXYZ';
+export const newEditorId = () => `E-${Array.from(crypto.randomBytes(6), (b) => ID_CHARS[b % ID_CHARS.length]).join('')}`;
+export const editorIdOf = (dir) => {
+  const file = path.join(dir, 'draft.json');
+  if (!fs.existsSync(file)) return null;
+  try { return JSON.parse(fs.readFileSync(file, 'utf8')).editorId || null; } catch (e) { return null; }
+};
+
 // フォルダ名に使えない文字を置き換える（日本語はそのまま）
 export const slugOf = (name) => name.trim().replace(/[\\/:*?"<>|\s]+/g, '_').replace(/^\.+/, '_').slice(0, 80);
 

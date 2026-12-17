@@ -2,9 +2,14 @@
 // Node（取り込み時の照合・AI が design.json を直したとき）とエディタ（ブラウザ）の両方で同じものを使う。
 // エディタには editor.mjs がこのファイルの本文をそのまま埋め込むので、import を使わない（export は埋め込み時に外す）。
 //
-// HTML は表組み＋インライン style だけで作る（<style>・コメント・data-* は Engage の保存時に消えるので使わない）。
+// 見た目は表組み＋インライン style で作る（<style> を読まないメールソフトでも崩れないように）。
+// <head> の <style> には、スマホでの余白の調整と、iOS の文字の拡大・自動リンクを止める指定だけを置く
+// （Beefree の HTML が入れていたもの。2026-12 以降は Engage も保存時に <style> を消さない）。
 
 export const DESIGN_VERSION = 1;
+// HTML の作り方の版。作り方を変えたら上げる（既存の下書きを「設計データが直された」と取り違えないため。design.mjs の rendererOutdated）
+// 2: <head> のスマホ用 CSS・iOS 対策、bgcolor 属性、文章・見出しの背景色（2026-12-16）
+export const RENDERER = 2;
 
 export const FONTS = {
   gothic: "'Hiragino Sans','Hiragino Kaku Gothic ProN','Noto Sans JP','Yu Gothic',Meiryo,sans-serif",
@@ -95,8 +100,14 @@ export function settingsOf(design) {
 const fontOf = (st) => `font-family:${FONTS[st.font]};`;
 
 // ---- ブロックの描画（1 ブロック = 外側の表の 1 行） ----
-const row = (inner, style = '') => `<tr><td style="${style}">${inner}</td></tr>`;
+// bg: 背景色（Outlook でも出るよう bgcolor 属性も付ける）。cls: スマホ用の class（m-pad は左右の余白を詰める）
+const row = (inner, style = '', bg = '', cls = '') => `<tr><td${cls ? ` class="${cls}"` : ''}${bg ? ` bgcolor="${bg}"` : ''} style="${style}${bg ? `background-color:${bg};` : ''}">${inner}</td></tr>`;
 const PAD = 'padding:16px 32px;';
+// 長い URL などで横にはみ出さない（スマホで横スクロールにならない）
+const WRAP = 'word-break:break-word;overflow-wrap:break-word;';
+const bgOf = (c) => color(c, '');
+// スマホ（幅 620px 以下）だけで効かせる指定。エディタのスマホ表示でも同じものを使う
+export const MOBILE_CSS = '.m-outer{padding:0!important}.m-pad{padding-left:16px!important;padding-right:16px!important}';
 
 function imgTag(src, alt, widthPx, extra = '') {
   return `<img${attr('src', safeUrl(src))}${attr('alt', alt || '')} width="${widthPx}" style="display:block;width:100%;max-width:${widthPx}px;height:auto;border:0;${extra}">`;
@@ -113,7 +124,8 @@ function buttonTable(b, st) {
   const fg = color(b.color, '#ffffff');
   const r = num(b.radius, 0, 40, 4);
   const link = `<a${attr('href', safeUrl(b.href))} style="display:inline-block;padding:14px 32px;${fontOf(st)}font-size:15px;font-weight:bold;color:${fg};text-decoration:none;border-radius:${r}px;">${escText(b.label)}</a>`;
-  return `<table role="presentation" cellpadding="0" cellspacing="0" border="0" align="${align(b.align || 'center')}"><tbody><tr><td style="background-color:${bg};border-radius:${r}px;" align="center">${link}</td></tr></tbody></table>`;
+  // Outlook は <a> の padding を無視するので、mso-padding-alt で td 側に同じ余白を付ける
+  return `<table role="presentation" cellpadding="0" cellspacing="0" border="0" align="${align(b.align || 'center')}"><tbody><tr><td bgcolor="${bg}" style="background-color:${bg};border-radius:${r}px;mso-padding-alt:14px 32px;" align="center">${link}</td></tr></tbody></table>`;
 }
 
 const RENDER = {
@@ -122,49 +134,52 @@ const RENDER = {
     const inner = b.logoUrl
       ? centered(linkWrap(b.href, imgTag(b.logoUrl, b.logoAlt || b.text, num(b.logoWidth, 40, 536, 160))), al)
       : `<div style="${fontOf(st)}font-size:20px;font-weight:bold;letter-spacing:0.08em;color:${color(b.color, st.text)};text-align:${al};">${escText(b.text)}</div>`;
-    return row(inner, `padding:24px 32px;background-color:${color(b.bg, st.contentBg)};border-bottom:1px solid ${color(b.borderColor, '#e5e7eb')};`);
+    return row(inner, `padding:24px 32px;border-bottom:1px solid ${color(b.borderColor, '#e5e7eb')};`, color(b.bg, st.contentBg), 'm-pad');
   },
   heading(b, st) {
     const lv2 = Number(b.level) === 2;
     const size = lv2 ? 18 : 22;
     const tag = lv2 ? 'h2' : 'h1';
-    return row(`<${tag} style="margin:0;${fontOf(st)}font-size:${size}px;line-height:1.5;font-weight:bold;color:${color(b.color, st.text)};text-align:${align(b.align)};">${inlineMarkup(b.text, st.accent)}</${tag}>`, 'padding:24px 32px 8px;');
+    const bg = bgOf(b.bg);
+    // 背景色があるときは帯に見えるよう上下にも同じ余白をとる
+    return row(`<${tag} style="margin:0;${fontOf(st)}font-size:${size}px;line-height:1.5;font-weight:bold;color:${color(b.color, st.text)};text-align:${align(b.align)};${WRAP}">${inlineMarkup(b.text, st.accent)}</${tag}>`, bg ? 'padding:16px 32px;' : 'padding:24px 32px 8px;', bg, 'm-pad');
   },
   text(b, st) {
-    return row(paragraphs(b.text, `${fontOf(st)}font-size:15px;line-height:1.8;color:${color(b.color, st.text)};text-align:${align(b.align)};`, st.accent), PAD);
+    return row(paragraphs(b.text, `${fontOf(st)}font-size:15px;line-height:1.8;color:${color(b.color, st.text)};text-align:${align(b.align)};${WRAP}`, st.accent), PAD, bgOf(b.bg), 'm-pad');
   },
   image(b) {
     const w = Math.round(536 * num(b.width, 20, 100, 100) / 100);
     const full = num(b.width, 20, 100, 100) === 100 && b.bleed;
     const img = linkWrap(b.href, imgTag(b.src, b.alt, full ? 600 : w));
-    return row(centered(img, align(b.align || 'center')), full ? 'padding:0;' : PAD);
+    return row(centered(img, align(b.align || 'center')), full ? 'padding:0;' : PAD, '', full ? '' : 'm-pad');
   },
-  button(b, st) { return row(buttonTable(b, st), 'padding:16px 32px 24px;'); },
+  button(b, st) { return row(buttonTable(b, st), 'padding:16px 32px 24px;', '', 'm-pad'); },
   divider(b) {
-    return row(`<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tbody><tr><td style="border-top:${num(b.thickness, 1, 8, 1)}px solid ${color(b.color, '#e5e7eb')};font-size:0;line-height:0;">&nbsp;</td></tr></tbody></table>`, PAD);
+    return row(`<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tbody><tr><td style="border-top:${num(b.thickness, 1, 8, 1)}px solid ${color(b.color, '#e5e7eb')};font-size:0;line-height:0;">&nbsp;</td></tr></tbody></table>`, PAD, '', 'm-pad');
   },
   spacer(b) { return row('&nbsp;', `height:${num(b.height, 8, 120, 24)}px;font-size:0;line-height:0;`); },
-  products(b, st) { return row(productGrid(b, st), PAD); },
+  products(b, st) { return row(productGrid(b, st), PAD, bgOf(b.bg), 'm-pad'); },
   coupon(b, st) {
     const bd = color(b.borderColor, st.accent);
     const inner = `<div style="${fontOf(st)}font-size:14px;font-weight:bold;color:${color(b.color, st.text)};">${escText(b.title)}</div>`
       + `<div style="margin:8px 0;font-family:Menlo,Consolas,monospace;font-size:24px;font-weight:bold;letter-spacing:0.12em;color:${bd};">${escText(b.code)}</div>`
-      + (b.note ? `<div style="${fontOf(st)}font-size:12px;line-height:1.6;color:#5b6472;">${inlineMarkup(b.note, st.accent)}</div>` : '');
-    return row(`<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tbody><tr><td align="center" style="padding:20px;border:2px dashed ${bd};background-color:${color(b.bg, '#f8fafc')};">${inner}</td></tr></tbody></table>`, PAD);
+      + (b.note ? `<div style="${fontOf(st)}font-size:12px;line-height:1.6;color:#5b6472;${WRAP}">${inlineMarkup(b.note, st.accent)}</div>` : '');
+    const cbg = color(b.bg, '#f8fafc');
+    return row(`<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tbody><tr><td align="center" bgcolor="${cbg}" style="padding:20px;border:2px dashed ${bd};background-color:${cbg};">${inner}</td></tr></tbody></table>`, PAD, '', 'm-pad');
   },
   footer(b, st) {
     const fg = color(b.color, '#5b6472');
     const unsub = b.unsubscribeUrl ? `<p style="margin:12px 0 0;">${escText(b.unsubscribeText)}<a${attr('href', safeUrl(b.unsubscribeUrl))} style="color:${fg};text-decoration:underline;">${escText(b.unsubscribeLabel || '配信停止')}</a></p>` : '';
     const company = b.company ? `<p style="margin:12px 0 0;">${inlineMarkup(b.company, fg)}</p>` : '';
-    return row(`<div style="${fontOf(st)}font-size:12px;line-height:1.7;color:${fg};text-align:${align(b.align)};">${paragraphs(b.text, '', fg)}${unsub}${company}</div>`, `padding:24px 32px;background-color:${color(b.bg, '#f4f5f7')};`);
+    return row(`<div style="${fontOf(st)}font-size:12px;line-height:1.7;color:${fg};text-align:${align(b.align)};${WRAP}">${paragraphs(b.text, '', fg)}${unsub}${company}</div>`, 'padding:24px 32px;', color(b.bg, '#f4f5f7'), 'm-pad');
   },
-  html(b) { return row(String(b.html ?? ''), b.padded ? PAD : 'padding:0;'); },
+  html(b) { return row(String(b.html ?? ''), b.padded ? PAD : 'padding:0;', '', b.padded ? 'm-pad' : ''); },
 };
 
-function productCell(it, st, widthPct, imgPx) {
+function productCell(it, st, widthPct, imgPx, fg = st.text) {
   const img = it.image ? linkWrap(it.href, imgTag(it.image, it.title, imgPx, 'margin:0 auto 8px;')) : '';
-  const title = `<div style="${fontOf(st)}font-size:13px;line-height:1.5;color:${st.text};">${escText(it.title)}</div>`;
-  const price = it.price ? `<div style="${fontOf(st)}font-size:13px;font-weight:bold;color:${st.text};margin-top:4px;">${escText(it.price)}</div>` : '';
+  const title = `<div style="${fontOf(st)}font-size:13px;line-height:1.5;color:${fg};">${escText(it.title)}</div>`;
+  const price = it.price ? `<div style="${fontOf(st)}font-size:13px;font-weight:bold;color:${fg};margin-top:4px;">${escText(it.price)}</div>` : '';
   const link = it.href && it.label ? `<div style="margin-top:8px;"><a${attr('href', safeUrl(it.href))} style="${fontOf(st)}font-size:12px;color:${st.accent};text-decoration:underline;">${escText(it.label)}</a></div>` : '';
   return `<td width="${widthPct}%" valign="top" align="center" style="width:${widthPct}%;padding:0 6px 16px;">${img}${title}${price}${link}</td>`;
 }
@@ -175,7 +190,7 @@ function productGrid(b, st) {
   const imgPx = Math.floor(536 / cols) - 12;
   const rows = [];
   for (let i = 0; i < items.length; i += cols) {
-    const cells = items.slice(i, i + cols).map((it) => productCell(it || {}, st, widthPct, imgPx));
+    const cells = items.slice(i, i + cols).map((it) => productCell(it || {}, st, widthPct, imgPx, color(b.color, st.text)));
     while (cells.length < cols) cells.push(`<td width="${widthPct}%" style="width:${widthPct}%;">&nbsp;</td>`);
     rows.push(`<tr>${cells.join('')}</tr>`);
   }
@@ -192,17 +207,17 @@ const ITEM_ATTR_FIELDS = ['image', 'href', 'title'];
 export const BLOCKS = {
   header: { label: 'ヘッダー', fields: [['text', 'ブランド名（ロゴが無いとき）', 'text'], ['logoUrl', 'ロゴ画像の URL', 'url'], ['logoAlt', 'ロゴの代替テキスト', 'text'], ['logoWidth', 'ロゴの幅（px）', 'number'], ['href', 'ロゴのリンク先', 'url'], ['align', '配置', 'select', AL], ['bg', '背景色', 'color'], ['color', '文字色', 'color']],
     defaults: { text: 'BRAND', logoUrl: '', logoAlt: '', logoWidth: 160, href: '', align: 'center', bg: '', color: '' } },
-  heading: { label: '見出し', fields: [['text', '見出し', 'textarea'], ['level', '大きさ', 'select', [['1', '大'], ['2', '中']]], ['align', '配置', 'select', AL], ['color', '文字色', 'color']],
-    defaults: { text: '見出しを入力', level: '1', align: 'left', color: '' } },
-  text: { label: '文章', fields: [['text', '文章（空行で段落、**太字**、[文言](URL) でリンク）', 'textarea'], ['align', '配置', 'select', AL], ['color', '文字色', 'color']],
-    defaults: { text: 'ここに本文を書きます。', align: 'left', color: '' } },
+  heading: { label: '見出し', fields: [['text', '見出し', 'textarea'], ['level', '大きさ', 'select', [['1', '大'], ['2', '中']]], ['align', '配置', 'select', AL], ['color', '文字色', 'color'], ['bg', '背景色', 'color']],
+    defaults: { text: '見出しを入力', level: '1', align: 'left', color: '', bg: '' } },
+  text: { label: '文章', fields: [['text', '文章（空行で段落、**太字**、[文言](URL) でリンク）', 'textarea'], ['align', '配置', 'select', AL], ['color', '文字色', 'color'], ['bg', '背景色', 'color']],
+    defaults: { text: 'ここに本文を書きます。', align: 'left', color: '', bg: '' } },
   image: { label: '画像', fields: [['src', '画像の URL（https://）', 'url'], ['alt', '代替テキスト', 'text'], ['href', 'リンク先', 'url'], ['width', '幅（%）', 'number'], ['bleed', '幅 100% のとき余白なしで横いっぱい', 'check'], ['align', '配置', 'select', AL]],
     defaults: { src: '', alt: '', href: '', width: 100, bleed: false, align: 'center' } },
   button: { label: 'ボタン', fields: [['label', 'ボタンの文言', 'text'], ['href', 'リンク先', 'url'], ['align', '配置', 'select', AL], ['bg', 'ボタンの色', 'color'], ['color', '文字色', 'color'], ['radius', '角の丸み（px）', 'number']],
     defaults: { label: '詳しく見る', href: 'https://', align: 'center', bg: '', color: '#ffffff', radius: 4 } },
   divider: { label: '区切り線', fields: [['color', '線の色', 'color'], ['thickness', '太さ（px）', 'number']], defaults: { color: '#e5e7eb', thickness: 1 } },
   spacer: { label: '余白', fields: [['height', '高さ（px）', 'number']], defaults: { height: 24 } },
-  products: { label: '商品', fields: [['columns', '列の数', 'select', [['2', '2 列'], ['3', '3 列']]], ['items', '商品', 'items', [['image', '画像の URL', 'url'], ['title', '商品名', 'text'], ['price', '価格', 'text'], ['href', 'リンク先', 'url'], ['label', 'リンクの文言', 'text']]]],
+  products: { label: '商品', fields: [['columns', '列の数', 'select', [['2', '2 列'], ['3', '3 列']]], ['bg', '背景色', 'color'], ['color', '文字色', 'color'], ['items', '商品', 'items', [['image', '画像の URL', 'url'], ['title', '商品名', 'text'], ['price', '価格', 'text'], ['href', 'リンク先', 'url'], ['label', 'リンクの文言', 'text']]]],
     defaults: { columns: '2', items: [{ image: '', title: '商品名', price: '¥0', href: 'https://', label: '詳しく見る' }, { image: '', title: '商品名', price: '¥0', href: 'https://', label: '詳しく見る' }] } },
   coupon: { label: 'クーポン', fields: [['title', '見出し', 'text'], ['code', 'クーポンコード', 'text'], ['note', '注記', 'textarea'], ['borderColor', '枠と文字の色', 'color'], ['bg', '背景色', 'color']],
     defaults: { title: 'クーポンコード', code: 'CODE', note: '有効期限: ', borderColor: '', bg: '' } },
@@ -228,10 +243,17 @@ export function renderDesign(design, title) {
   const st = settingsOf(design);
   const rows = (design.blocks || []).map((b) => renderBlockRow(b, st)).join('');
   return '<!DOCTYPE html><html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">'
-    + `<title>${escText(title || '')}</title></head>`
-    + `<body style="margin:0;padding:0;background-color:${st.bg};">`
-    + `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="width:100%;background-color:${st.bg};"><tbody><tr><td align="center" style="padding:24px 12px;">`
-    + `<table role="presentation" width="600" cellpadding="0" cellspacing="0" border="0" style="width:100%;max-width:600px;background-color:${st.contentBg};"><tbody>${rows}</tbody></table>`
+    // iOS が日付・電話番号・住所を青いリンクにしない。ダークモードで色を勝手に反転させない（効くのは Apple メール・iOS の Outlook など。Gmail アプリは反転する）
+    + '<meta name="format-detection" content="telephone=no,date=no,address=no,email=no"><meta name="color-scheme" content="light only"><meta name="supported-color-schemes" content="light only">'
+    + `<title>${escText(title || '')}</title>`
+    + '<style>:root{color-scheme:light only;supported-color-schemes:light only}body{margin:0;padding:0}'
+    + 'a[x-apple-data-detectors]{color:inherit!important;text-decoration:inherit!important;font-size:inherit!important;font-weight:inherit!important;line-height:inherit!important}'
+    + '#MessageViewBody a{color:inherit;text-decoration:none}p{line-height:inherit}'
+    + `@media only screen and (max-width:620px){${MOBILE_CSS}}</style></head>`
+    // iOS が小さい文字を勝手に大きくしない（スマホだけ折り返しや背景の帯の高さが変わるのを防ぐ）
+    + `<body style="margin:0;padding:0;-webkit-text-size-adjust:none;text-size-adjust:none;background-color:${st.bg};">`
+    + `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="${st.bg}" style="width:100%;background-color:${st.bg};"><tbody><tr><td class="m-outer" align="center" style="padding:24px 12px;">`
+    + `<table role="presentation" width="600" cellpadding="0" cellspacing="0" border="0" bgcolor="${st.contentBg}" style="width:100%;max-width:600px;background-color:${st.contentBg};"><tbody>${rows}</tbody></table>`
     + '</td></tr></tbody></table></body></html>';
 }
 

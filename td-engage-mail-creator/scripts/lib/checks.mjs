@@ -31,9 +31,11 @@ export function lintMail(m) {
   const badHtml = liquidBlocks(htmlBody); const badText = liquidBlocks(text);
   if (badHtml) add('error', 'liquid-block', `差し込みの ${badHtml} の対応が合いません。`);
   if (badText) add('error', 'liquid-block-text', `テキスト版の差し込みの ${badText} の対応が合いません。`);
-  if (has(/<head[\s\S]*<style[\s>]/i)) add('warn', 'head-style', '<head> の <style> は Engage の保存時に消えることがあります。見た目に必要な指定は style 属性（インライン）にしてください。');
-  if (has(/\sdata-[\w-]+=/i)) add('warn', 'data-attr', 'data-* 属性は Engage の保存時に消えます。目印には id / class を使ってください。');
-  if (has(/<!--(?!\[if)/)) add('info', 'comment', 'HTML コメントは Engage の保存時に消えます。');
+  // Beefree 由来の HTML（class=row-content）で、スマホ用の @media が無い（2026-12 より前の保存で消された版）
+  const styles = (html.match(/<style[\s\S]*?<\/style>/gi) || []).join(' ');
+  if (has(/\bclass\s*=\s*["'][^"']*\brow-content\b/i) && !/@media[^{]*\{[^@]*?\.row-content/i.test(styles)) {
+    add('error', 'beefree-mobile-css', 'Beefree の HTML から、スマホ用の CSS（<style> の @media）が消えています。スマホで帯の幅・列の並び・文字サイズが崩れます。restore_beefree_css.py で元の Beefree から戻してください。');
+  }
   const relative = count(/\s(?:src|href)=["'](?!https?:|mailto:|tel:|#|{{|{%)[^"']+["']/gi);
   if (relative) add('warn', 'relative-url', `相対パスのリンク・画像が ${relative} 件あります。https:// から始まる URL にしてください。`);
   const insecure = count(/\ssrc=["']http:\/\//gi);

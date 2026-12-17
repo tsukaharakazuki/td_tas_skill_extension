@@ -21,6 +21,7 @@ svg.i { width: 16px; height: 16px; stroke: currentColor; fill: none; stroke-widt
 header, .meta { display: flex; align-items: center; gap: 8px; padding: 8px 16px; background: var(--panel); border-bottom: 1px solid var(--line); }
 header h1 { font-size: 15px; margin: 0 4px 0 0; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 26vw; }
 .chip { font-size: 11px; color: var(--ink-sub); border: 1px solid var(--line); border-radius: 3px; padding: 1px 6px; white-space: nowrap; }
+button.chip.eid { font: 11px/1.5 var(--mono); padding: 1px 6px; border-radius: 3px; color: var(--ink-sub); background: var(--panel); cursor: copy; }
 .state { font-size: 12px; color: var(--ink-sub); white-space: nowrap; }
 header { flex-wrap: wrap; row-gap: 6px; }
 .state.dirty { color: var(--warn); font-weight: 700; }
@@ -147,6 +148,7 @@ dialog .bar { display: flex; gap: 8px; margin-top: 8px; align-items: center; }
   <h1 id="title">メール編集</h1>
   <span class="chip" id="ws"></span>
   <span class="chip" id="kind"></span>
+  <button type="button" class="chip eid" id="eid" title="クリックで ID をコピー">エディタID: -</button>
   <span class="state" id="state" role="status">変更なし</span>
   <span class="spacer"></span>
   <button type="button" class="icon" id="btn-undo" aria-label="元に戻す（Ctrl+Z）" title="元に戻す（Ctrl+Z）"><svg class="i"><use href="#i-undo"/></svg></button>
@@ -154,6 +156,7 @@ dialog .bar { display: flex; gap: 8px; margin-top: 8px; align-items: center; }
   <button type="button" id="btn-text"><svg class="i"><use href="#i-text"/></svg>テキスト版</button>
   <button type="button" id="btn-html"><svg class="i"><use href="#i-code"/></svg>HTML</button>
   <button type="button" id="btn-show"><svg class="i"><use href="#i-file"/></svg>保存用テキスト</button>
+  <button type="button" id="btn-save" title="チャットに貼って送ると、Engage には送らずに下書きとして保存します（エディタID に紐づけて、後から呼び出せます）"><svg class="i"><use href="#i-file"/></svg>下書き保存</button>
   <button type="button" class="primary" id="btn-copy" title="チャットに貼って送る内容（取り込みの依頼文つき）をコピーします"><svg class="i"><use href="#i-copy"/></svg>push 用にコピー</button>
   <button type="button" id="btn-dl"><svg class="i"><use href="#i-download"/></svg>保存ファイルをダウンロード</button>
 </header>
@@ -175,7 +178,7 @@ dialog .bar { display: flex; gap: 8px; margin-top: 8px; align-items: center; }
   </aside>
   <div class="stage">
     <div class="bar">
-      <span class="empty">ブロックをクリックで選び、右の欄で中身を入れます。並べ替えは右の欄の「上へ」「下へ」、追加は左の一覧をクリック（どちらもドラッグでも可）。</span>
+      <span class="empty">ブロックをクリックで選び、右の欄で中身を入れます。選んだブロックの点線の文字は、クリックしてその場で直せます（ダブルクリックでも可）。並べ替えは右の欄の「上へ」「下へ」、追加は左の一覧をクリック（どちらもドラッグでも可）。</span>
       <span class="spacer"></span>
       <button type="button" id="pv-pc" aria-pressed="true"><svg class="i"><use href="#i-monitor"/></svg>PC</button>
       <button type="button" id="pv-sp" aria-pressed="false"><svg class="i"><use href="#i-phone"/></svg>スマホ</button>
@@ -188,10 +191,11 @@ dialog .bar { display: flex; gap: 8px; margin-top: 8px; align-items: center; }
 <footer>
   <ul class="checks" id="checks"></ul>
   <div class="guide">
-    <p class="nostore" id="nostore" hidden>この画面では自動保存ができません。チャットに貼って送るまで、この画面を閉じないでください（閉じると編集が消えます）。</p>
+    <p class="nostore" id="nostore" hidden>この画面では自動保存ができません。閉じる前に「下書き保存」を押してチャットに貼って送ってください（閉じると編集が消えます）。</p>
     <ol class="steps">
       <li>ブロックを並べて中身を入れる</li>
-      <li>「push 用にコピー」を押し、チャットに貼ってそのまま送る（依頼文も一緒にコピーされます）</li>
+      <li>途中で残すときは「下書き保存」を押し、チャットに貼って送る（Engage には送りません。後でチャットで「エディタID ○○ を開いて」と頼むと続きから開けます）</li>
+      <li>仕上がったら「push 用にコピー」を押し、チャットに貼ってそのまま送る（依頼文も一緒にコピーされます）</li>
       <li>出てきた表と見た目（preview-after.html）を確かめて「OK」と返す（それまで Engage は変わりません）</li>
       <li>続けて直すときは「エディタを作り直して開いて」と頼む（取り込んだ内容から始まります）</li>
     </ol>

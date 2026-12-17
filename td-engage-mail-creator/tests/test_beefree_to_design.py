@@ -482,5 +482,50 @@ class BeefreeToDesignTests(unittest.TestCase):
             self.assertEqual(actual["plaintext"], "Original TXT")
 
 
+    def test_row_and_column_background_reach_text_and_heading(self):
+        # 行の背景が無くても全幅（container）の色を、列だけに色があるときは列の色を帯として引き継ぐ
+        rows = [
+            {"columns": [{"grid-columns": 12, "modules": [txt('<p style="font-size:22px"><strong>TOPICS</strong></p>')]}],
+             "content": {"style": {"background-color": "transparent"}},
+             "container": {"style": {"background-color": "#9b9b9b"}}},
+            {"columns": [{"grid-columns": 6, "modules": [txt("<p>左の文章</p>")], "style": {"background-color": "#dddddd"}},
+                         {"grid-columns": 6, "modules": [txt("<p>右の文章</p>")], "style": {"background-color": "transparent"}}],
+             "content": {"style": {"background-color": "transparent"}}},
+        ]
+        _, design = self.run_conv(rows)
+        heading = next(b for b in design["blocks"] if "TOPICS" in b.get("text", ""))
+        self.assertEqual(heading["type"], "heading")
+        self.assertEqual(heading["bg"], "#9b9b9b")
+        left = next(b for b in design["blocks"] if "左の文章" in b.get("text", ""))
+        self.assertEqual(left["bg"], "#dddddd")
+        right = next(b for b in design["blocks"] if "右の文章" in b.get("text", ""))
+        self.assertEqual(right["bg"], "")
+
+    def test_real_unsubscribe_url_is_kept_without_confirmation_warning(self):
+        # 元テンプレートの実 URL はそのまま引き継ぐ。利用者に毎回確認を求める警告は出さない
+        report, design = self.run_conv([row([txt('<p>Information</p><p>配信停止は<a href="https://shop.test/mail/optout?id=1">こちら</a></p>')])])
+        footer = design["blocks"][0]
+        self.assertEqual(footer["type"], "footer")
+        self.assertEqual(footer["unsubscribeUrl"], "https://shop.test/mail/optout?id=1")
+        self.assertFalse(any("サンプル" in w for w in report["warnings"]), report["warnings"])
+        self.assertFalse(any("配信停止" in w and "確認" in w for w in report["warnings"]), report["warnings"])
+
+    def test_footer_trims_url_without_losing_link_label(self):
+        # 前後に空白がある href は通常の変換では安全のため HTML として保持する。
+        # footer 自体の strip 処理でもリンク範囲がずれないことを独立に確認する。
+        converter = self.converter.Converter()
+        paras, align = self.converter.parse_rich('<p>配信停止は<a href="  https://mail.test/off  ">こちら</a>。発行元</p>', {})
+        converter.footer('フッター', paras, paras[0], align, '', '')
+        footer = converter.blocks[0]
+        self.assertEqual(footer['unsubscribeUrl'], 'https://mail.test/off')
+        self.assertEqual(footer['unsubscribeLabel'], 'こちら')
+        self.assertIn('発行元', footer['company'])
+
+    def test_sample_unsubscribe_url_is_warned(self):
+        report, design = self.run_conv([row([txt('<p>Information</p><p>配信停止は<a href="https://example.com/unsub">こちら</a></p>')])])
+        self.assertEqual(design["blocks"][0]["type"], "footer")
+        self.assertTrue(any("サンプルか不正な形です" in w for w in report["warnings"]), report["warnings"])
+
+
 if __name__ == "__main__":
     unittest.main()

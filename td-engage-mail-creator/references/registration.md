@@ -18,7 +18,7 @@ tdx engage template push "$CASE_DIR/draft/email.yaml" --workspace "WS" --dry-run
 
 - `--workspace`は必須。YAMLの`workspace:`だけでは`Workspace is required`で失敗する（確認済み）。
 - dry-runの期待出力は`+ 1 new templates:`と新しい名前だけ。`~`（更新）や既存名が出たら停止する。
-- dry-runは書き込みを行わない（`No changes were applied`）が、保存・サニタイズ・表示の成功は保証しない。
+- dry-runは書き込みを行わない（`No changes were applied`）が、保存・表示の成功は保証しない。
 - プレビューはローカルYAMLの`file_path`で行う。
 
 ### 承認の文面
@@ -55,7 +55,7 @@ python3 -I "$SKILL_DIR/scripts/extract_email.py" compare "$CASE_DIR/source/respo
 ```
 
 - **終了コード0**: `must_pass`の全項目（workspace、grapesjs、名前、件名、preheader、TXT、変数、本文テキスト、リンク、画像、元テンプレートが不変）が一致。
-- `informational`はサーバー保存時の変化（styleブロック、コメント、tbodyなど）。内容が変わっていないことを確認して`review.md`に記録する。
+- `informational`はサーバー保存時の変化。2026年12月以降はサニタイズされないため、styleブロック・コメントは残るのが通常。CSSの分離・一部のタグ名の変更などが出たら、内容が変わっていないことを確認して`review.md`に記録する。
 - **終了コード2**: `must_pass`のいずれかが不一致。登録後要確認として停止し、修正案を提示して承認を得る。
 - 差分修正でも、無承認で再push・削除・元への書き戻しをしない。
 - `preview_engage_template`をID指定で使うと認証エラーになることがある（確認済み）。その場合は「登録後プレビュー未確認」と報告する。認証の回避はせず、Settingsでの再認証を案内する。

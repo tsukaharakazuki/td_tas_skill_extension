@@ -2,7 +2,7 @@
 (function () {
   var $ = function (id) { return document.getElementById(id); };
   var clone = function (v) { return JSON.parse(JSON.stringify(v)); };
-  var S = { design: clone(DATA.design), subject: DATA.content.subject || "", preheader: DATA.content.preheader || "", sel: null, hist: [], fut: [] };
+  var S = { design: clone(DATA.design), subject: DATA.content.subject || "", preheader: DATA.content.preheader || "", sel: null, hist: [], fut: [], sp: false, editing: null };
   var initialKey = snapshotKey();
   var storeKey = "engage-mail-edit:" + DATA.slug + ":" + DATA.baseSha;
   var typingTimer = null;
@@ -46,16 +46,19 @@
     var c = contentFromDesign(S.design, S.subject);
     return { subject: S.subject, preheader: S.preheader === "" ? null : S.preheader, html: c.html, plaintext: c.plaintext };
   }
-  function packageText() {
+  // intent: "push"（取り込んで反映計画まで）/ "save"（下書きとして保存するだけ）。どちらも承認ではない
+  function packageText(intent) {
     var c = content();
     return JSON.stringify({
       format: "engage-mail-edit/1", mode: "blocks", slug: DATA.slug, workspace: DATA.workspace, templateName: DATA.templateName,
+      editorId: DATA.editorId || null, intent: intent || "push", renderer: RENDERER,
       baseSha: DATA.baseSha, savedAt: new Date().toISOString(), contentSum: contentSum(c), design: S.design, content: c
     }, null, 2);
   }
   // 「コピー」と「保存用テキスト」は先頭に依頼文を付ける（貼って送るだけで取り込みと反映計画の依頼になる）。取り込み側は最初の { から読む
   var REQUEST_LINE = "この内容を取り込んで、反映計画の表を出して";
-  function pasteText() { return REQUEST_LINE + "\n\n" + packageText(); }
+  var SAVE_LINE = "この内容を下書きに保存して（plan・push はしない）。エディタID: " + (DATA.editorId || "-");
+  function pasteText(intent) { return (intent === "save" ? SAVE_LINE : REQUEST_LINE) + "\n\n" + packageText(intent); }
   function isDirty() { return snapshotKey() !== initialKey; }
 
   // ---- 描画 ----
@@ -88,7 +91,9 @@
     + ".blk:hover{outline-color:#9db8f0}.blk.sel{outline:2px solid #1a5cd6;z-index:1}"
     + ".blk.drop-before{box-shadow:0 -3px 0 #1a5cd6}.blk.drop-after{box-shadow:0 3px 0 #1a5cd6}"
     + ".tag{position:absolute;left:0;top:-20px;background:#1a5cd6;color:#fff;font:11px/18px sans-serif;padding:0 6px;border-radius:3px 3px 0 0;display:none}"
-    + ".blk.sel .tag{display:block}.empty{padding:40px;text-align:center;color:#5b6472;font:13px sans-serif;border:2px dashed #b9bec7}";
+    + ".blk.sel .tag{display:block}.empty{padding:40px;text-align:center;color:#5b6472;font:13px sans-serif;border:2px dashed #b9bec7}"
+    + ".blk.sel .ed{cursor:text;outline:1px dashed rgba(26,92,214,.45);outline-offset:2px}.blk.sel .ed:hover{outline-color:#1a5cd6;background-image:linear-gradient(rgba(26,92,214,.06),rgba(26,92,214,.06))}"
+    + ".ed[contenteditable=true]{outline:2px solid #1a5cd6!important;outline-offset:2px;cursor:text;background-image:none!important}";
   function rowOf(b, st) {
     if (blockDef(b.type)) return renderBlockRow(b, st);
     return '<tr><td style="padding:12px 16px;background:#fdecea;color:#b42318;font:13px sans-serif;">' + escText(defOf(b).label) + ": 使えない種類です。選んで削除してください。</td></tr>";
@@ -101,8 +106,105 @@
         + '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="width:100%"><tbody>' + rowOf(b, st) + "</tbody></table></div>";
     }).join("");
     if (!S.design.blocks.length) html = '<div class="empty">左の一覧からブロックを追加してください。</div>';
-    root.innerHTML = "<style>" + CANVAS_CSS + '</style><div style="background:' + st.contentBg + ';">' + sanitize(html) + "</div>";
+    // スマホ表示では、送るメールの @media と同じ指定（余白を詰めるなど）をそのまま効かせる
+    root.innerHTML = "<style>" + CANVAS_CSS + (S.sp ? MOBILE_CSS : "") + '</style><div style="background:' + st.contentBg + ';">' + sanitize(html) + "</div>";
     $("scroll").style.background = st.bg;
+    markEditable();
+  }
+
+  // ---- プレビュー上でそのまま文字を直す ----
+  // 選んだブロックの文字（点線で囲まれた所）をクリックすると、その場で書き換えられる。
+  // 文章は Enter で段落、Shift+Enter で改行。1 行の項目は Enter で確定。Esc で取り消し。既存の太字・リンクは記法（**…**・[…](…)）で保たれる
+  // 直した内容は、右の欄と同じ記法（**太字**、[文言](URL)、空行で段落）に戻して設計データに入れる
+  function editTargets(b, el) {
+    var t = [];
+    var add = function (node, obj, key, kind) { if (node) t.push({ el: node, obj: obj, key: key, kind: kind }); };
+    var td = el.querySelector("td");
+    if (b.type === "heading") add(el.querySelector("h1,h2"), b, "text", "inline");
+    else if (b.type === "text") add(td, b, "text", "para");
+    else if (b.type === "button") add(el.querySelector("a"), b, "label", "line");
+    else if (b.type === "header" && !b.logoUrl) add(td && td.querySelector("div"), b, "text", "line");
+    else if (b.type === "coupon") {
+      var divs = el.querySelectorAll("td[align=center] > div");
+      add(divs[0], b, "title", "line"); add(divs[1], b, "code", "line"); if (b.note) add(divs[2], b, "note", "inline");
+    } else if (b.type === "products") {
+      var cells = el.querySelectorAll("td[valign=top]");
+      (b.items || []).forEach(function (it, i) {
+        var cell = cells[i]; if (!cell) return;
+        var kids = Array.prototype.filter.call(cell.children, function (n) { return n.tagName === "DIV"; });
+        var keys = [];
+        // productCell と同じ表示順（商品名 → 価格 → リンク文言）で対応付ける
+        keys.push("title");
+        if (it.price) keys.push("price");
+        if (it.href && it.label) keys.push("label");
+        keys.forEach(function (k, j) { var n = kids[j]; if (n) add(k === "label" ? n.querySelector("a") : n, it, k, "line"); });
+      });
+    }
+    return t;
+  }
+  function markEditable() {
+    if (!S.sel) return;
+    var el = root.querySelector('.blk[data-id="' + cssEsc(S.sel) + '"]'), b = blockById(S.sel);
+    if (!el || !b) return;
+    editTargets(b, el).forEach(function (t) { t.el.classList.add("ed"); t.el.title = "クリックでこの場で直せます"; t.el._target = t; });
+  }
+  function cssEsc(v) { return String(v).replace(/["\\]/g, "\\$&"); }
+  // 直した DOM を記法の文字に戻す
+  function toMarkup(node, kind) {
+    var out = "";
+    node.childNodes.forEach(function (n) {
+      if (n.nodeType === 3) { out += n.nodeValue.replace(/\u00a0/g, " "); return; }
+      if (n.nodeType !== 1) return;
+      var tag = n.tagName;
+      if (tag === "BR") { out += "\n"; return; }
+      var inner = toMarkup(n, kind === "line" ? "line" : "inline");
+      if (kind !== "line" && (tag === "STRONG" || tag === "B")) out += inner.trim() ? "**" + inner + "**" : inner;
+      else if (kind !== "line" && tag === "A" && n.getAttribute("href")) out += "[" + inner + "](" + n.getAttribute("href") + ")";
+      else if (kind === "para" && (tag === "P" || tag === "DIV")) out += (out && !/\n\n$/.test(out) ? "\n\n" : "") + inner;
+      else if (tag === "DIV" || tag === "P") out += (out ? "\n" : "") + inner;
+      else out += inner;
+    });
+    return out;
+  }
+  function startEdit(t) {
+    if (S.editing) return;
+    endTyping(); remember(false);
+    var before = t.obj[t.key];
+    S.editing = { t: t, before: before };
+    t.el.setAttribute("contenteditable", "true");
+    t.el.spellcheck = false;
+    t.el.focus();
+    var done = function (cancel) {
+      if (!S.editing || S.editing.t !== t) return;
+      t.el.removeEventListener("blur", onBlur); t.el.removeEventListener("keydown", onKeyEdit);
+      t.el.removeEventListener("input", onInput); t.el.removeEventListener("paste", onPaste);
+      if (cancel) t.obj[t.key] = before; else commit(t);
+      if (t.obj[t.key] === before) S.hist.pop(); // 変えなかったときは「元に戻す」の履歴を残さない
+      S.editing = null; endTyping(); renderCanvas(); renderPanel(); refreshStatus();
+    };
+    var onBlur = function () { done(false); };
+    var onInput = function () { commit(t); refreshStatus(); };
+    var onKeyEdit = function (e) {
+      e.stopPropagation();
+      // 日本語入力の変換中（IME の確定・取消）の Enter / Esc は、直す操作として扱わない
+      if (e.isComposing || e.keyCode === 229) return;
+      if (e.key === "Escape") { e.preventDefault(); done(true); return; }
+      if (e.key === "Enter" && (t.kind === "line" || (t.kind === "inline" && !e.shiftKey))) { e.preventDefault(); t.el.blur(); return; }
+      if (e.key === "Enter" && t.kind === "inline" && e.shiftKey) { e.preventDefault(); document.execCommand("insertLineBreak"); }
+    };
+    // 貼り付けは文字だけにする（Web ページの色・リンク・表を持ち込まない）
+    var onPaste = function (e) {
+      e.preventDefault();
+      var text = (e.clipboardData || window.clipboardData).getData("text/plain");
+      document.execCommand("insertText", false, t.kind === "line" ? text.replace(/\s*\n\s*/g, " ") : text);
+    };
+    t.el.addEventListener("blur", onBlur); t.el.addEventListener("keydown", onKeyEdit);
+    t.el.addEventListener("input", onInput); t.el.addEventListener("paste", onPaste);
+  }
+  function commit(t) {
+    var v = toMarkup(t.el, t.kind);
+    v = t.kind === "line" ? v.replace(/\s*\n\s*/g, " ").trim() : v.replace(/[ \t]+\n/g, "\n").replace(/\n{3,}/g, "\n\n").replace(/^\n+|\n+$/g, "");
+    t.obj[t.key] = v;
   }
 
   // 画面に出す前に、HTML ブロックの自由記述に入りうる実行可能な部分を除く（送る HTML は変えない）
@@ -154,6 +256,10 @@
     if (!b) return renderSettings(p);
     var h = document.createElement("h2"); h.textContent = defOf(b).label + " ブロック"; p.appendChild(h);
     p.appendChild(blockActions(b));
+    if (["heading", "text", "button", "coupon", "products"].indexOf(b.type) >= 0 || (b.type === "header" && !b.logoUrl)) {
+      var hint = document.createElement("p"); hint.className = "empty";
+      hint.textContent = "プレビューの点線で囲まれた文字をクリックすると、その場で直せます（Enter で確定、Esc で取り消し）。"; p.appendChild(hint);
+    }
     defOf(b).fields.forEach(function (f) {
       if (f[2] === "items") { p.appendChild(itemsEditor(b, f)); return; }
       p.appendChild(fieldWrap(f[1], makeInput(f[2], b[f[0]], f[3], function (v) { setProp(b, f[0], v); }), f[2]));
@@ -251,14 +357,28 @@
   function clearDrop() { root.querySelectorAll(".drop-before,.drop-after").forEach(function (n) { n.classList.remove("drop-before", "drop-after"); }); }
   function bindCanvas() {
     root.addEventListener("click", function (e) {
+      var ed = e.target.closest ? e.target.closest(".ed") : null;
+      if (ed && ed.getAttribute("contenteditable") === "true") return; // 直している最中のクリック（文字の位置を選ぶ）
       e.preventDefault();
+      if (ed && ed._target) { startEdit(ed._target); return; }
       var el = e.target.closest ? e.target.closest(".blk") : null;
       var next = el ? el.dataset.id : null;
       if (next !== S.sel) $("panel").scrollTop = 0;
       S.sel = next; renderCanvas(); renderPanel();
       if (next) showPanel();
     });
+    // ダブルクリックは、選んでいないブロックでもすぐ直し始める
+    root.addEventListener("dblclick", function (e) {
+      var el = e.target.closest ? e.target.closest(".blk") : null;
+      if (!el || S.editing) return;
+      if (el.dataset.id !== S.sel) { S.sel = el.dataset.id; renderCanvas(); renderPanel(); }
+      var b = blockById(S.sel), blk = root.querySelector('.blk[data-id="' + cssEsc(S.sel) + '"]');
+      var targets = b && blk ? editTargets(b, blk) : [];
+      var pick = targets.filter(function (t) { var r = t.el.getBoundingClientRect(); return e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom; })[0];
+      if (pick) startEdit(pick);
+    });
     root.addEventListener("dragstart", function (e) {
+      if (S.editing) { e.preventDefault(); return; }
       var el = e.target.closest ? e.target.closest(".blk") : null;
       if (el) e.dataTransfer.setData("text/x-move", el.dataset.id);
     });
@@ -313,20 +433,28 @@
   function adaptToPreview() {
     if (IN_PREVIEW) $("alt-note").textContent = "「push 用にコピー」が効かないときは「保存用テキスト」から手でコピーしてください。この画面ではダウンロードできません。";
   }
-  function copyText(force) {
+  function copyText(force, intent) {
     var n = errors().length;
-    if (n && force !== true) { ask("要修正のチェックが " + n + " 件あります（このまま送ると push の前の確認で止まります）。このままコピーしますか？", function () { copyText(true); }); return; }
-    var text = pasteText();
+    if (intent !== "save" && n && force !== true) { ask("要修正のチェックが " + n + " 件あります（このまま送ると push の前の確認で止まります）。このままコピーしますか？", function () { copyText(true, intent); }); return; }
+    var text = pasteText(intent);
     var fallback = function () {
       var ta = document.createElement("textarea"); ta.value = text; document.body.appendChild(ta); ta.select();
       var ok = false; try { ok = document.execCommand("copy"); } catch (e) { ok = false; }
       ta.remove(); return ok;
     };
-    var done = function (ok) { toast(ok ? "コピーしました。チャットの入力欄に貼って、そのまま送ってください（取り込みの依頼文も入っています）。" : "コピーできませんでした。「保存用テキスト」の欄を全部選んでコピーし、チャットに貼って送ってください。"); if (!ok) showPackage(); };
+    var okMsg = intent === "save"
+      ? "下書き保存の内容をコピーしました。チャットに貼ってそのまま送ると、エディタID " + DATA.editorId + " の下書きとして保存されます（Engage には送りません）。"
+      : "コピーしました。チャットの入力欄に貼って、そのまま送ってください（取り込みの依頼文も入っています）。";
+    var done = function (ok) { toast(ok ? okMsg : "コピーできませんでした。「保存用テキスト」の欄を全部選んでコピーし、チャットに貼って送ってください。"); if (!ok) showPackage(intent); };
     if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).then(function () { done(true); }, function () { done(fallback()); });
     else done(fallback());
   }
-  function showPackage() { $("dlg-text").value = pasteText(); openDlg($("dlg")); $("dlg-text").select(); }
+  function showPackage(intent) { $("dlg-text").value = pasteText(intent === "save" ? "save" : "push"); openDlg($("dlg")); $("dlg-text").select(); }
+  function copyPlain(text, msg) {
+    var ta = document.createElement("textarea"); ta.value = text; document.body.appendChild(ta); ta.select();
+    var ok = false; try { ok = document.execCommand("copy"); } catch (e) { /* 手動コピーを案内する */ }
+    ta.remove(); toast(ok ? msg : "コピーできませんでした。表示中のエディタID " + text + " を手でコピーしてください。");
+  }
   function showPlain() {
     var manual = typeof S.design.settings.plaintext === "string";
     $("plain-manual").checked = manual;
@@ -352,7 +480,9 @@
     $("btn-undo").onclick = undo; $("btn-redo").onclick = redo;
     $("btn-settings").onclick = function () { S.sel = null; renderCanvas(); renderPanel(); };
     $("btn-dl").onclick = function () { download(false); };
-    $("btn-copy").onclick = copyText; $("btn-show").onclick = showPackage; $("btn-text").onclick = showPlain;
+    $("btn-copy").onclick = function () { copyText(false, "push"); }; $("btn-save").onclick = function () { copyText(false, "save"); };
+    $("btn-show").onclick = function () { showPackage("push"); }; $("btn-text").onclick = showPlain;
+    $("eid").onclick = function () { copyPlain(DATA.editorId, "エディタID " + DATA.editorId + " をコピーしました。別のチャットでも「エディタID " + DATA.editorId + " を開いて」で続きを開けます。"); };
     $("btn-html").onclick = function () { $("html-text").value = content().html; openDlg($("dlg-html")); };
     $("dlg-close").onclick = function () { closeDlg($("dlg")); };
     $("html-close").onclick = function () { closeDlg($("dlg-html")); };
@@ -361,11 +491,12 @@
     window.addEventListener("beforeunload", function (e) { if (isDirty()) { e.preventDefault(); e.returnValue = ""; } });
   }
   function onKey(e) {
-    var typing = /INPUT|TEXTAREA|SELECT/.test((document.activeElement || {}).tagName || "");
+    var typing = Boolean(S.editing) || /INPUT|TEXTAREA|SELECT/.test((document.activeElement || {}).tagName || "");
     if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "z" && !typing) { e.preventDefault(); if (e.shiftKey) redo(); else undo(); }
     if ((e.key === "Delete" || e.key === "Backspace") && S.sel && !typing && !document.querySelector("dialog[open]")) { e.preventDefault(); removeBlock(S.sel); }
   }
   function setWidth(sp) {
+    S.sp = sp; renderCanvas();
     $("canvas").style.width = sp ? "375px" : "600px";
     $("pv-pc").setAttribute("aria-pressed", String(!sp)); $("pv-sp").setAttribute("aria-pressed", String(sp));
   }
@@ -384,6 +515,8 @@
     $("title").textContent = DATA.templateName;
     $("ws").textContent = "ワークスペース: " + DATA.workspace;
     $("kind").textContent = DATA.isNew ? "新規テンプレート" : "既存テンプレート";
+    $("eid").textContent = "エディタID: " + (DATA.editorId || "-");
+    if (DATA.lastSave) $("eid").title = "最後の保存: " + new Date(DATA.lastSave).toLocaleString("ja-JP") + "（クリックで ID をコピー）";
     $("hint-name").textContent = DATA.templateName + " ";
     root = $("canvas").attachShadow({ mode: "open" });
     buildPalette(); bindCanvas(); bindTop(); bindPlain();

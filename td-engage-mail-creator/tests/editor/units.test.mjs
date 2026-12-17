@@ -21,7 +21,8 @@ test('Liquid: CSSの閉じ括弧とコメントは差し込みとして数えな
   const html = '<head><style>@media(max-width:600px){.row{display:block}}</style></head><!-- }} {% if ignored %} --><p>配信停止</p>';
   const issues = lintMail({ subject: 's', html, plaintext: 't' });
   assert.ok(!issues.some((c) => c.code.startsWith('liquid')));
-  assert.ok(issues.some((c) => c.code === 'head-style'));
+  // 2026-12 以降は <head> の <style> を Engage が消さないので、警告しない
+  assert.ok(!issues.some((c) => c.code === 'head-style'));
 });
 
 test('Liquid: scriptを差し込み検査から除いてもscript禁止は有効', () => {
@@ -53,7 +54,10 @@ test('チェック: 代表的な規則', () => {
   assert.deepEqual(codes(ok), []);
   assert.ok(codes({ ...ok, subject: '' }).includes('subject-empty'));
   assert.ok(codes({ ...ok, html: '<p>{{ a </p>配信停止' }).includes('liquid'));
-  assert.ok(codes({ ...ok, html: '<head><style>a{}</style></head>配信停止' }).includes('head-style'));
+  assert.ok(!codes({ ...ok, html: '<head><style>a{}</style></head>配信停止' }).includes('head-style'));
+  // Beefree の HTML（row-content）で、スマホ用の @media が無いときだけ止める
+  assert.ok(codes({ ...ok, html: '<p class="row-content">配信停止</p>' }).includes('beefree-mobile-css'));
+  assert.ok(!codes({ ...ok, html: '<style>@media (max-width:520px){.row-content{width:100%!important}}</style><p class="row-content">配信停止</p>' }).includes('beefree-mobile-css'));
   assert.ok(codes({ ...ok, html: '<img src="a.png">配信停止' }).includes('relative-url'));
   assert.ok(codes({ ...ok, html: '<img src="https://x/a.png">配信停止' }).includes('img-alt'));
   assert.ok(codes({ ...ok, html: '<a href="{{ url }}">配信停止</a>' }).every((c) => c !== 'relative-url'));

@@ -10,6 +10,7 @@ import sys
 from urllib.parse import urlsplit
 
 PROFILE = re.compile(r"\bprofile\.([A-Za-z_][A-Za-z0-9_]*)")
+UNSUB_TEXT = re.compile(r"配信停止|配信解除|購読停止|unsubscribe|opt-?out", re.I)
 PLACEHOLDER = re.compile(r"\b(?:REPLACE_[A-Z0-9_]+|TODO|FIXME)\b|https?://(?:www\.)?example\.(?:com|org|net|invalid)\b", re.I)
 
 
@@ -20,6 +21,22 @@ class EmailParser(HTMLParser):
         self.warnings = []
         self.hrefs = []
         self.tags = set()
+        self.unsubscribe_links = []
+        self._text = ""
+        self._link = None
+
+    def handle_data(self, data):
+        self._text = (self._text + data)[-80:]
+        if self._link is not None:
+            self._link["text"] += data
+
+    def handle_endtag(self, tag):
+        if tag == "a" and self._link is not None:
+            link, self._link = self._link, None
+            # 配信停止リンク: URL・リンクの文言・直前の文のどれかに「配信停止」などがあるもの
+            if UNSUB_TEXT.search(link["href"]) or UNSUB_TEXT.search(link["text"]) or UNSUB_TEXT.search(link["before"]):
+                self.unsubscribe_links.append(link["href"])
+            self._text = ""  # 前のリンクの「配信停止」を次のリンクの文脈にしない
 
     def handle_starttag(self, tag, attrs):
         self.tags.add(tag)
@@ -38,21 +55,25 @@ class EmailParser(HTMLParser):
             value = (value or "").strip()
             if name == "href":
                 self.hrefs.append(value)
+                if tag == "a":
+                    self._link = {"href": value, "text": "", "before": self._text[-30:]}
+                    self._text = ""
             if not value:
                 self.errors.append("Empty " + name)
             elif "{{" in value or "{%" in value:
                 self.warnings.append("Dynamic URL needs rendered verification")
             else:
-                scheme = urlsplit(value).scheme.lower()
+                parsed = urlsplit(value)
+                scheme = parsed.scheme.lower()
                 allowed = {"https", "http", "mailto"} if name == "href" else {"https", "http"}
                 if scheme not in allowed:
                     self.errors.append("Unsupported/relative URL in " + name)
+                if scheme in {"https", "http"} and not parsed.netloc:
+                    self.errors.append("HTTP URL has no host in " + name)
                 if re.search(r"[\r\n\t]", value):
                     self.errors.append("Control character in URL")
         if tag == "img" and not attrs.get("alt"):
             self.warnings.append("Image lacks descriptive alt; inspect whether it carries essential text")
-        if tag == "style":
-            self.warnings.append("Style blocks will be inlined/removed by Engage; verify the saved result")
 
     def handle_startendtag(self, tag, attrs):
         self.handle_starttag(tag, attrs)
@@ -83,8 +104,24 @@ def check_email(html, subject, plaintext, variables=(), unsubscribe_markers=(), 
         errors.append("Undeclared profile variables: " + ", ".join(missing))
     if "profile[" in combined or "profile [" in combined:
         warnings.append("Bracket/dynamic profile access needs manual variable mapping")
+    # 配信停止: --unsubscribe-marker が無ければ、HTML 内の配信停止リンク（元テンプレートの実 URL など）をそのまま使う
+    def usable_unsubscribe(url):
+        if not url or PLACEHOLDER.search(url):
+            return False
+        if url.startswith(("{{", "{%")):
+            return True
+        try:
+            parsed = urlsplit(url)
+            return parsed.scheme.lower() in {"http", "https"} and bool(parsed.hostname)
+        except ValueError:
+            return False
+    found = [u for u in dict.fromkeys(parser.unsubscribe_links) if usable_unsubscribe(u)]
     if not unsubscribe_markers:
-        errors.append("Supply at least one independently verified unsubscribe marker/URL")
+        if not found:
+            errors.append("No unsubscribe link found in HTML; add one or pass --unsubscribe-marker")
+        for url in found:
+            if "{{" not in url and "{%" not in url and url not in plaintext:
+                warnings.append("Unsubscribe URL in HTML is missing from plaintext: " + url)
     for marker in unsubscribe_markers:
         if not marker or not any(marker in href for href in parser.hrefs):
             errors.append("Verified unsubscribe marker is missing from HTML links")
@@ -96,15 +133,16 @@ def check_email(html, subject, plaintext, variables=(), unsubscribe_markers=(), 
         warnings.append("HTML/plaintext URL sets differ; compare destinations, UTM and unsubscribe manually")
     if set(PROFILE.findall(html + subject)) != set(PROFILE.findall(plaintext + subject)):
         warnings.append("HTML/plaintext profile-variable sets differ")
-    if "<!--[if" in html.lower():
-        warnings.append("Outlook conditional comments may be removed by Engage; verify rendering")
+    styles = " ".join(re.findall(r"<style\b[^>]*>[\s\S]*?</style>", html, re.I))
+    if re.search(r"""\bclass\s*=\s*["'][^"']*\brow-content\b""", html, re.I) and not re.search(r"@media[^{]*\{[^@]*?\.row-content", styles, re.I):
+        errors.append("Beefree HTML lost its mobile CSS (@media for .row-content); restore it with restore_beefree_css.py")
     if re.search(r"\\r\\n|\\n|\\r", html):
         warnings.append("Literal newline escapes remain; inspect their context, do not blindly replace")
     if "charset" not in html.lower():
         warnings.append("Declare UTF-8 charset in a full HTML document")
     return {
         "ok": not errors, "errors": sorted(set(errors)), "warnings": sorted(set(warnings)),
-        "profile_variables": sorted(used), "html_link_count": len(parser.hrefs),
+        "profile_variables": sorted(used), "unsubscribe_links": found, "html_link_count": len(parser.hrefs),
         "sha256": {"html": hashlib.sha256(html.encode()).hexdigest(),
                    "plaintext": hashlib.sha256(plaintext.encode()).hexdigest(),
                    "subject": hashlib.sha256(subject.encode()).hexdigest()},
@@ -119,7 +157,7 @@ def main(argv=None):
     parser.add_argument("--plaintext", required=True, type=Path)
     parser.add_argument("--preheader-file", type=Path)
     parser.add_argument("--variable", action="append", default=[], help="Declared YAML variable name; repeat as needed")
-    parser.add_argument("--unsubscribe-marker", action="append", default=[], help="Verified actual opt-out URL or Liquid marker; repeat as needed")
+    parser.add_argument("--unsubscribe-marker", action="append", default=[], help="Opt-out URL or Liquid marker that must appear in HTML and plaintext; repeat as needed. Omit to use the unsubscribe links found in the HTML")
     args = parser.parse_args(argv)
     try:
         read = lambda path: path.read_text(encoding="utf-8-sig")

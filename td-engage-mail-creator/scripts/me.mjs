@@ -12,6 +12,7 @@
 //   node me.mjs editor  --draft <下書き名>          （AI が work/・design.json を直した後、エディタを作り直す）
 //   node me.mjs mode    --draft <下書き名> --to <blocks|html> [--force]
 //   node me.mjs list
+//   node me.mjs find    --id <エディタID> [--base <作業フォルダ>]   （エディタ ID から下書きを探す。別のチャットで続きを開くとき）
 //   node me.mjs plan    --draft <下書き名>
 //   node me.mjs push    --run <実行フォルダ> [--yes]
 //   node me.mjs rollback --run <実行フォルダ> [--yes]
@@ -22,7 +23,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { openDraft, newDraft, reuseDraft, importPackage, rebuildEditor, listDrafts, setMode, blockizeDraft } from './lib/drafts.mjs';
+import { openDraft, newDraft, reuseDraft, importPackage, rebuildEditor, listDrafts, setMode, blockizeDraft, findDraftById } from './lib/drafts.mjs';
 import { makePlan, push, rollback } from './lib/publish.mjs';
 import { planMarkdown, resultMarkdown, rollbackMarkdown, writeMd } from './lib/report.mjs';
 
@@ -61,6 +62,7 @@ function printOpened(r, verb) {
   }
   console.log(`${verb}: ${r.slug}（${r.mode === 'blocks' ? 'ブロック型' : 'HTML 型'}）`);
   console.log(`エディタ: ${r.editor}`);
+  if (r.editorId) console.log(`エディタID: ${r.editorId}`);
   console.log(`下書き:   ${path.join(r.dir, 'work')}`);
   if (r.inspection) {
     const i = r.inspection;
@@ -72,13 +74,13 @@ function printOpened(r, verb) {
 
 // 「SKILL.md は新しいがスクリプトは古い」状態を止めるための確認。何も書き込まない。
 // features はこの版の me.mjs が持つ機能。SKILL.md はこれを前提に手順を書いている。
-const FEATURES = ['reuse-beefree-blocks', 'html-to-blocks', 'reuse-auto-name', 'inspect', 'liquid-css-safe', 'work-output-guard'];
+const FEATURES = ['reuse-beefree-blocks', 'html-to-blocks', 'reuse-auto-name', 'inspect', 'liquid-css-safe', 'work-output-guard', 'draft-save', 'editor-id', 'preview-inline-edit', 'renderer-v2', 'restore-beefree-css'];
 function checkInstall() {
   const scripts = path.dirname(fileURLToPath(import.meta.url));
   const skill = path.dirname(scripts);
   const manifest = fs.readFileSync(path.join(skill, 'setup', 'manifest.txt'), 'utf8').split('\n').map((s) => s.trim()).filter((s) => s && !s.startsWith('#'));
   const missing = manifest.filter((rel) => !fs.existsSync(path.join(skill, rel)) || fs.statSync(path.join(skill, rel)).size === 0);
-  const required = ['scripts/beefree_to_design.py', 'scripts/extract_email.py', 'scripts/lib/drafts.mjs'].filter((rel) => !manifest.includes(rel));
+  const required = ['scripts/beefree_to_design.py', 'scripts/extract_email.py', 'scripts/lib/drafts.mjs', 'scripts/restore_beefree_css.py', 'scripts/lib/blocks-v1.mjs'].filter((rel) => !manifest.includes(rel));
   const py = spawnSync('python3', ['--version'], { encoding: 'utf8' });
   const python = py.status === 0 ? `${py.stdout || py.stderr}`.trim() : null;
   const ok = !missing.length && !required.length && Boolean(python);
@@ -112,7 +114,12 @@ const commands = {
     const d = r.diff;
     console.log(`取り込みました: ${r.slug}（件名 ${d.subject.changed ? '変更' : '同じ'}・プレヘッダー ${d.preheader.changed ? '変更' : '同じ'}・HTML ${d.html.changed ? '変更' : '同じ'}・テキスト版 ${d.plaintext.changed ? '変更' : '同じ'}）`);
     if (r.backup) console.log(`取り込む前の下書き: ${r.backup}`);
-    console.log('次は plan で push の計画を作ってください。');
+    if (r.rerendered) console.log('古い版のエディタで作った内容なので、今の版で HTML を作り直して取り込みました（表示される文・テキスト版は同じ）。');
+    console.log(`エディタID: ${r.editorId}（保存 ${r.saves} 回目）`);
+    console.log(`エディタ: ${r.editor}`);
+    console.log(r.intent === 'save'
+      ? '下書きとして保存しました（plan・push はしていません）。エディタを開き直して続きを編集できます。'
+      : '次は plan で push の計画を作ってください。');
   },
   editor(base, o) {
     need(o, 'draft');
@@ -129,8 +136,17 @@ const commands = {
   list(base) {
     const rows = listDrafts(base);
     if (!rows.length) { console.log('下書きはありません。'); return; }
-    console.log('| 下書き | テンプレート | ワークスペース | 種別 | 状態 | 最後の push |\n|---|---|---|---|---|---|');
-    rows.forEach((r) => console.log(`| ${r.slug} | ${r.templateName} | ${r.workspace} | ${r.kind} | ${r.state} | ${r.lastPush ? `${r.lastPush.at} ${r.lastPush.status}` : '-'} |`));
+    console.log('| 下書き | エディタID | テンプレート | ワークスペース | 種別 | 状態 | 最後の保存 | 最後の push |\n|---|---|---|---|---|---|---|---|');
+    rows.forEach((r) => console.log(`| ${r.slug} | ${r.editorId} | ${r.templateName} | ${r.workspace} | ${r.kind} | ${r.state} | ${r.lastSave || '-'} | ${r.lastPush ? `${r.lastPush.at} ${r.lastPush.status}` : '-'} |`));
+  },
+  find(base, o) {
+    need(o, 'id');
+    const hits = findDraftById(base, o.id);
+    if (!hits.length) { console.log(`エディタID ${o.id} の下書きは、${base} の下に見つかりません。`); process.exitCode = 1; return; }
+    console.log('| 案件フォルダ（--base） | 下書き | テンプレート | ワークスペース | 型 | 最後の保存 |\n|---|---|---|---|---|---|');
+    hits.forEach((h) => console.log(`| ${h.base} | ${h.slug} | ${h.templateName} | ${h.workspace} | ${h.mode} | ${h.lastSave || '-'} |`));
+    if (hits.length > 1) console.log('同じ ID が複数あります（下書きフォルダをコピーした等）。どれを開くか利用者に確かめてください。');
+    else console.log(`\n開くには: node <me.mjs> editor --base "${hits[0].base}" --draft "${hits[0].slug}"`);
   },
   plan(base, o) {
     need(o, 'draft');
@@ -154,7 +170,7 @@ const commands = {
 
 try {
   const { cmd, opt } = parseArgs(process.argv.slice(2));
-  if (!commands[cmd]) throw new Error(`使い方: node me.mjs <check|open|new|reuse|blockize|import|editor|mode|list|plan|push|rollback> ...（先頭のコメントを参照）`);
+  if (!commands[cmd]) throw new Error(`使い方: node me.mjs <check|open|new|reuse|blockize|import|editor|mode|list|find|plan|push|rollback> ...（先頭のコメントを参照）`);
   if (opt.run) opt.run = path.resolve(opt.run);
   commands[cmd](path.resolve(opt.base || '.'), opt);
 } catch (e) {

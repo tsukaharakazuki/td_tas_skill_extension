@@ -148,7 +148,12 @@ class CheckTests(unittest.TestCase):
         self.assertEqual(self.check()['warnings'], [])
 
     def test_unsubscribe_required_in_both(self):
-        self.assertFalse(self.check(markers=())['ok'])
+        # マーカーを渡さないとき: HTML に配信停止リンクが無ければエラー。テキスト版に無いときは警告
+        self.assertTrue(self.check(markers=())['ok'])
+        self.assertFalse(self.check(html='<p>お知らせ</p>', markers=())['ok'])
+        self.assertFalse(self.check(html='<p>お知らせ</p><!-- ' + OPT + ' -->', markers=())['ok'])
+        self.assertTrue(any('missing from plaintext' in w for w in self.check(text='お知らせ', markers=())['warnings']))
+        # マーカーを渡したとき（従来どおり）: HTML とテキスト版の両方に必要
         self.assertFalse(self.check(text='お知らせ')['ok'])
         self.assertFalse(self.check(html='<p>お知らせ</p><!-- ' + OPT + ' -->')['ok'])
 
@@ -195,9 +200,10 @@ class CheckTests(unittest.TestCase):
         self.assertTrue(result['ok'])
         self.assertFalse(any('URL sets differ' in w for w in result['warnings']))
 
-    def test_outlook_and_literal_escapes_warn(self):
+    def test_outlook_comment_no_longer_warns_but_literal_escapes_do(self):
+        # 2026-12 以降は Engage が条件コメントを消さないので、Outlook の警告は出さない
         result = self.check(html=GOOD + r'<!--[if mso]>Outlook<![endif]-->\n')
-        self.assertTrue(any('Outlook' in w for w in result['warnings']))
+        self.assertFalse(any('Outlook' in w for w in result['warnings']))
         self.assertTrue(any('Literal newline' in w for w in result['warnings']))
 
 
@@ -644,6 +650,111 @@ class SetupTests(unittest.TestCase):
             self.assertEqual(result.returncode, 0, result.stderr)
             self.assertIn('BEGIN td-engage-mail-creator', (Path(folder) / 'CLAUDE.md').read_text(encoding='utf-8'))
             self.assertEqual(sorted(p.name for p in Path(folder).iterdir()), ['Anna', 'CLAUDE.md'])
+
+
+class UnsubscribeAndMobileCssTests(unittest.TestCase):
+    """2026-12-16: 配信停止 URL は HTML のリンクから見つける（マーカー不要）・Beefree のスマホ用 CSS の復元"""
+
+    def run_tool(self, name, *args):
+        return subprocess.run([sys.executable, '-I', str(ROOT / 'scripts' / name), *map(str, args)],
+                              capture_output=True, text=True, check=False)
+
+    def test_real_unsubscribe_link_found_without_marker(self):
+        html = '<html><head><meta charset="UTF-8"></head><body><p>お知らせ</p><p>配信停止は<a href="https://mail.test/mail/optout?x=1">こちら</a></p></body></html>'
+        text = 'お知らせ\n配信停止は こちら https://mail.test/mail/optout?x=1'
+        result = check.check_email(html, 'お知らせ', text, [], (), None)
+        self.assertTrue(result['ok'], result)
+        self.assertEqual(result['unsubscribe_links'], ['https://mail.test/mail/optout?x=1'])
+
+    def test_sample_or_missing_unsubscribe_link_is_error(self):
+        for html in ['<p>配信停止は<a href="https://example.com/unsub">こちら</a></p>', '<p>アプリ内メニューより設定</p>']:
+            result = check.check_email(html, 'お知らせ', 'お知らせ 配信停止', [], (), None)
+            self.assertFalse(result['ok'])
+            self.assertIn('No unsubscribe link found in HTML; add one or pass --unsubscribe-marker', result['errors'])
+
+    def test_link_missing_from_plaintext_is_warning_only(self):
+        html = '<p>お知らせ</p><a href="https://mail.test/mail/optout?x=1">配信停止</a>'
+        result = check.check_email(html, 'お知らせ', 'お知らせ', [], (), None)
+        self.assertTrue(result['ok'], result)
+        self.assertTrue(any('missing from plaintext' in w for w in result['warnings']))
+
+    def test_beefree_html_without_mobile_css_is_error_until_restored(self):
+        html = '<style>p{color:red}</style><p class="row-content">配信停止</p>'
+        self.assertIn('Beefree HTML lost its mobile CSS (@media for .row-content); restore it with restore_beefree_css.py',
+                      check.check_email(html, 'お知らせ', '配信停止', [], (), None)['errors'])
+        restored = '<style>@media (max-width:520px){.row-content{width:100%!important}}</style><p class="row-content">配信停止</p>'
+        self.assertFalse(any('mobile CSS' in e for e in check.check_email(restored, 'お知らせ', '配信停止', [], (), None)['errors']))
+
+    def test_unsubscribe_context_does_not_spread_to_next_link(self):
+        html = '<a href="https://mail.test/off">配信停止</a><a href="https://mail.test/shop">店舗</a>'
+        result = check.check_email(html, '案内', 'https://mail.test/off https://mail.test/shop')
+        self.assertEqual(result['unsubscribe_links'], ['https://mail.test/off'])
+
+    def test_hostless_url_is_not_a_valid_unsubscribe(self):
+        for url in ('https://', 'https:///off', '#unsubscribe', 'mailto:unsubscribe@mail.test'):
+            result = check.check_email('<a href="' + url + '">配信停止</a>', '案内', url)
+            self.assertIn('No unsubscribe link found in HTML; add one or pass --unsubscribe-marker', result['errors'])
+
+    def test_single_quoted_uppercase_class_detected(self):
+        result = check.check_email("<p CLASS = 'row-content'>配信停止</p>", '案内', '配信停止')
+        self.assertTrue(any('mobile CSS' in e for e in result['errors']))
+        with tempfile.TemporaryDirectory() as folder:
+            page = Path(folder) / 'page.html'
+            page.write_text("<html><head></head><body><p CLASS = 'row-content'>x</p></body></html>", encoding='utf-8')
+            self.assertEqual(self.run_tool('restore_beefree_css.py', page, '--check').returncode, 2)
+
+    def test_restore_accepts_full_json_and_checks_mso_and_missing_classes(self):
+        with tempfile.TemporaryDirectory() as folder:
+            target, source, output = (Path(folder) / name for name in ('target.html', 'source.json', 'output.html'))
+            target.write_text('<html><head></head><body><table class="row-content"><tr><td>x</td></tr></table></body></html>', encoding='utf-8')
+            original = '<html><head><!--[if mso]><style>table{border-collapse:collapse}</style><![endif]--><style>@media (max-width:520px){.row-content{width:100%}.row-4 .column-1 .block-1{font-size:10px}}</style></head><body></body></html>'
+            source.write_text(json.dumps([{'data': {'attributes': {'editorType': 'grapesjs', 'htmlTemplate': original}}}]), encoding='utf-8')
+            result = self.run_tool('restore_beefree_css.py', target, '--from', source, '--output', output)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            saved = output.read_text(encoding='utf-8')
+            self.assertIn('<!--[if mso]>', saved)
+            self.assertLess(saved.index('<!--[if mso]>'), saved.index('@media'))
+            self.assertTrue(json.loads(result.stdout)['mobile_css_after'])
+            self.assertEqual(len(json.loads(result.stdout)['warnings']), 2)
+            # .row-content があるだけの CSS では復元成功にしない
+            source.write_text(json.dumps([{'data': {'attributes': {'htmlTemplate': '<head><style>.row-content{width:600px}</style></head>'}}}]), encoding='utf-8')
+            before = output.read_bytes()
+            self.assertNotEqual(self.run_tool('restore_beefree_css.py', target, '--from', source, '--output', output).returncode, 0)
+            self.assertEqual(output.read_bytes(), before)
+
+    def test_restore_script_check_generic_and_refusals(self):
+        with tempfile.TemporaryDirectory() as folder:
+            f = Path(folder)
+            page = f / 'page.html'
+            page.write_text('<html><head><meta charset="UTF-8"></head><body><table class="row-content"><tr><td>x</td></tr></table></body></html>', encoding='utf-8')
+            self.assertEqual(self.run_tool('restore_beefree_css.py', page, '--check').returncode, 2)
+            fixed = f / 'fixed.html'
+            r = self.run_tool('restore_beefree_css.py', page, '--generic', '--output', fixed)
+            self.assertEqual(r.returncode, 0, r.stderr)
+            self.assertIn('@media (max-width:520px)', fixed.read_text(encoding='utf-8'))
+            self.assertEqual(self.run_tool('restore_beefree_css.py', fixed, '--check').returncode, 0)
+            again = self.run_tool('restore_beefree_css.py', fixed, '--generic', '--output', f / 'again.html')
+            self.assertEqual(again.returncode, 0)
+            self.assertIn('"changed": false', again.stdout)
+            self.assertNotEqual(self.run_tool('restore_beefree_css.py', page, '--generic').returncode, 0)  # --output が無い
+            (f / 'nohead.html').write_text('<p class="row-content">x</p>', encoding='utf-8')
+            self.assertNotEqual(self.run_tool('restore_beefree_css.py', f / 'nohead.html', '--generic', '--output', f / 'x.html').returncode, 0)
+            self.assertFalse((f / 'x.html').exists())
+            (f / 'orig-no-media.html').write_text('<html><head><style>p{color:red}</style></head><body></body></html>', encoding='utf-8')
+            r = self.run_tool('restore_beefree_css.py', page, '--from', f / 'orig-no-media.html', '--output', f / 'y.html')
+            self.assertNotEqual(r.returncode, 0)
+            self.assertFalse((f / 'y.html').exists())
+            (f / 'orig.html').write_text('<html><head><style>@media (max-width:520px){.row-content{width:100%!important}}</style></head><body><table class="row-content"></table></body></html>', encoding='utf-8')
+            r = self.run_tool('restore_beefree_css.py', page, '--from', f / 'orig.html', '--output', f / 'z.html')
+            self.assertEqual(r.returncode, 0, r.stderr)
+            self.assertIn('@media (max-width:520px){.row-content', (f / 'z.html').read_text(encoding='utf-8'))
+            # 既存の別ファイルは、--output を指定しても上書きしない
+            preserved = (f / 'z.html').read_bytes()
+            self.assertNotEqual(self.run_tool('restore_beefree_css.py', page, '--generic', '--output', f / 'z.html').returncode, 0)
+            self.assertEqual((f / 'z.html').read_bytes(), preserved)
+            # 入力と同じパスを明示したときだけ上書きできる
+            self.assertEqual(self.run_tool('restore_beefree_css.py', page, '--generic', '--output', page).returncode, 0)
+            self.assertEqual(self.run_tool('restore_beefree_css.py', page, '--check').returncode, 0)
 
 
 if __name__ == '__main__':
