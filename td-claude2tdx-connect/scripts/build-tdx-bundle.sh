@@ -44,11 +44,11 @@ command -v node >/dev/null || { echo "対応する Node.js LTS が必要です";
 NODE_VER="$(node -v)"; NODE_VER="${NODE_VER#v}"
 [[ "$NODE_VER" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "Node.js の安定版が必要です"; exit 1; }
 case "${NODE_VER%%.*}" in
-  22) NODE_MIN=22.23.5 ;; 24) NODE_MIN=24.22.3 ;; 26) NODE_MIN=26.13.1 ;;
+  22) NODE_MIN=22.24.0 ;; 24) NODE_MIN=24.24.0 ;; 26) NODE_MIN=26.15.0 ;;
   *) echo "未対応の Node.js 系列です（対応 LTS: 22 / 24 / 26）"; exit 1 ;;
 esac
 [ "$(printf '%s\n%s\n' "$NODE_VER" "$NODE_MIN" | sort -V | head -1)" = "$NODE_MIN" ] \
-  || { echo "Node.js $NODE_MIN 以上（2026-11-11 のセキュリティ修正版）が必要です"; exit 1; }
+  || { echo "Node.js $NODE_MIN 以上（2026-12-09 のセキュリティ修正版）が必要です"; exit 1; }
 command -v npm >/dev/null || { echo "npm が必要です"; exit 1; }
 COOL_ARGS=()
 if [ "$MIN_AGE" -gt 0 ] 2>/dev/null; then

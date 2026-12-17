@@ -2,9 +2,9 @@
   "name": "tdx-guarded-runtime",
   "version": "1.0.0",
   "private": true,
-  "description": "Security-reviewed runtime overrides; exact pins are intentional.",
+  "description": "Security-reviewed runtime overrides (reviewed 2026-12-17); exact pins are intentional.",
   "overrides": {
-    "tar": "8.1.2",
-    "cross-spawn": "7.1.0"
+    "tar": "8.1.9",
+    "cross-spawn": "7.1.2"
   }
 }

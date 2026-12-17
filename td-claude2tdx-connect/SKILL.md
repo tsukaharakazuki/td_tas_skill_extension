@@ -111,7 +111,7 @@ TD_WORKDIR="<WORKDIR>" NPM_REGISTRY="<URL>" bash setup-tdx.sh plan
 | 利用不可の理由 | お客様側で必要な設定 |
 |---|---|
 | Treasure Data に到達できない | ネットワーク許可に `*.treasuredata.com` / `*.treasuredata.co.jp` |
-| Node.js が無い・古い・脆弱性修正前・EOL | セッション環境に Node.js 22.23.5 / 24.22.3 / 26.13.1 以上（対応する LTS 系列内、2026-11-11 のセキュリティ修正版）。未評価の新系列・プレリリースも不可。用意できなければプラン D |
+| Node.js が無い・古い・脆弱性修正前・EOL | セッション環境に Node.js 22.24.0 / 24.24.0 / 26.15.0 以上（対応する LTS 系列内、2026-12-09 のセキュリティ修正版）。11 月の修正版（22.23.5 / 24.22.3 / 26.13.1）では不足。未評価の新系列・プレリリースも不可。用意できなければプラン D |
 | TLS 検証が無効（`NODE_TLS_REJECT_UNAUTHORIZED=0`） | その設定を外す。外せない環境では tdx を使わない |
 | 証明書チェーンに emSign / eMudhra | なりすましの疑い。**どのプランも進めない。** ネットワーク管理者に確認してもらう |
 | registry.npmjs.org（A） | ネットワーク許可に `registry.npmjs.org` |
@@ -169,8 +169,8 @@ TD_WORKDIR="<WORKDIR>" [NPM_REGISTRY="<URL>"] bash setup-tdx.sh install <A|B|C|D
 - 失敗した場合、既存の `runtime/` は自動で元に戻る
 - C は SHA-256 が一致しない一式を展開しない。既存の一式の依存はこのパッチだけでは直らないため、更新したビルダーの監査を通して作り直す
 - A / B の導入と C の一式作成では署名検証と high 以上の脆弱性監査を必須にする。監査不能・重大な指摘がある場合も停止し、検証を無効化しない。`SKIP_SIGNATURE_CHECK=1` も使わない
-- 2026-12-04 に承認した強制移行として、同梱マニフェストの overrides で `tar@8.1.2` / `cross-spawn@7.1.0` を完全固定する。公開待機はこの2パッケージ名だけ例外とし、ほかの依存は7日を保つ。例外指定対応の npm が必要。マニフェストや検証スクリプトを省略しない
-- A / B / C 導入と C の一式作成で `verify-tdx-runtime.mjs` が固定版とローカル互換性を確認する。旧 bundle・検証失敗なら停止する。[移行記録](references/security-migration-2026-12-04.md) を参照し、macOS のテストを Windows / Linux 実機検証済みと言い換えない
+- 2026-12-17 に、同梱マニフェストの overrides を `tar@8.1.9` / `cross-spawn@7.1.2` に完全固定した。前回の `cross-spawn@7.1.0` は GHSA-w3gc-668g-rf8f（High、Windows のコマンド注入）の修正版（7.1.1 以上）より前だった。公開待機は tar と cross-spawn の2パッケージ名だけ例外とし、ほかの依存は7日を保つ。tar 8.1.9 は公開 2 日目のため、この例外を使う。例外指定対応の npm が必要。マニフェストや検証スクリプトを省略しない
+- A / B / C 導入と C の一式作成で `verify-tdx-runtime.mjs` が固定版とローカル互換性を確認する。旧 bundle・検証失敗なら停止する。[2026-12-17 の更新記録](references/security-update-2026-12-17.md)・[12/04 の移行記録](references/security-migration-2026-12-04.md) を参照し、macOS のテストを Windows / Linux 実機検証済みと言い換えない
 
 ## Step 6: 検証する
 

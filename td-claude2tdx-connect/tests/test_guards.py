@@ -22,7 +22,7 @@ class GuardTests(unittest.TestCase):
         self.env = {k: v for k, v in os.environ.items()
                     if not k.startswith(("TDX_", "TD_", "NODE_", "PYTHON"))}
         self.env.update(PATH=str(self.bin) + ":" + os.environ["PATH"], TD_WORKDIR=str(self.work),
-                        TDX_API_KEY=FAKE_KEY, TDX_SITE="us01", MOCK_NODE_VERSION="v24.22.3",
+                        TDX_API_KEY=FAKE_KEY, TDX_SITE="us01", MOCK_NODE_VERSION="v24.24.0",
                         MOCK_NODE_LOG=str(self.root / "node.log"), MOCK_CURL_LOG=str(self.root / "curl.log"))
         entry = self.work / "runtime/node_modules/@treasuredata/tdx/dist/bin.js"
         entry.parent.mkdir(parents=True)
@@ -109,8 +109,9 @@ printf 200
         self.assertFalse((self.root / "curl.log").exists())
 
     def test_node_floor_blocks_execution(self):
-        accepted = ["v22.23.5", "v24.22.3", "v26.13.1", "v24.23.0"]
-        rejected = ["v22.23.4", "v24.22.1", "v26.12.1", "v25.99.0", "v27.0.0", "v24.22.3-rc.1"]
+        accepted = ["v22.24.0", "v24.24.0", "v24.24.1", "v26.15.0"]
+        rejected = ["v22.23.5", "v22.23.4", "v24.23.0", "v24.22.3", "v24.22.1", "v26.14.0", "v26.13.1",
+                    "v26.12.1", "v25.99.0", "v27.0.0", "v24.24.0-rc.1"]
         for version in accepted + rejected:
             with self.subTest(version=version):
                 result = self.run_guard(["databases"], check=False, MOCK_NODE_VERSION=version)

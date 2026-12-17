@@ -124,13 +124,25 @@ class SecurityUpdateTests(unittest.TestCase):
             self.assertIn(row['latest'], line, row['name'])
             self.assertIn(row['latest_released_at'][:10], line, row['name'])
 
+    def test_runtime_reports_top_level_version_not_nested_copy(self):
+        with tempfile.TemporaryDirectory(prefix='tdx-version-tests-') as folder:
+            runtime = Path(folder) / 'runtime'
+            runtime.mkdir()
+            lock = {'packages': {'node_modules/chalk': {'version': '6.0.1'},
+                                 'node_modules/ora/node_modules/chalk': {'version': '5.6.2'},
+                                 'node_modules/tar': {'version': '8.1.9'}}}
+            (runtime / 'package-lock.json').write_text(json.dumps(lock))
+            versions, _, _ = checker.runtime_versions(runtime)
+            self.assertEqual(versions['chalk'], '6.0.1')
+            self.assertEqual(versions['tar'], '8.1.9')
+
     def test_snapshot_matches_actual_override_policy(self):
         data = json.loads((PLUGIN / 'references/security-inventory.json').read_text())
         policy = json.loads((PLUGIN / 'tdx-runtime-package.json').read_text())
         rows = {row['name']: row for row in data['npm']}
         for name, version in policy['overrides'].items():
             self.assertEqual(rows[name]['adopted'], version)
-            self.assertEqual(rows[name]['security_patch_applied_on'], '2026-12-04')
+            self.assertEqual(rows[name]['security_patch_applied_on'], '2026-12-17')
         self.assertEqual(rows['@treasuredata/tdx']['adopted'], data['default_tdx'])
         self.assertEqual(set(rows), checker.PUBLIC_NPM_NAMES)
 

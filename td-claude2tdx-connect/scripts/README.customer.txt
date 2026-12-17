@@ -41,8 +41,8 @@ registry.npmjs.org への通信は不要です。Treasure Data のドメイン�
     貼ってしまった場合は、Treasure Data の管理画面でそのキーを無効化し、作り直してください。
   ・サポートへの問い合わせや社内での共有のときに、tdx_key.txt や TreasureAI フォルダごとを
     添付しないでください。誤って共有した場合も、キーを無効化して作り直してください。
-  ・Claude のセッションの Node.js が 2026年11月11日のセキュリティ修正版
-    （22.23.5 / 24.22.3 / 26.13.1）より古い場合、tdx は使えません。
+  ・Claude のセッションの Node.js が 2026年12月9日のセキュリティ修正版
+    （22.24.0 / 24.24.0 / 26.15.0）より古い場合、tdx は使えません。
     対応する LTS 系列（22 / 24 / 26）だけを使い、未評価の新系列・プレリリースも使いません。
     その場合は「プラン D：curl のみ」（機能限定）が案内されます。
   ・tdx_key.txt をメモ帳で保存するとき、文字コードは「UTF-8」のままにしてください。
@@ -61,6 +61,6 @@ registry.npmjs.org への通信は不要です。Treasure Data のドメイン�
   signatures.txt     全パッケージのレジストリ署名の検証結果
   compatibility.txt  修正版依存と実 tdx のローカル互換性検証結果
 
-  このキットは tar 8.1.2 / cross-spawn 7.1.0 に強制固定しています。
+  このキットは tar 8.1.9 / cross-spawn 7.1.2 に固定しています。
   TreasureAI 内の tdx-runtime-package.json と verify-tdx-runtime.mjs も
   導入時に必要です。削除しないでください。古いキットは作り直しが必要です。

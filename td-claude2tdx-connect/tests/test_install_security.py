@@ -33,7 +33,7 @@ class InstallSecurityTests(unittest.TestCase):
                     if not k.startswith(("TDX_", "TD_", "NPM_", "npm_config_", "NODE_"))
                     and k != "SKIP_SIGNATURE_CHECK"}
         self.env.update(PATH=str(self.bin) + ":" + os.environ["PATH"],
-                        TD_WORKDIR=str(self.work), MOCK_NODE_VERSION="v24.22.3",
+                        TD_WORKDIR=str(self.work), MOCK_NODE_VERSION="v24.24.0",
                         MOCK_NPM_LOG=str(self.root / "npm.log"))
         self.tool("node", '''#!/bin/bash
 if [ "$1" = -v ]; then printf '%s\\n' "$MOCK_NODE_VERSION"
@@ -86,10 +86,11 @@ esac
         return p.read_text() if p.exists() else ""
 
     def test_setup_node_release_matrix(self):
-        accepted = ["v22.23.5", "v22.24.0", "v24.22.3", "v24.23.0", "v26.13.1", "v26.14.0"]
-        rejected = ["v22.23.4", "v24.22.1", "v24.22.2", "v26.12.1", "v26.13.0",
+        accepted = ["v22.24.0", "v22.24.1", "v24.24.0", "v24.25.0", "v26.15.0", "v26.16.0"]
+        rejected = ["v22.23.5", "v22.23.4", "v24.22.3", "v24.23.0", "v24.22.1", "v24.22.2",
+                    "v26.13.1", "v26.14.0", "v26.12.1", "v26.13.0",
                     "v20.99.0", "v23.99.0", "v25.99.0", "v27.0.0", "v99.0.0",
-                    "v24.22.3-rc.1", "v24.22.3+unreviewed", "garbage"]
+                    "v24.24.0-rc.1", "v24.24.0+unreviewed", "garbage"]
         for version in accepted + rejected:
             with self.subTest(version=version):
                 result = subprocess.run(
@@ -116,7 +117,7 @@ esac
         self.assertIn("audit signatures", log)
         self.assertIn("--audit-level=high", log)
         manifest = json.loads((self.work / 'runtime/package.json').read_text())
-        self.assertEqual(manifest['overrides'], {'tar': '8.1.2', 'cross-spawn': '7.1.0'})
+        self.assertEqual(manifest['overrides'], {'tar': '8.1.9', 'cross-spawn': '7.1.2'})
         self.assertIn('--before=', log)
         self.assertIn('--min-release-age-exclude=tar', log)
         self.assertIn('--min-release-age-exclude=cross-spawn', log)

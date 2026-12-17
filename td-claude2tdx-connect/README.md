@@ -13,9 +13,9 @@ Treasure AI の公式 CLI **[tdx](https://tdx.treasuredata.com/)** を使って�
 
 ## 技術・バージョン・パッチ管理台帳
 
-**最終確認日: 2026-12-04（JST）／台帳作成: Treasure Work**
+**最終確認日: 2026-12-17（JST）／台帳作成: Treasure Work**
 
-この節を今後の更新確認の入口にします。機械可読の値と公開日時は [security-inventory.json](references/security-inventory.json)、初回診断は [12/03の記録](references/security-review-2026-12-03.md)、強制移行は [12/04の記録](references/security-migration-2026-12-04.md) が根拠です。
+この節を今後の更新確認の入口にします。機械可読の値と公開日時は [security-inventory.json](references/security-inventory.json)、初回診断は [12/03の記録](references/security-review-2026-12-03.md)、強制移行は [12/04の記録](references/security-migration-2026-12-04.md)、12/17の更新は [更新記録](references/security-update-2026-12-17.md) が根拠です。
 
 > **日付・適用範囲の読み方**
 > - **上流最新版・公開日**: 提供元が公開した版とその日付。通常リリースとセキュリティリリースは別物です。npmの公開日はUTC表記です。
@@ -47,59 +47,59 @@ Treasure AI の公式 CLI **[tdx](https://tdx.treasuredata.com/)** を使って�
 
 | 対象 | 今回の採用・観測版 | 上流最新版／公開日 | 直近のセキュリティ修正・本パッチの状態 | 確認先 |
 |---|---|---|---|---|
-| Node.js 22 LTS | 下限22.23.5 | 22.23.5／2026-11-11 | 下限更新を12/03に実装。告知11/11 | [公式release index](https://nodejs.org/dist/index.json) |
-| Node.js 24 LTS | **24.23.0**で実検証 | 24.23.0／2026-11-30 | セキュリティ下限24.22.3。分離した試験用Nodeを**12/04に配置**。アプリ同梱Nodeは変更なし | [11月セキュリティ告知](https://nodejs.org/en/blog/vulnerability/november-2026-security-releases) |
-| Node.js 26 LTS | 下限26.13.1。26系での実機試験は未実施 | 26.14.0／2026-11-30 | セキュリティ下限26.13.1。告知11/11 | [公式release index](https://nodejs.org/dist/index.json) |
+| Node.js 22 LTS | 下限**22.24.0** | 22.24.0／2026-12-07（index） | 12/17に下限を更新。セキュリティ告知12/09（High含む17件）。11月の22.23.5では不足 | [公式release index](https://nodejs.org/dist/index.json)・[12月告知](https://nodejs.org/en/blog/vulnerability/december-2026-security-releases) |
+| Node.js 24 LTS | 下限**24.24.0**。**24.24.0で実ビルド検証** | 24.24.0／2026-12-07（index） | 公式SHASUMS照合のうえ隔離配置し、12/17にビルド・互換性を検証。**Treasure Work同梱Nodeは v24.22.1で下限未満**（アプリ提供元の更新が必要。こちらでは変更していない） | [12月告知](https://nodejs.org/en/blog/vulnerability/december-2026-security-releases) |
+| Node.js 26 LTS | 下限**26.15.0**。26系の実ビルド検証は未実施（版判定のみ） | 26.15.0／2026-12-07（index） | 12/17に下限を更新。告知12/09 | [公式release index](https://nodejs.org/dist/index.json)・[12月告知](https://nodejs.org/en/blog/vulnerability/december-2026-security-releases) |
 | npm | **11.21.3**（試験用Node同梱） | **12.2.3／2026-11-18 UTC** | 12系への更新は未実施。公開待機例外を扱えるnpmが必要 | [配布情報](https://registry.npmjs.org/npm) |
 | Bash | OSの**3.2.57**で検証 | **5.3.20／2026-09-15**（patch 20告知） | 上流の最新security専用版は未特定。OS版の適用日は未確認・今回変更なし | [公式patches](https://ftp.gnu.org/pub/gnu/bash/bash-5.3-patches/) |
 | Python | OSの**3.9.6**で検証 | **3.15.2／2026-10-25**（security release） | **3.9は2025-10-31に上流EOL**。OS提供元の対応状況は未確認。今回変更なし | [公式release](https://www.python.org/downloads/release/python-3152/)・[support](https://devguide.python.org/versions/) |
 | curl / libcurl | OSの**8.7.1** | **8.23.0／2026-10-14**（security fixesを含む） | OS提供元パッチ・CA更新日は未確認。今回変更なし | [releases](https://curl.se/docs/releases.html)・[security](https://curl.se/docs/security.html) |
 | OpenSSL（PATH上のコマンド） | **4.0.3** | **4.1.1／2026-12-01**。4.0系の修正版は4.0.4 | 新しいsecurity releaseあり。今回コマンドを更新していない。Node同梱ライブラリとは別 | [公式advisory](https://openssl-library.org/news/secadv/20261201.txt) |
 | LibreSSL（OS版コマンド／curl表示） | **3.3.6** | **4.4.1／2026-11-11**（security fixを含む） | OS提供元の対応状況・適用日は未確認。今回変更なし | [公式](https://www.libressl.org/)・[release notes](https://ftp.eu.openbsd.org/pub/OpenBSD/LibreSSL/libressl-4.4.1-relnotes.txt) |
-| OSのtar / libarchive | bsdtar **3.5.3**／libarchive **3.7.4** | libarchive **3.8.11／2026-10-30**（security/bugfix） | npmのtar 8.1.2に移行しても、このOSライブラリは更新されない。適用日は未確認 | [release](https://github.com/libarchive/libarchive/releases/tag/v3.8.11)・[advisories](https://github.com/libarchive/libarchive/security/advisories) |
+| OSのtar / libarchive | bsdtar **3.5.3**／libarchive **3.7.4** | libarchive **3.8.11／2026-10-30**（security/bugfix） | npmのtar 8.1.9に移行しても、このOSライブラリは更新されない。適用日は未確認 | [release](https://github.com/libarchive/libarchive/releases/tag/v3.8.11)・[advisories](https://github.com/libarchive/libarchive/security/advisories) |
 | Info-ZIP Zip | Apple変更版**3.0** | **3.0／2008-07-07** | 同じ版番号でも安全性／ベンダーパッチ日は未確認。上流の最新security専用版も未特定 | [公式Zip](https://infozip.sourceforge.net/Zip.html)・[FAQ](https://infozip.sourceforge.net/FAQ.html) |
 | OS基本コマンド | `find` / `awk` / `sed` / `grep` / `sort` / `tr` / `cut` / `head` / `tail` / `date` / `mktemp` / `wc` / `timeout` 等 | BSD/GNU混在のため一つの最新版は定義しない。各OSパッケージで確認 | OS提供元の適用日は未確認。`sha256sum`が無い環境の`shasum`はPerl実装で、Perlの版も実行環境側で確認 | [Apple security](https://support.apple.com/100100)／利用Linuxのsecurity tracker |
 
-Nodeのセキュリティ版は22.23.5 / 24.22.3 / 26.13.1。**公式告知は11/11**、release indexの公開日は22系が11/11、24・26系が11/10で表記差があるため混同しません。27系はalphaで、採用対象外です。Bash patch 20も告知日9/15とFTPのタイムスタンプ9/14を区別します。
+Nodeのセキュリティ版は22.24.0 / 24.24.0 / 26.15.0。**公式告知は12/09**、release indexの公開日は12/07で表記差があるため混同しません。11月の22.23.5 / 24.22.3 / 26.13.1は下限から外しました。27系はalphaで、採用対象外です。Bash patch 20も告知日9/15とFTPのタイムスタンプ9/14を区別します。
 
-**Nodeに同梱される主な部品（今回の24.23.0で実測）**: OpenSSL **3.5.9**、libuv **1.52.1**、zlib **1.3.2.1-motley-9f9f52c**、Brotli **1.2.1**、Node内蔵undici **7.30.2**、V8 **13.6.233.17-node.66**。独立した最新版の確認・適用は未実施で、原則Nodeの配布更新で置き換えます。下表のnpm版undici 8.13.1とは別物です。
+**Nodeに同梱される主な部品（24.24.0で12/17に`process.versions`から実測）**: OpenSSL **3.5.10**、libuv **1.52.1**、zlib **1.4-02826db**、Brotli **1.2.1**、Node内蔵undici **7.30.4**、V8 **13.6.233.17-node.66**。独立した最新版の確認・適用は未実施で、原則Nodeの配布更新で置き換えます。下表のnpm版undici 8.14.1とは別物です。
 
 > **確認を優先する項目**
 > 1. **Python 3.9のEOL**: 上流では修正が出ません。OS提供元の保守状況を確認し、対応するPythonへ移す判断が必要です。
-> 2. **Node内蔵OpenSSL 3.5.9 → 同系列最新3.5.10（12/01）**: CVE-2026-120666はLowでAES-SIVへのAAD追加順という条件付き。通常のtdx HTTPS通信への影響は未確認で、直ちに悪用可能とは断定しません。`openssl`コマンドを上げてもNode内蔵は直りません。Node提供元の評価・修正版を追います。
+> 2. **Node内蔵OpenSSL**: 24.24.0で3.5.10を確認（12/17、`process.versions`）。CVE-2026-120666はLowでAES-SIVへのAAD追加順という条件付き。通常のtdx HTTPS通信への影響は未確認で、直ちに悪用可能とは断定しません。`openssl`コマンドを上げてもNode内蔵は変わりません。
 > 3. **PATH上のOpenSSL 4.0.3、OSのcurl / LibreSSL / libarchive / Bash**: ベンダーのバックポート・適用履歴を確認します。12/01のOpenSSL advisoryには4.xのECH等の条件付き問題もあり、当該機能の使用有無を別途評価します。
 
 ### tdxとnpmライブラリ一覧
 
-既定tdxは **2026.10.10（公開2026-10-27 UTC）**、上流最新は **2026.12.0（公開2026-12-02 UTC）**。CLI自体は最新版に変えず、修正版依存への固定と互換性検証を適用しています。
+既定tdxは **2026.10.10（公開2026-10-27 UTC）**、npmのlatestタグは **2026.12.3（公開2026-12-10 UTC）**（2026.12.4は12/16公開のnextタグで、未採用）。CLI自体は最新版に変えず、修正版依存への固定と互換性検証を適用しています。
 
-以下は**2026-12-04に生成・検証したbundleの値**です。tdxの直接依存20件に、重要な間接依存cross-spawnを加えています。全推移依存はbundleの`package-lock.json` / CycloneDX SBOMを正とし、READMEで179パッケージすべてを手作業管理しません。
+以下は**2026-12-17に生成・検証したbundleの値**です（lockfileの採用版を[チェッカー](scripts/check-security-updates.py)の`--runtime`で照合済み）。tdxの直接依存20件に、重要な間接依存cross-spawnを加えています。全推移依存はbundleの`package-lock.json` / CycloneDX SBOMを正とし、READMEで179パッケージすべてを手作業管理しません。
 
 | npmパッケージ | 役割 | 採用版 | 上流最新版 | 最新版公開日（UTC） |
 |---|---|---|---|---|
-| `tar` | Workflowのアーカイブ | **8.1.2** | **8.1.2** | 2026-12-03 |
-| `cross-spawn` | MCP SDKの子プロセス起動（間接依存） | **7.1.0** | 8.0.0 | 2026-11-29 |
+| `tar` | Workflowのアーカイブ | **8.1.9** | **8.1.9** | 2026-12-15 |
+| `cross-spawn` | MCP SDKの子プロセス起動（間接依存） | **7.1.2** | 8.0.0 | 2026-11-29 |
 | `@modelcontextprotocol/sdk` | MCP実装 | 1.32.2 | 1.32.2 | 2026-10-23 |
-| `fastify` | HTTPサーバー | 5.12.8 | 5.12.8 | 2026-11-02 |
+| `fastify` | HTTPサーバー | 5.12.8 | 5.12.10 | 2026-12-15 |
 | `@fastify/cors` | CORS制御 | 11.4.3 | 11.4.3 | 2026-11-13 |
-| `undici` | HTTPクライアント | 8.13.1 | 8.14.0 | 2026-11-27 |
+| `undici` | HTTPクライアント | 8.14.1 | 8.14.1 | 2026-12-04 |
 | `yaml` | YAML解析 | 2.9.1 | 2.9.1 | 2026-09-11 |
 | `zod` | 入力・設定の検証 | 4.6.7 | 4.6.7 | 2026-10-12 |
 | `dotenv` | 環境変数ファイル | 18.0.10 | 18.0.10 | 2026-11-09 |
 | `commander` | CLI引数解析 | 15.1.0 | 15.1.0 | 2026-11-07 |
 | `semver` | 版の判定 | 7.8.6 | 7.8.6 | 2026-11-02 |
-| `ignore` | 除外ファイルの判定 | 7.0.17 | 7.0.17 | 2026-11-25 |
+| `ignore` | 除外ファイルの判定 | 7.0.17 | 7.0.18 | 2026-12-15 |
 | `json-bigint` | 大きな整数のJSON | 1.0.0 | 1.0.0 | 2020-07-14 |
 | `@types/json-bigint` | 型定義（実行処理なし） | 1.0.4 | 1.0.4 | 2023-11-07 |
 | `jsonc-parser` | コメント付きJSON | 3.3.1 | 3.3.1 | 2024-06-24 |
-| `@napi-rs/keyring` | OSキーチェーンのJS窓口。ネイティブoptionalは除外 | 2.1.2 | 2.1.2 | 2026-10-19 |
+| `@napi-rs/keyring` | OSキーチェーンのJS窓口。ネイティブoptionalは除外 | 2.1.2 | 2.1.3 | 2026-12-14 |
 | `chalk` | 端末の色 | 6.0.1 | 6.0.1 | 2026-09-27 |
 | `cli-table3` | 端末の表 | 0.6.5 | 0.6.5 | 2024-05-12 |
 | `ora` | 進捗表示 | 9.4.1 | 10.0.0 | 2026-10-31 |
 | `prompts` | 対話入力 | 2.4.2 | 2.4.2 | 2021-10-07 |
 | `string-width` | 端末の文字幅 | 8.3.0 | 9.0.0 | 2026-11-11 |
 
-各パッケージの根拠URL・採用版の公開日時は [JSON台帳](references/security-inventory.json) にあります。`latest`との差は **tdx / npm / cross-spawn / ora / string-width / undiciの6件**。差があるだけで脆弱とは限らず、同じ版でも安全とは限りません。cross-spawnは指摘修正済み7.1.0を維持し不要なメジャー移行を避け、undiciは公開待機7日を維持しています。今回はここに挙げた別ライブラリを追加更新していません。
+各パッケージの根拠URL・採用版の公開日時は [JSON台帳](references/security-inventory.json) にあります。`latest`との差は **tdx / npm / cross-spawn / fastify / ignore / @napi-rs/keyring / ora / string-width の8件**。差があるだけで脆弱とは限らず、同じ版でも安全とは限りません。cross-spawnは修正済みの7.x最新 **7.1.2** を採用し、8.xへのメジャー移行は避けています。fastify・ignore・@napi-rs/keyringの新版は公開7日以内のため今回は採用しません（12/17時点でGitHub Advisory上に該当advisoryは見つかっていません）。今回はここに挙げた別ライブラリを追加更新していません。
 
 ### いつパッチを当てたか・何を確認したか
 
@@ -109,12 +109,14 @@ Nodeのセキュリティ版は22.23.5 / 24.22.3 / 26.13.1。**公式告知は11
 | **2026-12-04** | **tarを8.1.2、cross-spawnを7.1.0に強制固定**。公開待機の例外はこの2名だけ。Node 24.23.0を分離配置 | 試験bundleとA/B/Cの試験導入に反映。tar採用版の公開日は12/03 UTC、cross-spawn 7.1.0の公開日は11/28 UTC |
 | 2026-12-04 | npm監査・署名・実tdx SDKのローカル往復・CLI help・顧客キット | npm指摘0件、179署名、A/B/C・24回帰テスト合格。Windows/Linux実機・顧客固有ミラーは未検証 |
 | 2026-12-04 | この台帳と読み取り専用の版比較を追加 | **最新版確認と脆弱性監査は別**。OSツール更新・実TD更新・自動更新／定期実行は行っていない |
+| **2026-12-17** | **tarを8.1.9、cross-spawnを7.1.2に固定**（cross-spawn 7.1.0はGHSA-w3gc-668g-rf8f未修正）。Node下限を**22.24.0 / 24.24.0 / 26.15.0**へ（12/09告知）。tar 8.1.9は公開7日未満のため**tar名だけの例外**で導入 | 隔離したNode 24.24.0（公式SHA-256照合）で実ビルド。npm audit 0件・署名179・互換性OK。**実TD API・Windows/Linux実機・Node 22/26の実ビルドは未実施** |
+| 2026-12-17 | 版比較チェッカーの修正: 入れ子の別版（chalk・string-width）を採用版と誤判定していた不具合を、トップレベル優先に変更 | テストを追加。配布済みの一式・runtimeは自動では変わらない |
 
 **配布先の本当の導入日時**は各作業フォルダの`tdx_setup.conf`の`INSTALLED_AT`（UTC）、実体の依存は`runtime/package-lock.json`で確認します。ファイルのmtimeやこのREADMEの適用日で代用しません。bundle名のtdx版が同じでも中身は変わるため、導入記録には**bundleのSHA-256・SBOM・監査時刻・Node/npm/OS版・導入日時**をセットで残してください。
 
 ### 次回以降の確認手順（自動更新しない）
 
-推奨頻度は**週1回・配布前・上流security告知時**。次回の定期確認目安は**2026-12-11**。この時点では修正版2パッケージも公開から7日を超えるため、名前指定の待機例外を外せるかも見直します（完全固定は継続）。これは確認目安で、自動スケジュールを登録したものではありません。
+推奨頻度は**週1回・配布前・上流security告知時**。次回の定期確認目安は**2026-12-23以降**。tar 8.1.9は2026-12-22に公開から7日を超えるため、その時点で名前指定の例外なしに再ビルドできるか確認し、可能なら例外を外します（完全固定は継続）。これは確認目安で、自動スケジュールを登録したものではありません。
 
 ```bash
 # 1) 通信なし: 記録された採用版と最新版を一覧化
@@ -132,7 +134,7 @@ npm audit --prefix /absolute/path/TreasureAI/runtime --package-lock-only --omit=
 npm audit signatures --prefix /absolute/path/TreasureAI/runtime --omit=optional
 ```
 
-版比較は**ファイル変更・install・TD API呼び出し・キー読込をしません**。ネットワーク不調は「未確認」、7日超の古い記録は「再確認必要」と扱います。終了コードは **0=版差なし、1=版差あり（脆弱性確定ではない）、2=未確認／取得失敗／記録が古い**。`--runtime`時のnpmはlockfileから版を確定できないため未確認になります。Nodeの`runtime_node_at_install`も導入時の記録であり、現在のPATH上のNodeを保証しません。
+版比較は**ファイル変更・install・TD API呼び出し・キー読込をしません**。ネットワーク不調は「未確認」、7日超の古い記録は「再確認必要」と扱います。終了コードは **0=版差なし、1=版差あり（脆弱性確定ではない）、2=未確認／取得失敗／記録が古い**。`--runtime`時のnpmはlockfileから版を確定できないため未確認になります。Nodeの`runtime_node_at_install`も導入時の記録であり、現在のPATH上のNodeを保証しません。`--runtime`時はnpmが依存ロックに無いため常に「未確認」となり、終了コードは2になります（既知の制限）。
 
 **版比較はCVE・署名の再監査をしません。** 以前の「監査0件」は確認日付き履歴として表示するだけです。OS・Bash・Python・curl・OpenSSL・CAストア・ホスト/SaaSの最新版とベンダーパッチは上の公式リンク／提供元情報で別途確認します。npm監査はレジストリに依存名・版を送るため、private依存を含む別プロジェクトには無断で流用しないでください。
 
@@ -175,16 +177,18 @@ npmの追加調査は [GitHub Advisory Database](https://github.com/advisories?q
 | **C. オフライン一式** | 管理端末で作った一式を SHA-256 照合して展開 | **TD ドメインのみ** | npm を許可できない |
 | **D. curl のみ** | tdx を入れず、同梱の `td-api.sh` を使う | **TD ドメインのみ** | Node.js を用意できない（機能限定） |
 
-A〜C は **Node.js 22.23.5 / 24.22.3 / 26.13.1 以上**（対応する LTS 系列内、2026年11月11日のセキュリティリリース以降）が必要です。それより前の版、EOL 系列、未評価の新系列、プレリリースでは導入も実行もしません。どのプランでも、tdx は版を完全固定し、install スクリプトを実行せずに入れます。A / B では、公開から 7 日未満の依存パッケージを使いません（`NPM_MIN_AGE_DAYS`）。ただし今回承認した修正版 `tar@8.1.2` / `cross-spawn@7.1.0` だけは完全固定の緊急例外とします（npm の `min-release-age-exclude` 対応が必要）。A / B の導入と C の一式作成は、レジストリ署名検証と `npm audit --audit-level=high` を必須とし、high / critical の検出時・検証不能時には中止します。
+A〜C は **Node.js 22.24.0 / 24.24.0 / 26.15.0 以上**（対応する LTS 系列内、2026年12月9日のセキュリティリリース以降）が必要です。それより前の版（11月の 22.23.5 / 24.22.3 / 26.13.1 を含む）、EOL 系列、未評価の新系列、プレリリースでは導入も実行もしません。どのプランでも、tdx は版を完全固定し、install スクリプトを実行せずに入れます。A / B では、公開から 7 日未満の依存パッケージを使いません（`NPM_MIN_AGE_DAYS`）。ただし修正版に完全固定した `tar@8.1.9`（公開 2026-12-15）と `cross-spawn@7.1.2` だけは名前指定の緊急例外とします（npm の `min-release-age-exclude` 対応が必要）。A / B の導入と C の一式作成は、レジストリ署名検証と `npm audit --audit-level=high` を必須とし、high / critical の検出時・検証不能時には中止します。
 
-> **2026-12-04 更新:** ユーザー承認により `overrides` で `tar@8.1.2` / `cross-spawn@7.1.0` へ強制移行しました。実依存監査は **0件**、179パッケージの署名検証とローカルの実 tdx 互換性テストも合格。A / B / C 導入と C のビルド時に固定版・互換性を検証し、失敗時は停止します。既存 runtime や旧 bundle は自動修復されないため再作成・再導入が必要です。[移行と検証の記録](references/security-migration-2026-12-04.md) を参照してください。
+> **2026-12-17 更新:** `overrides` を `tar@8.1.9` / `cross-spawn@7.1.2` に変更し、Node.js の下限を 12/09 の修正版（22.24.0 / 24.24.0 / 26.15.0）に上げました。実ビルドでは npm audit **0件**、179パッケージの署名検証、実 tdx の互換性テストが合格。詳細は [更新記録](references/security-update-2026-12-17.md) を参照してください。12/04 に入れた `tar@8.1.2` / `cross-spawn@7.1.0` は cross-spawn の High 脆弱性（修正版 7.1.1 以上）より前だったため置き換えています。
+>
+> A / B / C 導入と C のビルド時に固定版・互換性を検証し、失敗時は停止します。既存 runtime や旧 bundle は自動修復されないため再作成・再導入が必要です。[12/04 の移行記録](references/security-migration-2026-12-04.md) も参照してください。
 
 ### 診断の例
 
 ```
 == 環境の診断（作業フォルダ: .../TreasureAI / リージョン: ap01 / tdx 2026.10.10）
 [OK] Treasure Data に到達できる（api.treasuredata.co.jp）
-[OK] Node.js v22.23.5（セキュリティ修正版）
+[OK] Node.js v22.24.0（セキュリティ修正版）
 [--] 導入済みの tdx: なし
 [--] registry.npmjs.org: 到達できない、または npm が無い
 [--] 社内ミラー: 未指定（NPM_REGISTRY）
@@ -209,7 +213,7 @@ A〜C は **Node.js 22.23.5 / 24.22.3 / 26.13.1 以上**（対応する LTS 系�
 [OK] 証明書チェーン: api-cdp.treasuredata.co.jp に emSign / eMudhra を含まない
 [OK] 到達: api-workflow.treasuredata.co.jp
 [OK] 証明書チェーン: api-workflow.treasuredata.co.jp に emSign / eMudhra を含まない
-[OK] Node.js v22.23.5（セキュリティ修正版）
+[OK] Node.js v22.24.0（セキュリティ修正版）
 [OK] 版: tdx 2026.10.10
 [OK] 認証: 成功
 [OK] 見えるデータベース: 12 件（多すぎる場合はポリシーで絞る）
@@ -330,7 +334,7 @@ Claude のネットワークアクセス設定で、許可ドメインに次を�
 
 ## プラン C: オフライン一式を作る
 
-npm に到達できる管理された端末（または社内ミラーを使える端末）で1回だけ実行します。Node.js 22.23.5 / 24.22.3 / 26.13.1 以上が必要です。
+npm に到達できる管理された端末（または社内ミラーを使える端末）で1回だけ実行します。Node.js 22.24.0 / 24.24.0 / 26.15.0 以上が必要です。
 
 ```bash
 ./scripts/build-tdx-bundle.sh 2026.10.10 ~/TreasureAI
@@ -340,7 +344,7 @@ NPM_REGISTRY=https://npm.example.co.jp/ ./scripts/build-tdx-bundle.sh 2026.10.10
 
 スクリプトが行うこと:
 
-1. `@treasuredata/tdx` を版完全固定で取得し、`tdx-runtime-package.json` の overrides で `tar@8.1.2` / `cross-spawn@7.1.0` を強制する。ほかの依存は公開待機 7 日を保ち、全依存を `package-lock.json` に記録する
+1. `@treasuredata/tdx` を版完全固定で取得し、`tdx-runtime-package.json` の overrides で `tar@8.1.9` / `cross-spawn@7.1.2` を強制する。ほかの依存は公開待機 7 日を保ち、全依存を `package-lock.json` に記録する
 2. install スクリプトを実行しない
 3. OS 依存のネイティブモジュール（キーチェーン連携。API キーは環境変数で渡すため不要）を除外し、Mac で作っても Linux のセッションで動く一式にする
 4. `npm audit signatures` で全パッケージのレジストリ署名を検証する。失敗したら一式を作らない
@@ -384,15 +388,15 @@ bash td-claude2tdx-connect/scripts/make-customer-kit.sh 2026.10.10 ~/Desktop
 - tdx は起動時に `registry.npmjs.org` へ新しい版の有無を問い合わせることがあります（タイムアウト 2 秒）。許可していない環境では失敗して無視されるだけで、動作に影響はありません
 - 公開待機 7 日（`--before`）は維持します。修正版に完全固定した `tar` / `cross-spawn` だけを名前指定で例外化し、その推移依存には待機を適用します。全体の待機を無効化せず、署名・監査・互換性テストを併用します
 
-### 2026-12-04 時点のセキュリティ情報への対応
+### 2026-12-04 時点のセキュリティ情報への対応（12/17 に更新済み）
 
-従来の Treasure AI の[セキュリティ情報](https://www.treasure.ai/blog/security-update-php-nodejs-emudhra-pingcap-tidb)に加え、[Node.js の11月11日公式告知](https://nodejs.org/en/blog/vulnerability/november-2026-security-releases)と npm / GitHub Advisory の一次情報を確認しました。
+従来の Treasure AI の[セキュリティ情報](https://www.treasure.ai/blog/security-update-php-nodejs-emudhra-pingcap-tidb)に加え、Node.js の公式告知と npm / GitHub Advisory の一次情報を確認しました。12/17 の対応は [更新記録](references/security-update-2026-12-17.md) にまとめています。
 
-| 件 | このプラグインへの影響 | 対応 |
+| 件 | このプラグインへの影響 | 対応（現在） |
 |---|---|---|
-| Node.js 2026年11月11日のセキュリティリリース（TLS 検証回避 CVE-2026-123877、プロキシ認証情報露出 CVE-2026-123871 ほか） | tdx は Node.js で動き、API キーを付けて TLS で TD に接続する | 修正版（22.23.5 / 24.22.3 / 26.13.1）以上を同じ LTS 系列内で要求。setup / guard / builder で古い版・未対応系列・プレリリースを拒否 |
-| cross-spawn: Windows のバッチ起動時のコマンドインジェクション（CVE-2026-137199） | 旧依存 `7.0.6` を検出。Windows の該当起動経路が対象 | overrides で `7.1.0` に完全固定。macOS のローカル子プロセステスト合格。Windows 実機でのテストは未実施 |
-| node-tar のシンボリックリンク経由のパス逸脱等（CVE-2026-140244 ほか） | 旧依存 `tar@7.5.24` を検出。SHA-256 だけでは修復されない | overrides で `8.1.2` に強制移行。実 tdx のアーカイブ作成・比較・展開を模擬 API で確認し、移行後の依存監査は0件 |
+| Node.js 2026年12月9日のセキュリティリリース（HTTP/2 の遠隔クラッシュ CVE-2026-143941、TLS 証明書検証の不備 CVE-2026-143942 / 143943 ほか） | tdx は Node.js で動き、API キーを付けて TLS で TD に接続する | 修正版（22.24.0 / 24.24.0 / 26.15.0）以上を同じ LTS 系列内で要求。11月の修正版（22.23.5 等）は不足。setup / guard / builder で古い版・未対応系列・プレリリースを拒否 |
+| cross-spawn: Windows のバッチ起動時のコマンドインジェクション（GHSA-ghv9-86vm-4v8m）、Windows のコマンド注入（GHSA-w3gc-668g-rf8f） | 旧依存 `7.0.6` を検出。12/04 に入れた `7.1.0` は後者の修正前 | overrides で `7.1.2`（7.x の最新）に完全固定。Windows 実機でのテストは未実施 |
+| node-tar のシンボリックリンク経由のパス逸脱等（CVE-2026-140244 ほか）、8.1.8・8.1.9 の硬化 | 旧依存 `tar@7.5.24` を検出。SHA-256 だけでは修復されない | overrides で `8.1.9` に固定。実 tdx のアーカイブ作成・比較・展開を模擬 API で確認し、依存監査は0件 |
 | eMudhra（emSign）の中間 CA 鍵の侵害 | 侵害された CA で TD のドメインの偽証明書が作られると、API キーを盗まれるおそれがある | Node.js 修正版は CA 証明書を更新済み。`plan` / `verify` が TD への接続の証明書チェーンを調べ、emSign / eMudhra が含まれていれば中止する。`td-api.sh`（curl）はシステムの CA ストアを使うため、OS の CA 証明書も最新にする |
 | TLS 検証を緩める設定 | `NODE_TLS_REJECT_UNAUTHORIZED=0` や `~/.curlrc` の `insecure` があると上記の対策が効かない | `NODE_TLS_REJECT_UNAUTHORIZED=0` なら導入・実行しない。`td-api.sh` は `~/.curlrc` を読まない（`curl -q`） |
 | PingCAP / TiDB Cloud の侵害（サポート用資料に含まれていた認証情報の流出） | このプラグインは TiDB を使わない。教訓は「ログや問い合わせ資料に API キーを入れない」こと | 監査ログ（`tdx_audit.log`）では API キーの形の文字列を `***` に置き換える。サポートへの問い合わせに `tdx_key.txt` を添付しない。キーを共有してしまった疑いがあれば無効化して作り直す |

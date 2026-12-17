@@ -53,6 +53,13 @@ def runtime_versions(runtime):
         raise ValueError('A package-lock v2/v3 packages map is required')
     versions = {}
     for name in PUBLIC_NPM_NAMES - {'npm'}:
+        # The top-level copy is the version this runtime imports. Nested copies
+        # (e.g. an older chalk under another package) are reported only when no
+        # top-level copy exists, so they do not look like a pinned-version drift.
+        top = packages.get('node_modules/' + name)
+        if isinstance(top, dict) and top.get('version'):
+            versions[name] = str(top['version'])
+            continue
         values = {str(record['version']) for path, record in packages.items()
                   if (path == 'node_modules/' + name or path.endswith('/node_modules/' + name))
                   and isinstance(record, dict) and record.get('version')}

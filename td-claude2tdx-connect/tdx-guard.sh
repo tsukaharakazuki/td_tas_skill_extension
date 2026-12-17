@@ -204,8 +204,8 @@ if [ "$DECISION" = deny ]; then
 fi
 
 # ---------- 実行環境（API キーを送る前に毎回確かめる） ----------
-# 2026-11-11 のセキュリティ修正版。未確認のメジャー・プレリリースは許可しない。
-NODE_MIN_PATCHED="22.23.5 24.22.3 26.13.1"
+# 2026-12-09 のセキュリティ修正版（22.24.0 / 24.24.0 / 26.15.0）。未確認のメジャー・プレリリースは許可しない。
+NODE_MIN_PATCHED="22.24.0 24.24.0 26.15.0"
 node_patched() {
   local v major minor patch m m_major m_minor m_patch
   v="$(node -v 2>/dev/null)" || return 1
@@ -225,6 +225,6 @@ env_deny() {
   exit 126
 }
 [ "${NODE_TLS_REJECT_UNAUTHORIZED:-}" = 0 ] && env_deny "NODE_TLS_REJECT_UNAUTHORIZED=0 で TLS 検証が無効になっています"
-node_patched || env_deny "Node.js $(node -v 2>/dev/null || echo なし) は脆弱性修正前かサポート終了の版です（対応する安定版 22.23.5 / 24.22.3 / 26.13.1 以上が必要。setup-tdx.sh plan で確認）"
+node_patched || env_deny "Node.js $(node -v 2>/dev/null || echo なし) は脆弱性修正前かサポート終了の版です（対応する安定版 22.24.0 / 24.24.0 / 26.15.0 以上が必要。setup-tdx.sh plan で確認）"
 
 real_tdx ${ARGS[@]+"${ARGS[@]}"}
