@@ -184,7 +184,9 @@ function productCell(it, st, widthPct, imgPx, fg = st.text) {
   return `<td width="${widthPct}%" valign="top" align="center" style="width:${widthPct}%;padding:0 6px 16px;">${img}${title}${price}${link}</td>`;
 }
 function productGrid(b, st) {
-  const cols = Number(b.columns) === 3 ? 3 : 2;
+  // 列数は 1〜6。範囲外・未設定は従来どおり 2 列（2・3 列の出力は変わらない）
+  const n = Number(b.columns);
+  const cols = [1, 2, 3, 4, 5, 6].includes(n) ? n : 2;
   const items = Array.isArray(b.items) ? b.items : [];
   const widthPct = Math.floor(100 / cols);
   const imgPx = Math.floor(536 / cols) - 12;
@@ -217,7 +219,7 @@ export const BLOCKS = {
     defaults: { label: '詳しく見る', href: 'https://', align: 'center', bg: '', color: '#ffffff', radius: 4 } },
   divider: { label: '区切り線', fields: [['color', '線の色', 'color'], ['thickness', '太さ（px）', 'number']], defaults: { color: '#e5e7eb', thickness: 1 } },
   spacer: { label: '余白', fields: [['height', '高さ（px）', 'number']], defaults: { height: 24 } },
-  products: { label: '商品', fields: [['columns', '列の数', 'select', [['2', '2 列'], ['3', '3 列']]], ['bg', '背景色', 'color'], ['color', '文字色', 'color'], ['items', '商品', 'items', [['image', '画像の URL', 'url'], ['title', '商品名', 'text'], ['price', '価格', 'text'], ['href', 'リンク先', 'url'], ['label', 'リンクの文言', 'text']]]],
+  products: { label: '商品', fields: [['columns', '列の数', 'select', [['1', '1 列'], ['2', '2 列'], ['3', '3 列'], ['4', '4 列'], ['5', '5 列'], ['6', '6 列']]], ['bg', '背景色', 'color'], ['color', '文字色', 'color'], ['items', '商品', 'items', [['image', '画像の URL', 'url'], ['title', '商品名', 'text'], ['price', '価格', 'text'], ['href', 'リンク先', 'url'], ['label', 'リンクの文言', 'text']]]],
     defaults: { columns: '2', items: [{ image: '', title: '商品名', price: '¥0', href: 'https://', label: '詳しく見る' }, { image: '', title: '商品名', price: '¥0', href: 'https://', label: '詳しく見る' }] } },
   coupon: { label: 'クーポン', fields: [['title', '見出し', 'text'], ['code', 'クーポンコード', 'text'], ['note', '注記', 'textarea'], ['borderColor', '枠と文字の色', 'color'], ['bg', '背景色', 'color']],
     defaults: { title: 'クーポンコード', code: 'CODE', note: '有効期限: ', borderColor: '', bg: '' } },

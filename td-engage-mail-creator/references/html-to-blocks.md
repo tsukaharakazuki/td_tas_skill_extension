@@ -48,7 +48,7 @@ grapesjs の既存テンプレートを `reuse` で転用すると、完成HTML�
 | 背景色付きのリンクボタン | `button` | `label` = 文言、`href`、`bg` = 背景色、`color` = 文字色、`radius` |
 | 区切り線（hr・細い枠線の行） | `divider` | `color`、`thickness`（px） |
 | 高さだけの余白 | `spacer` | `height`（px） |
-| 商品の画像・名前・価格の並び | `products` | `columns` = `"2"` か `"3"`、`items`（9 個まで。`image`・`title`・`price`・`href`・`label`） |
+| 商品の画像・名前・価格の並び | `products` | `columns` = `"1"`〜`"6"`（元の並びの列数に合わせる。7 個以上は行が折り返す）、`items`（9 個まで。`image`・`title`・`price`・`href`・`label`） |
 | 点線で囲んだクーポンコード | `coupon` | `title`、`code`、`note`、`borderColor` |
 | 配信停止リンクを含むフッター | `footer` | `text`（本文）、`unsubscribeText`（リンクの前の文）、`unsubscribeLabel`（リンクの文言）、`unsubscribeUrl`（元の URL）、`company`（会社名・住所） |
 | 上のどれにも当てはまらないもの（複雑な表組み、独自レイアウト、条件分岐をまたぐ塊） | `html` | `html` = 表の 1 行に入る原文（インライン style）、`padded` = 左右の余白が要るか |

@@ -51,7 +51,9 @@ export function legacyRenderMatches(design, content, renderer) {
   if (renderer !== undefined && renderer !== 1) return false;
   const nonempty = (v) => v !== undefined && v !== null && v !== '';
   if (design.blocks.some((b) => (['heading', 'text', 'products'].includes(b.type) && nonempty(b.bg))
-    || (b.type === 'products' && nonempty(b.color)))) return false;
+    || (b.type === 'products' && nonempty(b.color))
+    // 旧版は 2 列・3 列しか描かなかった。それ以外の列数は旧版の出力と区別できないため、移行の根拠にしない
+    || (b.type === 'products' && b.columns !== undefined && !['2', '3'].includes(String(b.columns))))) return false;
   const expected = legacyContentFromDesign(design, content.subject);
   return expected.html === content.html && (expected.plaintext || '') === (content.plaintext || '');
 }

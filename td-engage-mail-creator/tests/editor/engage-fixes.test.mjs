@@ -239,6 +239,22 @@ for (const [name, edit] of designEdits) {
   });
 }
 
+test('旧版の設計に 3 列を超える商品の列数がある場合は、旧版の出力と一致しても移行の根拠にしない', () => {
+  const f = blockDraft({ legacy: true, design: fixtureDesign() });
+  const edited = structuredClone(f.design);
+  edited.blocks.push({ id: 'products-1', type: 'products', columns: '4', items: [{ title: '商品', price: '100', href: 'https://shop.example.test/item', label: '見る' }] });
+  // v1 は 4 列を 2 列として描くので、旧版の出力と一致する本文を渡す。ガードが無ければ一致して移行されてしまう
+  const legacyOutput = { ...legacyContentFromDesign(edited, f.content.subject), subject: f.content.subject };
+  assert.equal(legacyContentFromDesign(edited, f.content.subject).html, legacyOutput.html, '旧版の出力とは一致する（ガードが無ければ移行されてしまう）');
+  assert.equal(legacyRenderMatches(edited, legacyOutput, undefined), false);
+  // 2 列・3 列は旧版でも描けていたので、従来どおり移行の対象になりうる
+  for (const columns of ['2', '3']) {
+    const ok = structuredClone(f.design);
+    ok.blocks.push({ id: 'products-1', type: 'products', columns, items: [{ title: '商品', price: '100', href: 'https://shop.example.test/item', label: '見る' }] });
+    assert.equal(legacyRenderMatches(ok, { ...legacyContentFromDesign(ok, f.content.subject), subject: f.content.subject }, undefined), true);
+  }
+});
+
 for (const [type, field] of [['heading', 'bg'], ['text', 'bg'], ['products', 'bg'], ['products', 'color']]) {
   const makeDesign = () => {
     const d = fixtureDesign();

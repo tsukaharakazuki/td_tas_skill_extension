@@ -9,7 +9,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { sha, readWork, readJson } from '../../scripts/lib/draft.mjs';
 import { contentSum, lintMail } from '../../scripts/lib/checks.mjs';
-import { renderDesign, contentFromDesign, lintDesign, defaultDesign, escText, safeUrl, newBlock, inlineMarkup } from '../../scripts/lib/blocks.mjs';
+import { renderDesign, contentFromDesign, lintDesign, defaultDesign, escText, safeUrl, newBlock, inlineMarkup, BLOCKS } from '../../scripts/lib/blocks.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const ME = path.join(here, '..', '..', 'scripts', 'me.mjs');
@@ -181,6 +181,27 @@ test('Round B1: 差し込みの中は記法・改行・引用符を変えない�
   const p = { ...newBlock('products', 'z3') };
   p.items = Array.from({ length: 10 }, () => ({ ...p.items[0], href: 'https://x.example/' }));
   assert.ok(lintDesign({ ...d, blocks: [p] }).some((c) => c.code === 'items-max'));
+});
+
+test('商品: 列数は 1〜6 列で描画し、範囲外・未設定は従来どおり 2 列', () => {
+  const items = Array.from({ length: 7 }, (_, i) => ({ image: '', title: `商品${i + 1}`, price: '', href: '', label: '' }));
+  // 行の先頭は必ず商品なので、<tr><td width=…> の数が行数になる。商品の列には valign=top がある（余白の列にはない）
+  const shape = (columns) => {
+    const html = renderDesign({ ...defaultDesign(), blocks: [{ id: 'p', type: 'products', columns, items }] }, 's');
+    const widths = [...html.matchAll(/<td width="(\d+)%" valign="top"/g)].map((m) => m[1]);
+    return { rows: (html.match(/<tr><td width="/g) || []).length, widths: [...new Set(widths)], products: widths.length };
+  };
+  for (const cols of ['1', '2', '3', '4', '5', '6']) {
+    const n = Number(cols);
+    assert.deepEqual(shape(cols), { rows: Math.ceil(7 / n), widths: [String(Math.floor(100 / n))], products: 7 }, `${cols} 列`);
+  }
+  for (const bad of ['0', '7', '', 'abc', undefined]) {
+    assert.deepEqual(shape(bad), { rows: 4, widths: ['50'], products: 7 }, `範囲外「${bad}」は 2 列`);
+  }
+  // 入力欄の選択肢は 1〜6
+  const field = BLOCKS.products.fields.find((f) => f[0] === 'columns');
+  assert.deepEqual(field[3].map((o) => o[0]), ['1', '2', '3', '4', '5', '6']);
+  assert.equal(BLOCKS.products.defaults.columns, '2');
 });
 
 test('Round B1: ブロックの形をしていない要素・未知の種類はチェックで止める', () => {

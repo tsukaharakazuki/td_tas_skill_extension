@@ -34,7 +34,7 @@
 | `button` | ボタン | `label`, `href`（必須）, `align`, `bg`, `color`, `radius`（px） |
 | `divider` | 区切り線 | `color`, `thickness`（px） |
 | `spacer` | 余白 | `height`（px） |
-| `products` | 商品 | `columns`（`"2"` / `"3"`）, `bg`（背景色）, `color`（文字色）, `items`: `[{ "image", "title", "price", "href", "label" }]`（9 個まで） |
+| `products` | 商品 | `columns`（`"1"`〜`"6"`、既定 `"2"`。範囲外は 2 列）, `bg`（背景色）, `color`（文字色）, `items`: `[{ "image", "title", "price", "href", "label" }]`（9 個まで） |
 | `coupon` | クーポン | `title`, `code`, `note`, `borderColor`, `bg` |
 | `footer` | フッター | `text`, `unsubscribeText`, `unsubscribeLabel`, `unsubscribeUrl`（必須）, `company`, `align`, `bg`, `color` |
 | `html` | HTML | `html`（表の 1 行の中身。インライン style で書く）, `padded`（true で左右の余白） |
