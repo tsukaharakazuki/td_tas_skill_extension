@@ -52,6 +52,8 @@ td-engage-mail-creator/
     beefree_to_design.py      # inspectとbeefreeJson→design.jsonの近似変換（標準ライブラリのみ）
     extract_email.py          # parse-url / extract / draft / compare（オフライン）
     check_email.py            # 静的QA（オフライン）
+    restore_beefree_css.py    # Beefree 由来の HTML に、消えたスマホ用 CSS を戻す（オフライン）
+    beefree_css.py            # スマホ用 CSS が残っているかの判定（上の 3 つが使う）
     check_image.py            # 画像の形式・名前の検査とコピー（オフライン。アップロードはしない）
     new_case.py               # 担当者・案件フォルダの作成（既存は残す。my は予約語）
     setup_workspace.py        # 配置の検証と CLAUDE.md の管理ブロック更新（バックアップ付き）

@@ -1,5 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { readYamlFields, setYamlFields, sha } from '../../scripts/lib/draft.mjs';
 import { lintMail } from '../../scripts/lib/checks.mjs';
 import { lineDiff, visibleLines } from '../../scripts/lib/diff.mjs';
@@ -42,6 +43,28 @@ test('Liquid: CSSとコメントの外の本物の本文・属性・TXTの壊れ
 test('Liquid: 本文をHTMLから除かず、raw内のCSSも誤検知しない', () => {
   const html = '{% if profile.a %}<style>@media(x){a{color:red}}</style>{% endif %}{% raw %}{{{% endraw %}<p>{{ profile.a }}</p>配信停止';
   assert.ok(!lintMail({ subject: 's', html, plaintext: 't' }).some((c) => c.code.startsWith('liquid')));
+});
+
+test('Liquid: <style> の中の壊れた差し込みも検知し、正しいものは止めない', () => {
+  const liquid = (css, body = '') => lintMail({ subject: 's', html: `<style>${css}</style>${body}<p>配信停止</p>`, plaintext: 't' }).filter((c) => c.code.startsWith('liquid')).map((c) => c.code);
+  for (const css of ['a{color:{{ profile.color }}', 'a{color:{{ profile.color }}}', '.a{{% if x %}color:red{% endif %}}', '.a{{{ x }}}', "a{color:{{ x | default: '}' }}}", 'a{width:100%}@media(x){b{width:50%}}', "{% # it's a note %}a{color:red}", '{% assign c = "{{" %}']) {
+    assert.deepEqual(liquid(css), [], css);
+  }
+  for (const css of ['a{color:{{ profile.color }', 'a{color:{{ profile.color;} @media(x){b{color:red}}', '{% if x a{width:100%}']) {
+    assert.ok(liquid(css).includes('liquid'), css);
+  }
+  assert.deepEqual(liquid('{% if x %}a{color:red}'), ['liquid-block']);
+  assert.deepEqual(liquid('{% if x %}a{color:red}', '{% endif %}'), []);
+});
+
+test('Beefree のスマホ用 CSS: 残っているものは通し、消えたもの・効かないものは知らせる', () => {
+  const cases = JSON.parse(readFileSync(new URL('../mobile_css_cases.json', import.meta.url), 'utf8'));
+  for (const { name, mobile, head } of cases) {
+    const html = `<html><head>${head}</head><body><table class="row-content stack"><tr><td>配信停止</td></tr></table></body></html>`;
+    assert.equal(lintMail({ subject: 's', html, plaintext: 't' }).some((c) => c.code === 'beefree-mobile-css'), !mobile, name);
+  }
+  // 名前の似た別の class は Beefree とみなさない
+  assert.ok(!lintMail({ subject: 's', html: '<p class="my-row-content">配信停止</p>', plaintext: 't' }).some((c) => c.code === 'beefree-mobile-css'));
 });
 
 test('sha: 空文字と null を同じとみなす', () => {

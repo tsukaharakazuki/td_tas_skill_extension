@@ -9,6 +9,10 @@ import re
 import sys
 from urllib.parse import urlsplit
 
+sys.dont_write_bytecode = True
+sys.path.append(str(Path(__file__).resolve().parent))  # python3 -I では、このフォルダが検索先に入らない
+from beefree_css import has_mobile_css, is_beefree_html  # noqa: E402
+
 PROFILE = re.compile(r"\bprofile\.([A-Za-z_][A-Za-z0-9_]*)")
 UNSUB_TEXT = re.compile(r"配信停止|配信解除|購読停止|unsubscribe|opt-?out", re.I)
 PLACEHOLDER = re.compile(r"\b(?:REPLACE_[A-Z0-9_]+|TODO|FIXME)\b|https?://(?:www\.)?example\.(?:com|org|net|invalid)\b", re.I)
@@ -133,8 +137,7 @@ def check_email(html, subject, plaintext, variables=(), unsubscribe_markers=(), 
         warnings.append("HTML/plaintext URL sets differ; compare destinations, UTM and unsubscribe manually")
     if set(PROFILE.findall(html + subject)) != set(PROFILE.findall(plaintext + subject)):
         warnings.append("HTML/plaintext profile-variable sets differ")
-    styles = " ".join(re.findall(r"<style\b[^>]*>[\s\S]*?</style>", html, re.I))
-    if re.search(r"""\bclass\s*=\s*["'][^"']*\brow-content\b""", html, re.I) and not re.search(r"@media[^{]*\{[^@]*?\.row-content", styles, re.I):
+    if is_beefree_html(html) and not has_mobile_css(html):
         errors.append("Beefree HTML lost its mobile CSS (@media for .row-content); restore it with restore_beefree_css.py")
     if re.search(r"\\r\\n|\\n|\\r", html):
         warnings.append("Literal newline escapes remain; inspect their context, do not blindly replace")

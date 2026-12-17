@@ -16,6 +16,7 @@ references/html-to-blocks.md
 references/editor-ai-studio.md
 scripts/extract_email.py
 scripts/check_email.py
+scripts/beefree_css.py
 scripts/check_image.py
 scripts/new_case.py
 scripts/setup_workspace.py
@@ -43,6 +44,7 @@ templates/email.html
 templates/email.txt
 tests/test_tools.py
 tests/test_beefree_to_design.py
+tests/mobile_css_cases.json
 tests/editor/blocks.test.mjs
 tests/editor/engage-fixes.test.mjs
 tests/editor/preview-edit.test.mjs

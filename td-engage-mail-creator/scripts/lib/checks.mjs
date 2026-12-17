@@ -22,18 +22,22 @@ export function lintMail(m) {
   const htmlBody = stripLiquidLiteral(html)
     .replace(/<!--[\s\S]*?(?:-->|$)/g, '')
     .replace(/<(style|script)\b[^>]*>[\s\S]*?(?:<\/\1\s*>|$)/gi, '');
+  // <style> の中の差し込みも Engage が置き換える。CSS の }} と見分けるため、開きごとに閉じを探す
+  const styled = stripLiquidLiteral(html).replace(/<style\b[^>]*>|<!--[\s\S]*?(?:-->|$)/gi, (s) => (/^<style/i.test(s) ? s : ''));
+  const brokenInStyle = (styled.match(/<style\b[^>]*>[\s\S]*?(?:<\/style\s*>|$)/gi) || []).some(unclosedLiquid);
   const textBody = stripLiquidLiteral(text);
   const braces = (open, close) => htmlBody.split(open).length !== htmlBody.split(close).length;
-  if (braces('{{', '}}') || braces('{%', '%}')) add('error', 'liquid', '差し込み（{{ }} / {% %}）の開き・閉じの数が合いません。');
+  if (braces('{{', '}}') || braces('{%', '%}') || brokenInStyle) add('error', 'liquid', '差し込み（{{ }} / {% %}）の開き・閉じの数が合いません。');
   const textBraces = (open, close) => textBody.split(open).length !== textBody.split(close).length;
   if (textBraces('{{', '}}') || textBraces('{%', '%}')) add('error', 'liquid-text', 'テキスト版の差し込み（{{ }} / {% %}）の開き・閉じの数が合いません。');
 
-  const badHtml = liquidBlocks(htmlBody); const badText = liquidBlocks(text);
+  const noScript = styled.replace(/<(script)\b[^>]*>[\s\S]*?(?:<\/\1\s*>|$)/gi, '');
+  const badHtml = liquidBlocks(noScript); const badText = liquidBlocks(text);
   if (badHtml) add('error', 'liquid-block', `差し込みの ${badHtml} の対応が合いません。`);
   if (badText) add('error', 'liquid-block-text', `テキスト版の差し込みの ${badText} の対応が合いません。`);
   // Beefree 由来の HTML（class=row-content）で、スマホ用の @media が無い（2026-12 より前の保存で消された版）
-  const styles = (html.match(/<style[\s\S]*?<\/style>/gi) || []).join(' ');
-  if (has(/\bclass\s*=\s*["'][^"']*\brow-content\b/i) && !/@media[^{]*\{[^@]*?\.row-content/i.test(styles)) {
+  const classes = html.match(/\bclass\s*=\s*["'][^"']*["']/gi) || [];
+  if (classes.some((c) => /["'\s]row-content["'\s]/i.test(c)) && !hasMobileCss(html)) {
     add('error', 'beefree-mobile-css', 'Beefree の HTML から、スマホ用の CSS（<style> の @media）が消えています。スマホで帯の幅・列の並び・文字サイズが崩れます。restore_beefree_css.py で元の Beefree から戻してください。');
   }
   const relative = count(/\s(?:src|href)=["'](?!https?:|mailto:|tel:|#|{{|{%)[^"']+["']/gi);
@@ -48,6 +52,48 @@ export function lintMail(m) {
   if (!text.trim()) add('warn', 'plaintext-empty', 'テキスト版が空です（「HTML から作る」で作れます）。');
   if (!pre.trim()) add('info', 'preheader-empty', 'プレヘッダーが空です（受信一覧で件名の後ろに本文の冒頭が表示されます）。');
   return out;
+}
+
+// <style> の中に、閉じていない差し込みがあるか。CSS の { } と混ざるので数では比べず、開きごとに閉じを見る。
+// a{{% if x %} や a{{{ x }}} の 1 つめの { は CSS の括弧
+export function unclosedLiquid(css) {
+  const closed = /^\{(?:\{(?:(?:"[^"]*"|'[^']*'|[^{}"'])*|[^{}]*)\}\}|%(?:(?:"[^"]*"|'[^']*'|[^{}"'])*|[^{}]*)%\})/;
+  const open = /\{%|\{\{(?![{%])/;
+  let rest = css;
+  while (open.test(rest)) {
+    rest = rest.slice(rest.search(open));
+    const m = closed.exec(rest);
+    if (!m) return true;
+    rest = rest.slice(m[0].length);
+  }
+  return false;
+}
+
+// 幅の狭い画面向けの @media の中に、.row-content の指定があるか。
+// Outlook 用のコメント・CSS のコメント・印刷用は数えない。
+// scripts/beefree_css.py と同じ決まり（例は tests/mobile_css_cases.json。両方のテストが読む）
+export function hasMobileCss(html) {
+  const isNot = (q) => /^\s*not\b/i.test(q);
+  const forScreen = (media) => media.split(',').some((q) => !(isNot(q) ? /\b(?:screen|all)\b/i : /\bprint\b/i).test(q));
+  const narrow = /\bmax-(?:device-)?width\b|\bwidth\s*<|>=?\s*width\b/i; // max-width / width <= 600px / 600px >= width
+  // not は全体を裏返すので、「not 印刷」「not 広い幅」も幅の狭い画面に効く
+  const forNarrow = (q) => (isNot(q) ? /\bprint\b|\bmin-(?:device-)?width\b/i.test(q) : forScreen(q) && narrow.test(q));
+  let css = '';
+  for (const m of html.matchAll(/<!--[\s\S]*?-->|<style\b([^>]*)>([\s\S]*?)<\/style\s*>/gi)) {
+    const media = /(?<![\w-])media\s*=\s*["']?([^"'>]*)/i.exec(m[1] || '');
+    if (m[2] !== undefined && (!media || forScreen(media[1]))) css += `${m[2].replace(/\/\*[\s\S]*?(?:\*\/|$)/g, '')}\n`;
+  }
+  const blockAfter = (start) => {
+    let depth = 1;
+    for (let i = start; i < css.length; i += 1) {
+      if (css[i] === '{') depth += 1;
+      else if (css[i] === '}') depth -= 1;
+      if (!depth) return css.slice(start, i);
+    }
+    return css.slice(start);
+  };
+  return [...css.matchAll(/@media\b([^{};]*)\{/gi)].some((m) => (
+    m[1].split(',').some(forNarrow) && /\.row-content(?![\w-])/i.test(blockAfter(m.index + m[0].length))));
 }
 
 // 保存ファイルの中身が、エディタで保存した時から変わっていないかを確かめる目印。

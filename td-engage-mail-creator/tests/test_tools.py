@@ -703,6 +703,50 @@ class UnsubscribeAndMobileCssTests(unittest.TestCase):
             page.write_text("<html><head></head><body><p CLASS = 'row-content'>x</p></body></html>", encoding='utf-8')
             self.assertEqual(self.run_tool('restore_beefree_css.py', page, '--check').returncode, 2)
 
+    def test_mobile_css_cases_same_as_editor(self):
+        # 同じ例を tests/editor/units.test.mjs も読む（エディタと Python の判定をそろえるため）
+        for case in json.loads((ROOT / 'tests' / 'mobile_css_cases.json').read_text(encoding='utf-8')):
+            with self.subTest(case['name']), tempfile.TemporaryDirectory() as folder:
+                html = f'<html><head>{case["head"]}</head><body><table class="row-content stack"><tr><td>配信停止</td></tr></table></body></html>'
+                page = Path(folder) / 'page.html'
+                page.write_text(html, encoding='utf-8')
+                found = any('lost its mobile CSS' in e for e in check.check_email(html, '案内', '配信停止')['errors'])
+                self.assertEqual(found, not case['mobile'])
+                self.assertEqual(self.run_tool('restore_beefree_css.py', page, '--check').returncode, 0 if case['mobile'] else 2)
+
+    def test_restore_warns_when_row_order_or_blocks_differ(self):
+        row = '<table class="row row-{}"><tr><td><table class="row-content"><tr><td class="column column-1">{}</td></tr></table></td></tr></table>'
+        page = '<html><head>{}</head><body>{}</body></html>'
+        css = '<style>@media (max-width:620px){.row-content{width:100%}.row-1 .block-1{font-size:10px}}</style>'
+        block = '<p class="block-{}">x</p>'
+        one, two = block.format(1), block.format(1) + block.format(2)
+        original = row.format(1, two) + row.format(2, one)
+        for body, words in [(original, []),
+                            (row.format(2, one) + row.format(1, two), ['行の並び']),
+                            (row.format(1, one) + row.format(2, one), ['列やブロックの並び', 'row-1'])]:
+            with self.subTest(words), tempfile.TemporaryDirectory() as folder:
+                target, source, output = (Path(folder) / n for n in ('t.html', 's.html', 'o.html'))
+                target.write_text(page.format('', body), encoding='utf-8')
+                source.write_text(page.format(css, original), encoding='utf-8')
+                result = self.run_tool('restore_beefree_css.py', target, '--from', source, '--output', output)
+                self.assertEqual(result.returncode, 0, result.stderr)
+                warnings = json.loads(result.stdout)['warnings']
+                self.assertEqual(len(warnings), 1 if words else 0, warnings)
+                for word in words:
+                    self.assertIn(word, warnings[0])
+
+    def test_restore_keeps_bytes_and_fits_generic_width(self):
+        for tag, width in [('width="600" style="width: 600px;"', 620), ('style="width:500px"', 520), ('width="1280"', 768), ('width="100%"', 520), ('style="width:100.5%"', 520), ('style="width:100vw"', 520)]:
+            with self.subTest(tag), tempfile.TemporaryDirectory() as folder:
+                page = Path(folder) / 'page.html'
+                before = f'\ufeff<html>\r\n<head></head>\r\n<body><table class="row-content" {tag}></table></body>\r\n</html>\r\n'.encode('utf-8')
+                page.write_bytes(before)
+                self.assertEqual(self.run_tool('restore_beefree_css.py', page, '--generic', '--output', page).returncode, 0)
+                after = page.read_bytes()
+                head, tail = before.split(b'</head>')
+                self.assertTrue(after.startswith(head) and after.endswith(b'</head>' + tail))
+                self.assertIn(f'@media (max-width:{width}px)'.encode(), after)
+
     def test_restore_accepts_full_json_and_checks_mso_and_missing_classes(self):
         with tempfile.TemporaryDirectory() as folder:
             target, source, output = (Path(folder) / name for name in ('target.html', 'source.json', 'output.html'))

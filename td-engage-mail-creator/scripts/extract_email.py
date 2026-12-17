@@ -15,6 +15,10 @@ import sys
 from urllib.parse import urlsplit
 from uuid import UUID
 
+sys.dont_write_bytecode = True
+sys.path.append(str(Path(__file__).resolve().parent))  # python3 -I では、このフォルダが検索先に入らない
+from beefree_css import has_mobile_css, is_beefree_html  # noqa: E402
+
 
 class ExtractionError(ValueError):
     pass
@@ -209,8 +213,7 @@ def build_draft(payload, output_dir, name, workspace, converted_html=None, subje
         raise ExtractionError("preheaderTemplate must be a string or null.")
     if subject != subject.strip():
         warnings.append("Subject has leading/trailing whitespace; kept as in the source. Trim it if unintended.")
-    styles = " ".join(re.findall(r"<style\b[^>]*>[\s\S]*?</style>", html, re.I))
-    if re.search(r"""\bclass\s*=\s*["'][^"']*\brow-content\b""", html, re.I) and not re.search(r"@media[^{]*\{[^@]*?\.row-content", styles, re.I):
+    if is_beefree_html(html) and not has_mobile_css(html):
         warnings.append("Beefree-origin HTML has lost its mobile CSS (removed by Engage before 2026-12). Find the original Beefree template and run restore_beefree_css.py --from it (or --generic) before review.")
     corpus = "\n".join([html, subject, preheader or "", plaintext])
     declared = set()
