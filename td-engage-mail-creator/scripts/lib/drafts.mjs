@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { ROOT, sha, stamp, slugOf, draftDir, readJson, writeJson, readWork, writeWork, createWork, baseShaOf, editorIdOf } from './draft.mjs';
+import { ROOT, sha, stamp, slugOf, cutName, movedFrom, draftDir, readJson, writeJson, readWork, writeWork, createWork, baseShaOf, editorIdOf } from './draft.mjs';
 import { showTemplate, pullTemplate } from './tdx.mjs';
 import { buildEditor } from './editor.mjs';
 import { summarize } from './diff.mjs';
@@ -39,7 +39,8 @@ function guardExisting(dir, { force, workspace, name }) {
   if (!fs.existsSync(file)) return;
   const draft = readJson(file);
   if (draft.templateName !== name || draft.workspace !== workspace) {
-    throw new Error(`下書きフォルダ「${draft.slug}」は、別のテンプレート（${draft.workspace} / ${draft.templateName}）が使っています。先にそちらを片付けるか、名前を変えてください。`);
+    const copied = movedFrom(draft, path.basename(dir)) ? `「${draft.slug}」の複製か、改名したもので、` : '';
+    throw new Error(`下書きフォルダ「${path.basename(dir)}」は、${copied}別のテンプレート（${draft.workspace} / ${draft.templateName}）が使っています。先にそちらを片付けるか、名前を変えてください。`);
   }
   if (force) return;
   const now = sha(readWork(path.join(dir, 'work')).content);
@@ -154,7 +155,7 @@ export function reuseDraft(base, { workspace, name, source, mode, subject }) {
     if (typeof inspection.name !== 'string' || !inspection.name.trim()) throw new Error('元の名前がないため --name を指定してください。');
     const d = new Date();
     const day = `${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, '0')}${String(d.getDate()).padStart(2, '0')}`;
-    const prefix = `${inspection.name.trim().slice(0, 55)}-copy-${day}`;
+    const prefix = `${cutName(inspection.name.trim(), 55)}-copy-${day}`;
     for (let n = 1; n <= 20; n += 1) {
       const candidate = n === 1 ? prefix : `${prefix}-${n}`;
       if (!fs.existsSync(path.join(root, slugOf(candidate))) && !showTemplate(workspace, candidate)) { name = candidate; break; }
@@ -300,7 +301,12 @@ export function importPackage(base, { file, force }) {
   const saves = [...(cur.saves || []), { at, sha: resultSha, intent: pkg.intent === 'save' ? 'save' : 'push', backup: backup ? path.basename(backup) : null }].slice(-50);
   writeJson(path.join(dir, 'draft.json'), { ...cur, lastImport: { baseSha: pkg.baseSha, resultSha, at }, saves });
   const built = buildEditor(dir);
-  return { slug: pkg.slug, dir, backup, diff: summarize(before, after), intent: pkg.intent === 'save' ? 'save' : 'push', editorId: built.editorId, editor: built.path, saves: saves.length, rerendered: Boolean(rerendered) };
+  return { slug: pkg.slug, dir, backup, diff: summarize(before, after), intent: pkg.intent === 'save' ? 'save' : 'push', editorId: built.editorId, editor: built.path, saves: saves.length, rerendered: Boolean(rerendered), copies: copiesOf(base, pkg.slug) };
+}
+
+// 同じ案件フォルダにある、この下書きの複製。複製側の editor.html の保存ファイルは、元のものと見分けられない
+function copiesOf(base, slug) {
+  return listDrafts(base).filter((d) => d.movedFrom === slug).map((d) => d.slug);
 }
 
 // AI が work/（ブロック型なら design.json）を直した後に、エディタを作り直す
@@ -423,11 +429,12 @@ export function listDrafts(base) {
     } catch (e) {
       return { slug: d, workspace: '-', templateName: '-', kind: '-', state: `壊れています（${e.message.split('\n')[0]}）`, lastPush: null };
     }
+    const original = movedFrom(draft, d);
     return {
-      slug: d, workspace: draft.workspace, templateName: draft.templateName, editorId: draft.editorId || '-',
+      slug: d, movedFrom: original, workspace: draft.workspace, templateName: draft.templateName, editorId: draft.editorId || '-',
       lastSave: draft.saves && draft.saves.length ? draft.saves[draft.saves.length - 1].at : null,
       kind: `${draft.remote ? '既存' : '新規'}・${draft.pendingBlocks ? 'HTML 型（ブロック変換待ち）' : (draft.mode === 'blocks' ? 'ブロック型' : 'HTML 型')}`,
-      state: draft.pendingBlocks ? '変換待ち（design.json を書いて blockize）'
+      state: original ? `複製・改名（元の名前: ${original}）。このままでは使えません` : draft.pendingBlocks ? '変換待ち（design.json を書いて blockize）'
         : pending ? '設計データの反映待ち（editor で作り直す）'
           : (draft.remote && now === baseShaOf(draft) ? '未編集（Engage と同じ）' : '編集あり（未 push）'),
       lastPush: draft.lastPush || null,
@@ -438,7 +445,7 @@ export function listDrafts(base) {
 // エディタ ID から下書きを探す（作業フォルダの下の <担当者>/<案件>/mail-edit/<下書き名>/draft.json）。
 // チャットが変わっても「エディタID ○○ を開いて」で続きから開くため。深さは 6 段まで、node_modules・.claude は見ない
 export function findDraftById(root, id) {
-  const want = String(id || '').trim().toUpperCase().replace(/^E-?/, 'E-');
+  const want = String(id || '').normalize('NFKC').replace(/[ー‐‑–—−]/g, '-').trim().toUpperCase().replace(/^E-?/, 'E-');
   // 作るときと同じ文字だけを使う（0 O 1 I L は使わない）
   if (!/^E-[23456789ABCDEFGHJKMNPQRSTUVWXYZ]{6}$/.test(want)) throw new Error(`エディタ ID の形が違います: ${id}（例: E-7K3Q9P）`);
   const hits = [];
@@ -452,7 +459,7 @@ export function findDraftById(root, id) {
       if (path.basename(dir) === ROOT) {
         if (editorIdOf(sub) === want) {
           const draft = readJson(path.join(sub, 'draft.json'));
-          hits.push({ base: path.dirname(dir), dir: sub, slug: draft.slug, workspace: draft.workspace, templateName: draft.templateName,
+          hits.push({ base: path.dirname(dir), dir: sub, slug: e.name, moved: movedFrom(draft, e.name), workspace: draft.workspace, templateName: draft.templateName,
             mode: draft.mode === 'blocks' ? 'ブロック型' : 'HTML 型', lastSave: draft.saves && draft.saves.length ? draft.saves[draft.saves.length - 1].at : null,
             editor: path.join(sub, 'editor.html') });
         }
@@ -460,5 +467,6 @@ export function findDraftById(root, id) {
     }
   };
   walk(root, 0);
-  return hits;
+  // 下書きフォルダの複製は同じ ID を持つ。同じ案件フォルダに元の下書きがあれば、複製は返さない
+  return hits.filter((h) => !h.moved || !hits.some((o) => !o.moved && o.base === h.base));
 }

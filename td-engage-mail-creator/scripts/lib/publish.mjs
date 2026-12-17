@@ -184,6 +184,15 @@ function adoptAfterPush(run, dir, draft, saved, staged, plan, status) {
   }
 }
 
+// 複製した下書きの runs/ では、push も切り戻しもしない（元の下書きの記録と食い違うため）
+function assertOwnRun(base, plan, run) {
+  const own = path.join(draftDir(base, plan.slug), 'runs');
+  const real = (p) => fs.realpathSync.native(p);
+  if (!fs.existsSync(own) || real(path.dirname(path.resolve(run))) !== real(own)) {
+    throw new Error(`この実行フォルダは、下書き「${plan.slug}」のものではありません（下書きのフォルダを複製した等）。何も送っていません。元の下書きの runs/ にある実行フォルダを指定してください。`);
+  }
+}
+
 // 承認した表より後に同じ下書きの plan があれば、古い表の push は承認の取り違えなので止める
 function assertLatestPlan(base, plan, run) {
   const runs = path.join(draftDir(base, plan.slug), 'runs');
@@ -195,6 +204,7 @@ function assertLatestPlan(base, plan, run) {
 export function push(base, { run, yes }) {
   const plan = readJson(path.join(run, 'plan.json'));
   if (plan.decision !== 'ready') throw new Error(`この plan は push できません（判定: ${plan.decision}）。`);
+  assertOwnRun(base, plan, run);
   if (!yes) return { status: 'needs-approval', plan };
   const staged = readWork(path.join(run, 'staged')).content;
   if (sha(staged) !== plan.stagedSha || dirSha(path.join(run, 'staged')) !== plan.stagedDirSha) throw new Error('staged/ の中身が plan の時点から変わっています。plan からやり直してください。');
@@ -234,6 +244,7 @@ export function rollback(base, { run, yes }) {
   const plan = readJson(path.join(run, 'plan.json'));
   const result = fs.existsSync(path.join(run, 'result.json')) ? readJson(path.join(run, 'result.json')) : null;
   if (!result || !String(result.status).startsWith('pushed')) throw new Error('この実行フォルダには、戻せる push の記録がありません。');
+  assertOwnRun(base, plan, run);
   if (plan.mode === 'create') throw new Error('新規作成したテンプレートは、このスキルでは戻せません。不要なら Engage の画面で削除してください。');
   const now = showTemplate(plan.workspace, plan.remoteAtPlan.id);
   if (!result.saved) throw new Error('push 後の Engage の状態が記録されていないため、自動では戻せません。画面で確かめてください。');

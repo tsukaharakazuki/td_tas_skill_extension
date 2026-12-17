@@ -33,12 +33,27 @@ export const editorIdOf = (dir) => {
 };
 
 // フォルダ名に使えない文字を置き換える（日本語はそのまま）
-export const slugOf = (name) => name.trim().replace(/[\\/:*?"<>|\s]+/g, '_').replace(/^\.+/, '_').slice(0, 80);
+export const slugOf = (name) => cutName(name.trim().replace(/[\\/:*?"<>|\s]+/g, '_').replace(/^\.+/, '_'), 80);
+
+// 長い名前を切る。絵文字の途中で切れたときは、残った半分を捨てる（フォルダ名に使えない文字になるため）
+export const cutName = (name, max) => name.slice(0, max).replace(/[\uD800-\uDBFF]$/, '');
+
+// 下書きの記録にある元の名前。フォルダ名と合っていれば null（複製・改名した下書きを見分ける）。
+// 大文字・小文字、濁点の表し方、絵文字の途中で切れた文字の違いは、同じ名前とみなす
+export function movedFrom(draft, folder) {
+  const key = (s) => s.replace(/[\uD800-\uDBFF](?![\uDC00-\uDFFF])/g, '\uFFFD').normalize('NFC').toLowerCase();
+  return typeof draft.slug === 'string' && key(draft.slug) !== key(folder) ? draft.slug : null;
+}
 
 export function draftDir(base, slug) {
   if (!slug || /[\\/]|^\.\.?$/.test(slug)) throw new Error(`下書き名が不正です: ${slug}`);
   const dir = path.join(base, ROOT, slug);
   if (!fs.existsSync(path.join(dir, 'draft.json'))) throw new Error(`下書き「${slug}」が見つかりません（${dir}）。list で一覧を確認してください。`);
+  // 複製した下書きの中身は、元の下書き・元のテンプレートを指したままなので、使うと元を書き換えてしまう
+  const original = movedFrom(readJson(path.join(dir, 'draft.json')), slug);
+  if (original) {
+    throw new Error(`下書き「${slug}」は、「${original}」を複製したか、フォルダ名を変えたものです。このまま使うと元の下書きやテンプレートを書き換えるため止めました。何も変更していません。名前を変えただけなら、フォルダ名を「${original}」に戻してください。別のメールを作るなら、new か reuse で新しい下書きを作ってください。`);
+  }
   return dir;
 }
 

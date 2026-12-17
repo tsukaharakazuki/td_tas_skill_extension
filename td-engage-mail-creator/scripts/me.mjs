@@ -114,6 +114,7 @@ const commands = {
     const d = r.diff;
     console.log(`取り込みました: ${r.slug}（件名 ${d.subject.changed ? '変更' : '同じ'}・プレヘッダー ${d.preheader.changed ? '変更' : '同じ'}・HTML ${d.html.changed ? '変更' : '同じ'}・テキスト版 ${d.plaintext.changed ? '変更' : '同じ'}）`);
     if (r.backup) console.log(`取り込む前の下書き: ${r.backup}`);
+    if (r.copies.length) console.log(`注意: この下書きには複製（${r.copies.join('、')}）があります。複製した側の editor.html で編集した内容も、この下書きに入ります。どちらの画面で編集したかを利用者に確かめてください。違っていたら、上の「取り込む前の下書き」から戻せます。`);
     if (r.rerendered) console.log('古い版のエディタで作った内容なので、今の版で HTML を作り直して取り込みました（表示される文・テキスト版は同じ）。');
     console.log(`エディタID: ${r.editorId}（保存 ${r.saves} 回目）`);
     console.log(`エディタ: ${r.editor}`);
@@ -144,8 +145,9 @@ const commands = {
     const hits = findDraftById(base, o.id);
     if (!hits.length) { console.log(`エディタID ${o.id} の下書きは、${base} の下に見つかりません。`); process.exitCode = 1; return; }
     console.log('| 案件フォルダ（--base） | 下書き | テンプレート | ワークスペース | 型 | 最後の保存 |\n|---|---|---|---|---|---|');
-    hits.forEach((h) => console.log(`| ${h.base} | ${h.slug} | ${h.templateName} | ${h.workspace} | ${h.mode} | ${h.lastSave || '-'} |`));
+    hits.forEach((h) => console.log(`| ${h.base} | ${h.slug}${h.moved ? `（複製・改名。元の名前: ${h.moved}）` : ''} | ${h.templateName} | ${h.workspace} | ${h.mode} | ${h.lastSave || '-'} |`));
     if (hits.length > 1) console.log('同じ ID が複数あります（下書きフォルダをコピーした等）。どれを開くか利用者に確かめてください。');
+    else if (hits[0].moved) console.log(`\nこの下書きは、フォルダの名前が変わっているので開けません。フォルダ名を「${hits[0].moved}」に戻してから editor を実行してください。`);
     else console.log(`\n開くには: node <me.mjs> editor --base "${hits[0].base}" --draft "${hits[0].slug}"`);
   },
   plan(base, o) {
