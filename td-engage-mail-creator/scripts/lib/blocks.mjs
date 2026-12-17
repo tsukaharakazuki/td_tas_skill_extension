@@ -17,7 +17,7 @@ export const FONTS = {
 };
 
 // ---- 値の整え ----
-const LIQUID = /({{[\s\S]*?}}|{%[\s\S]*?%})/;
+export const LIQUID = /({{[\s\S]*?}}|{%[\s\S]*?%})/;
 // 差し込み（{{ }} / {% %}）の中は変えずに、それ以外だけを HTML の文字として逃がす
 export function escText(s) {
   return String(s ?? '').split(LIQUID).map((p, i) => (i % 2 ? p : p

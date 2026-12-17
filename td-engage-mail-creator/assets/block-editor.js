@@ -24,6 +24,7 @@
   // ---- 履歴（元に戻す・やり直す）----
   // 入力中の連続した変更は 1 回分にまとめる（元に戻す・やり直す・他の操作でまとめを終える）
   function remember(coalesce) {
+    finishEdit();
     if (coalesce && typingTimer) { clearTimeout(typingTimer); typingTimer = setTimeout(endTyping, 800); return; }
     if (!coalesce) endTyping();
     S.hist.push(snapshotKey()); S.fut = [];
@@ -93,17 +94,30 @@
     + ".tag{position:absolute;left:0;top:-20px;background:#1a5cd6;color:#fff;font:11px/18px sans-serif;padding:0 6px;border-radius:3px 3px 0 0;display:none}"
     + ".blk.sel .tag{display:block}.empty{padding:40px;text-align:center;color:#5b6472;font:13px sans-serif;border:2px dashed #b9bec7}"
     + ".blk.sel .ed{cursor:text;outline:1px dashed rgba(26,92,214,.45);outline-offset:2px}.blk.sel .ed:hover{outline-color:#1a5cd6;background-image:linear-gradient(rgba(26,92,214,.06),rgba(26,92,214,.06))}"
-    + ".ed[contenteditable=true]{outline:2px solid #1a5cd6!important;outline-offset:2px;cursor:text;background-image:none!important}";
+    + ".ed[contenteditable]{outline:2px solid #1a5cd6!important;outline-offset:2px;cursor:text;background-image:none!important;white-space:pre-wrap}"
+    + ".ed[data-raw]{font:13px/1.7 Menlo,Consolas,monospace}";
   function rowOf(b, st) {
     if (blockDef(b.type)) return renderBlockRow(b, st);
     return '<tr><td style="padding:12px 16px;background:#fdecea;color:#b42318;font:13px sans-serif;">' + escText(defOf(b).label) + ": 使えない種類です。選んで削除してください。</td></tr>";
   }
+  function blockInner(b, st) {
+    return '<span class="tag">' + escText(defOf(b).label) + "</span>"
+      + '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="width:100%"><tbody>' + rowOf(b, st) + "</tbody></table>";
+  }
+  function blockEl(id) { return root.querySelector('.blk[data-id="' + cssEsc(id) + '"]'); }
+  // 1 ブロックだけ描き直す。直し終えるたびに全部を描き直すと、押した先の要素が入れ替わってクリックが効かなくなるため
+  function redrawBlock(id) {
+    var el = blockEl(id), b = blockById(id);
+    if (!el || !b) { renderCanvas(); return; }
+    el.innerHTML = sanitize(blockInner(b, settingsOf(S.design)));
+    markEditable();
+  }
   function renderCanvas() {
+    finishEdit();
     var st = settingsOf(S.design);
     var html = S.design.blocks.map(function (b) {
       var cls = "blk" + (b.id === S.sel ? " sel" : "");
-      return '<div class="' + cls + '" draggable="true" data-id="' + escText(b.id) + '"><span class="tag">' + escText(defOf(b).label) + "</span>"
-        + '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="width:100%"><tbody>' + rowOf(b, st) + "</tbody></table></div>";
+      return '<div class="' + cls + '" draggable="true" data-id="' + escText(b.id) + '">' + blockInner(b, st) + "</div>";
     }).join("");
     if (!S.design.blocks.length) html = '<div class="empty">左の一覧からブロックを追加してください。</div>';
     // スマホ表示では、送るメールの @media と同じ指定（余白を詰めるなど）をそのまま効かせる
@@ -113,12 +127,13 @@
   }
 
   // ---- プレビュー上でそのまま文字を直す ----
-  // 選んだブロックの文字（点線で囲まれた所）をクリックすると、その場で書き換えられる。
+  // 選んだブロックの文字（点線で囲まれた所）をクリックすると、その場で書き換えられる（押した位置にカーソルが入る）。
   // 文章は Enter で段落、Shift+Enter で改行。1 行の項目は Enter で確定。Esc で取り消し。既存の太字・リンクは記法（**…**・[…](…)）で保たれる
-  // 直した内容は、右の欄と同じ記法（**太字**、[文言](URL)、空行で段落）に戻して設計データに入れる
+  // 直した内容は、右の欄と同じ記法（**太字**、[文言](URL)、空行で段落）に戻して設計データに入れる。
+  // 見た目が変わらなければ設計データも変えない。記法に戻すと中身が変わる文字は、記法のまま直す
   function editTargets(b, el) {
     var t = [];
-    var add = function (node, obj, key, kind) { if (node) t.push({ el: node, obj: obj, key: key, kind: kind }); };
+    var add = function (node, obj, key, kind) { if (node) t.push({ el: node, blk: el, obj: obj, key: key, kind: kind }); };
     var td = el.querySelector("td");
     if (b.type === "heading") add(el.querySelector("h1,h2"), b, "text", "inline");
     else if (b.type === "text") add(td, b, "text", "para");
@@ -144,67 +159,165 @@
   }
   function markEditable() {
     if (!S.sel) return;
-    var el = root.querySelector('.blk[data-id="' + cssEsc(S.sel) + '"]'), b = blockById(S.sel);
+    var el = blockEl(S.sel), b = blockById(S.sel);
     if (!el || !b) return;
     editTargets(b, el).forEach(function (t) { t.el.classList.add("ed"); t.el.title = "クリックでこの場で直せます"; t.el._target = t; });
   }
   function cssEsc(v) { return String(v).replace(/["\\]/g, "\\$&"); }
-  // 直した DOM を記法の文字に戻す
+  // 直した DOM を記法の文字に戻す（line は記法を付けずに文字だけ）
   function toMarkup(node, kind) {
-    var out = "";
-    node.childNodes.forEach(function (n) {
-      if (n.nodeType === 3) { out += n.nodeValue.replace(/\u00a0/g, " "); return; }
-      if (n.nodeType !== 1) return;
-      var tag = n.tagName;
-      if (tag === "BR") { out += "\n"; return; }
-      var inner = toMarkup(n, kind === "line" ? "line" : "inline");
-      if (kind !== "line" && (tag === "STRONG" || tag === "B")) out += inner.trim() ? "**" + inner + "**" : inner;
-      else if (kind !== "line" && tag === "A" && n.getAttribute("href")) out += "[" + inner + "](" + n.getAttribute("href") + ")";
-      else if (kind === "para" && (tag === "P" || tag === "DIV")) out += (out && !/\n\n$/.test(out) ? "\n\n" : "") + inner;
-      else if (tag === "DIV" || tag === "P") out += (out ? "\n" : "") + inner;
-      else out += inner;
+    var out = "", gap = false, brs = 0, parts = collectParts(node, false, null, []);
+    (kind === "line" ? parts : joinLinks(parts)).forEach(function (p) {
+      // 段落の終わりの改行は、ブラウザが置いた目印なので数えない
+      if (p.gap) { gap = true; brs = 0; return; }
+      if (p.br) { brs += 1; return; }
+      if (gap && out) out += kind === "para" ? "\n\n" : "\n";
+      out += "\n".repeat(brs) + (kind === "line" ? p.s : p.link ? linkMarkup(p) : boldMarkup(p));
+      gap = false; brs = 0;
     });
     return out;
   }
+  // 差し込みの外だけを書き換える
+  function outsideLiquid(s, fn) { return s.split(LIQUID).map(function (p, i) { return i % 2 ? p : fn(p); }).join(""); }
+  // DOM を、文字（太字・リンクの印つき）・改行・段落の区切りの並びにする
+  function collectParts(node, bold, link, out) {
+    node.childNodes.forEach(function (n) {
+      if (n.nodeType === 3) {
+        var last = out[out.length - 1], mark = (bold ? "1" : "0").repeat(n.nodeValue.length);
+        if (last && last.s && last.link === link) { last.s += n.nodeValue; last.marks += mark; }
+        else if (n.nodeValue) out.push({ s: n.nodeValue, marks: mark, link: link });
+        return;
+      }
+      if (n.nodeType !== 1) return;
+      var tag = n.tagName, gap = tag === "P" || tag === "DIV";
+      if (tag === "BR") { out.push({ br: true }); return; }
+      if (gap) out.push({ gap: true });
+      collectParts(n, bold || tag === "STRONG" || tag === "B", tag === "A" && n.getAttribute("href") ? n : link, out);
+      if (gap) out.push({ gap: true });
+    });
+    return out;
+  }
+  // 太字の記法は行をまたげず、中に * も書けない。差し込みの外の改行で分けて 1 行ずつ付け、* を含む行は文字だけにする
+  function boldLines(s) {
+    var lines = [""], plain = [""];
+    s.split(LIQUID).forEach(function (p, i) {
+      (i % 2 ? [p] : p.split("\n")).forEach(function (x, j) {
+        if (j) { lines.push(""); plain.push(""); }
+        lines[lines.length - 1] += x; if (!(i % 2)) plain[plain.length - 1] += x;
+      });
+    });
+    return lines.map(function (l, i) { return l.trim() && plain[i].indexOf("*") < 0 ? "**" + l + "**" : l; }).join("\n");
+  }
+  // 差し込みの一部だけが太字なら、差し込み全体を太字にそろえる（** が差し込みの中に入ると、差し込みが壊れるため）
+  function boldMarkup(p) {
+    var pos = 0, out = "", from = 0;
+    var marks = p.s.split(LIQUID).map(function (x, i) {
+      var m = p.marks.slice(pos, pos + x.length); pos += x.length;
+      return i % 2 && m.indexOf("1") >= 0 ? "1".repeat(x.length) : m;
+    }).join("");
+    for (var i = 1; i <= marks.length; i += 1) {
+      if (i < marks.length && marks[i] === marks[from]) continue;
+      out += marks[from] === "1" ? boldLines(p.s.slice(from, i)) : p.s.slice(from, i); from = i;
+    }
+    return out;
+  }
+  function linkMarkup(p) {
+    var label = outsideLiquid(p.s, function (x) { return x.replace(/\n/g, " ").replace(/\]/g, "］"); });
+    return label.trim() ? "[" + label + "](" + p.link.getAttribute("href") + ")" : label;
+  }
+  // リンクの途中の改行は、リンクを分けずに文言の中の改行として扱う
+  function joinLinks(parts) {
+    return parts.reduce(function (out, p, i) {
+      var last = out[out.length - 1], next = parts[i + 1];
+      if (p.br && last && last.link && next && next.link === last.link) last.s += "\n";
+      else if (p.link && last && last.link === p.link) last.s += p.s;
+      else out.push(p);
+      return out;
+    }, []);
+  }
+  // 読み戻した文字の余分な空白・改行を整える（差し込みの中は変えない）
+  function tidy(v, kind) {
+    if (kind === "line") return outsideLiquid(v, function (p) { return p.replace(/\s*\n\s*/g, " "); }).trim();
+    return outsideLiquid(v, function (p) { return p.replace(/[ \t]+\n/g, "\n").replace(/\n{3,}/g, "\n\n"); }).replace(/^\n+|\n+$/g, "");
+  }
+  function readText(t) {
+    var v = toMarkup(t.el, t.raw ? "line" : t.kind);
+    if (t.before.indexOf("\u00a0") < 0) v = v.replace(/\u00a0/g, " ");
+    return t.raw ? v.replace(/\n+$/, "") : tidy(v, t.kind);
+  }
+  // 見た目（HTML）とテキスト版が同じか。テキスト版も比べるのは、使えない URL のリンクが HTML では文言だけになるため
+  function looksSame(a, b, kind) {
+    var look = function (v) {
+      var d = { blocks: [{ type: kind === "para" ? "text" : "heading", text: tidy(v, kind) }] };
+      return renderBlockRow(d.blocks[0], settingsOf(d)) + designToText(d);
+    };
+    return kind === "line" ? a === tidy(b, kind) : look(a) === look(b);
+  }
+  // 編集できる状態にする。単行の項目と、記法に戻すと中身が変わる文字は、設計データの文字をそのまま出して直す
+  function openTarget(t) {
+    var v = t.obj[t.key];
+    t.before = String(v == null ? "" : v);
+    t.raw = t.kind !== "line" && !looksSame(readText(t), t.before, t.kind);
+    t.swapped = t.raw || (t.kind === "line" && t.el.textContent !== t.before);
+    if (t.swapped) t.el.textContent = t.before;
+    t.el.setAttribute("contenteditable", t.raw ? "plaintext-only" : "true");
+    if (t.raw && t.el.contentEditable !== "plaintext-only") t.el.setAttribute("contenteditable", "true");
+    if (t.raw) { t.el.setAttribute("data-raw", "1"); toast("この文字は、記法（**太字**・[文言](URL)・差し込み）のまま直します。"); }
+    t.el.spellcheck = false;
+    t.blk.draggable = false; // ドラッグで文字を選べるようにする
+    t.el.focus();
+  }
+  // 直している途中の文字を確定する（古い画面の文字で、ほかの場所で直した内容を上書きしないよう、変更・描き直しの前に必ず通す）
+  function finishEdit() { if (S.editing) S.editing.done(false); }
   function startEdit(t) {
     if (S.editing) return;
+    var fut = S.fut;
     endTyping(); remember(false);
-    var before = t.obj[t.key];
-    S.editing = { t: t, before: before };
-    t.el.setAttribute("contenteditable", "true");
-    t.el.spellcheck = false;
-    t.el.focus();
-    var done = function (cancel) {
+    var before = t.obj[t.key], on = { blur: function () { done(false); }, input: onInput, keydown: onKeyEdit, paste: onPaste };
+    S.editing = { t: t, done: done };
+    openTarget(t);
+    Object.keys(on).forEach(function (k) { t.el.addEventListener(k, on[k]); });
+    function done(cancel) {
       if (!S.editing || S.editing.t !== t) return;
-      t.el.removeEventListener("blur", onBlur); t.el.removeEventListener("keydown", onKeyEdit);
-      t.el.removeEventListener("input", onInput); t.el.removeEventListener("paste", onPaste);
-      if (cancel) t.obj[t.key] = before; else commit(t);
-      if (t.obj[t.key] === before) S.hist.pop(); // 変えなかったときは「元に戻す」の履歴を残さない
-      S.editing = null; endTyping(); renderCanvas(); renderPanel(); refreshStatus();
-    };
-    var onBlur = function () { done(false); };
-    var onInput = function () { commit(t); refreshStatus(); };
-    var onKeyEdit = function (e) {
-      e.stopPropagation();
-      // 日本語入力の変換中（IME の確定・取消）の Enter / Esc は、直す操作として扱わない
-      if (e.isComposing || e.keyCode === 229) return;
-      if (e.key === "Escape") { e.preventDefault(); done(true); return; }
-      if (e.key === "Enter" && (t.kind === "line" || (t.kind === "inline" && !e.shiftKey))) { e.preventDefault(); t.el.blur(); return; }
-      if (e.key === "Enter" && t.kind === "inline" && e.shiftKey) { e.preventDefault(); document.execCommand("insertLineBreak"); }
-    };
+      Object.keys(on).forEach(function (k) { t.el.removeEventListener(k, on[k]); });
+      if (cancel) t.obj[t.key] = before; else commit(t, before);
+      if (t.obj[t.key] === before) { S.hist.pop(); S.fut = fut; } // 変えなかったときは「元に戻す」「やり直す」の履歴も変えない
+      S.editing = null; t.blk.draggable = true; endTyping(); redrawBlock(t.blk.dataset.id); syncPanel(); refreshStatus();
+    }
+    function onInput() { commit(t, before); syncPanel(); refreshStatus(); }
+    function onKeyEdit(e) { editKey(e, t, done); }
     // 貼り付けは文字だけにする（Web ページの色・リンク・表を持ち込まない）
-    var onPaste = function (e) {
+    function onPaste(e) {
       e.preventDefault();
       var text = (e.clipboardData || window.clipboardData).getData("text/plain");
-      document.execCommand("insertText", false, t.kind === "line" ? text.replace(/\s*\n\s*/g, " ") : text);
-    };
-    t.el.addEventListener("blur", onBlur); t.el.addEventListener("keydown", onKeyEdit);
-    t.el.addEventListener("input", onInput); t.el.addEventListener("paste", onPaste);
+      insertLines(t.kind === "line" ? text.replace(/\s*\n\s*/g, " ") : text.replace(/\r\n?/g, "\n"));
+    }
   }
-  function commit(t) {
-    var v = toMarkup(t.el, t.kind);
-    v = t.kind === "line" ? v.replace(/\s*\n\s*/g, " ").trim() : v.replace(/[ \t]+\n/g, "\n").replace(/\n{3,}/g, "\n\n").replace(/^\n+|\n+$/g, "");
-    t.obj[t.key] = v;
+  function insertLines(text) {
+    text.split("\n").forEach(function (line, i) {
+      if (i) document.execCommand("insertLineBreak");
+      if (line) document.execCommand("insertText", false, line);
+    });
+  }
+  function editKey(e, t, done) {
+    e.stopPropagation();
+    // 日本語入力の変換中（IME の確定・取消）の Enter / Esc は、直す操作として扱わない
+    if (e.isComposing || e.keyCode === 229) return;
+    if (e.key === "Escape") { e.preventDefault(); done(true); return; }
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "b") {
+      e.preventDefault();
+      if (t.kind === "line" || t.raw) return;
+      document.execCommand("styleWithCSS", false, false); document.execCommand("bold"); return;
+    }
+    if (e.key !== "Enter") return;
+    if (t.kind === "line" || (t.kind === "inline" && !e.shiftKey)) { e.preventDefault(); t.el.blur(); return; }
+    // 文章の Enter（段落を分ける）だけブラウザに任せる
+    if (e.shiftKey || t.raw) { e.preventDefault(); document.execCommand("insertLineBreak"); }
+  }
+  // 見た目が変わっていなければ、直す前の文字のままにする
+  function commit(t, before) {
+    var v = readText(t);
+    t.obj[t.key] = (t.raw ? v === t.before.replace(/\n+$/, "") : looksSame(v, t.before, t.kind)) ? before : v;
   }
 
   // 画面に出す前に、HTML ブロックの自由記述に入りうる実行可能な部分を除く（送る HTML は変えない）
@@ -249,6 +362,18 @@
     wrap.appendChild(pick); wrap.appendChild(text); return wrap;
   }
   function setProp(target, key, v) { remember(true); target[key] = v; renderCanvas(); refreshStatus(); }
+  // 設計データの項目とつながった入力欄。プレビューで直した文字は、欄を作り直さずに値だけ入れ替える（押した欄にそのまま入力できる）
+  function boundInput(kind, target, key, opts) {
+    var el = makeInput(kind, target[key], opts, function (v) { setProp(target, key, v); });
+    el._bound = { target: target, key: key };
+    return el;
+  }
+  function syncPanel() {
+    $("panel").querySelectorAll("input[type=text],textarea").forEach(function (el) {
+      var v = el._bound && String(el._bound.target[el._bound.key] == null ? "" : el._bound.target[el._bound.key]);
+      if (el._bound && el.value !== v) el.value = v;
+    });
+  }
 
   function renderPanel() {
     var p = $("panel"); p.textContent = "";
@@ -262,7 +387,7 @@
     }
     defOf(b).fields.forEach(function (f) {
       if (f[2] === "items") { p.appendChild(itemsEditor(b, f)); return; }
-      p.appendChild(fieldWrap(f[1], makeInput(f[2], b[f[0]], f[3], function (v) { setProp(b, f[0], v); }), f[2]));
+      p.appendChild(fieldWrap(f[1], boundInput(f[2], b, f[0], f[3]), f[2]));
     });
   }
   function blockActions(b) {
@@ -287,7 +412,7 @@
         btn.onclick = function () { editItems(b, i, a[2]); }; head.appendChild(btn);
       });
       card.appendChild(head);
-      f[3].forEach(function (sf) { card.appendChild(fieldWrap(sf[1], makeInput(sf[2], it[sf[0]], null, function (v) { setProp(it, sf[0], v); }), sf[2])); });
+      f[3].forEach(function (sf) { card.appendChild(fieldWrap(sf[1], boundInput(sf[2], it, sf[0], null), sf[2])); });
       box.appendChild(card);
     });
     var add = document.createElement("button"); add.type = "button"; add.innerHTML = svg("i-plus") + "商品を追加";
@@ -355,30 +480,67 @@
     return { at: after ? i + 1 : i, el: el, after: after };
   }
   function clearDrop() { root.querySelectorAll(".drop-before,.drop-after").forEach(function (n) { n.classList.remove("drop-before", "drop-after"); }); }
+  // 押した場所を覚えておく。文字を選んで枠の外で離したときや、確定で高さが変わったときは、離した場所が押した場所と違うため
+  var press = null;
+  function pressCanvas(e) {
+    if (e.button) return;
+    var blk = e.target.closest(".blk"), ed = e.target.closest(".ed"), cur = S.editing;
+    press = { id: blk ? blk.dataset.id : null, inside: Boolean(cur && cur.t.el.contains(e.target)) };
+    if (!cur || press.inside) return;
+    var next = ed && ed._target;
+    finishEdit();
+    if (!next) return;
+    // 同じブロックの別の文字を押したとき: 確定の描き直しで要素が入れ替わるので、同じ項目を探し直して続ける
+    e.preventDefault();
+    root.querySelectorAll(".blk.sel .ed").forEach(function (n) {
+      if (n._target.obj === next.obj && n._target.key === next.key) { startEdit(n._target); placeCaret(n._target, e); press.inside = true; }
+    });
+  }
+  // 押した位置にカーソルを入れる（中身を入れ替えたときは末尾）。位置が分からないブラウザでは、ブラウザが決めた位置のまま
+  function placeCaret(t, e) {
+    var sel = root.getSelection ? root.getSelection() : window.getSelection();
+    if (!sel) return;
+    if (t.swapped) { sel.selectAllChildren(t.el); sel.collapseToEnd(); return; }
+    var at = document.caretPositionFromPoint && document.caretPositionFromPoint(e.clientX, e.clientY, { shadowRoots: [root] });
+    if (at && t.el.contains(at.offsetNode)) sel.collapse(at.offsetNode, at.offset);
+  }
+  function selectBlock(id) {
+    if (id !== S.sel) $("panel").scrollTop = 0;
+    S.sel = id; renderCanvas(); renderPanel();
+    if (id) showPanel();
+  }
   function bindCanvas() {
+    // 並べ替えの後など、押しても click が来ないことがある。前の記録を次の操作に持ち越さないよう、押すたびに消す
+    document.addEventListener("mousedown", function () { press = null; }, true);
+    root.addEventListener("mousedown", pressCanvas);
     root.addEventListener("click", function (e) {
-      var ed = e.target.closest ? e.target.closest(".ed") : null;
-      if (ed && ed.getAttribute("contenteditable") === "true") return; // 直している最中のクリック（文字の位置を選ぶ）
       e.preventDefault();
-      if (ed && ed._target) { startEdit(ed._target); return; }
-      var el = e.target.closest ? e.target.closest(".blk") : null;
-      var next = el ? el.dataset.id : null;
-      if (next !== S.sel) $("panel").scrollTop = 0;
-      S.sel = next; renderCanvas(); renderPanel();
-      if (next) showPanel();
+      var p = press || { id: undefined, inside: Boolean(S.editing && S.editing.t.el.contains(e.target)) };
+      press = null;
+      if (S.editing && p.inside) return; // 直している最中のクリック（文字の位置を選ぶ）
+      var el = e.target.closest ? e.target.closest(".blk") : null, ed = e.target.closest ? e.target.closest(".ed") : null;
+      if (p.id !== undefined && p.id !== (el ? el.dataset.id : null)) { el = p.id && blockEl(p.id); ed = null; }
+      if (ed && ed._target) { startEdit(ed._target); placeCaret(ed._target, e); return; }
+      selectBlock(el ? el.dataset.id : null);
+    });
+    // 確定で高さが縮み、離した場所がプレビューの外になったときも、押したブロックを選ぶ
+    document.addEventListener("click", function () {
+      var p = press; press = null;
+      if (p && p.id && !p.inside) selectBlock(p.id);
     });
     // ダブルクリックは、選んでいないブロックでもすぐ直し始める
     root.addEventListener("dblclick", function (e) {
       var el = e.target.closest ? e.target.closest(".blk") : null;
       if (!el || S.editing) return;
       if (el.dataset.id !== S.sel) { S.sel = el.dataset.id; renderCanvas(); renderPanel(); }
-      var b = blockById(S.sel), blk = root.querySelector('.blk[data-id="' + cssEsc(S.sel) + '"]');
+      var b = blockById(S.sel), blk = blockEl(S.sel);
       var targets = b && blk ? editTargets(b, blk) : [];
       var pick = targets.filter(function (t) { var r = t.el.getBoundingClientRect(); return e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom; })[0];
-      if (pick) startEdit(pick);
+      if (pick) { startEdit(pick); placeCaret(pick, e); }
     });
     root.addEventListener("dragstart", function (e) {
       if (S.editing) { e.preventDefault(); return; }
+      press = null;
       var el = e.target.closest ? e.target.closest(".blk") : null;
       if (el) e.dataTransfer.setData("text/x-move", el.dataset.id);
     });
