@@ -21,6 +21,7 @@ Treasure Data / Treasure AI Studio 向けの Claude スキル・プラグイン�
 | [td2td-region-migration-builder](./td2td-region-migration-builder) | US (us01) → Tokyo (jp01) のテーブル移行を支援するSkill。移行候補とLast Importの確認、Hiveによる全件転送、25表単位の独立バッチ生成（1,000タスク上限対策）、移行完了ログと安全な復旧手順を含む（転送は承認制・既定で無効） |
 | [td-tas-cjo-engage](./td-tas-cjo-engage) | Treasure AI StudioでCJOジャーニーの新規作成・改修（テストジャーニー必須）とEngage Studioの契約確認・セットアップ・メール（AOC / テンプレート / プレーンテキスト）を行うSkill |
 | [td-engage-studio-analytics-builder](./td-engage-studio-analytics-builder) | Engage Studio（メール / LINE）の配信結果を全体・メッセージ単位で集計するWFを構築し、TDブランドのHTMLダッシュボードと日次HTMLメールレポートを作るSkill |
+| [td-engage-line-creator](./td-engage-line-creator) | AI StudioのチャットとiframeエディタでLINEコンテンツを作成。ネイティブText v2・Imagemap、Flex代替、コピー下書き保存、Campaign YAMLと承認付き新規下書き登録手順、グリッド＋タブのリッチメニューを提供。紐付けはYAML準備・dry-runまで（配信・起動・本番紐付けなし。FlexはCLI対応状況により手動貼付） |
 | [td-engage-personalization-setup](./td-engage-personalization-setup) | 非エンジニアのマーケター向けに、MasterTableを一意IDとフィルター列に絞り、メール・同意などをPSのアトリビュートへ登録する推奨構成と、Parent Segment・Engage Workspace・Personalization／RTを図解で比較し、設定支援と既存TD SDK Skillへの引継ぎを行うSkillセット（公開資料で未確認の仕様は確認ゲート化） |
 | [td-js-sdk-creator](./td-js-sdk-creator) | Personalization Studio・独自RT 2.0・通常計測の用途を確認し、td-js-sdk／td-web-sdk／Publicブラウザ直接API／サーバー中継を選択。GTMタグ・ID Sync・PAPI連携・SDK移行を支援するSkill |
 | [td-pbp-policy-builder](./td-pbp-policy-builder) | 既存PBPを読み取り専用で棚卸し・日本語要約・Excel化し、ユースケース別の対話で新規ポリシーを設計するSkill。希望時はGoogle Sheets、承認後のみ新規・未割当ポリシーをAPI作成（既存変更・利用者割当なし） |
