@@ -14,6 +14,7 @@ references/editor-spec.md
 references/editor-blocks.md
 references/html-to-blocks.md
 references/editor-ai-studio.md
+references/personal-patch.md
 scripts/extract_email.py
 scripts/check_email.py
 scripts/beefree_css.py
