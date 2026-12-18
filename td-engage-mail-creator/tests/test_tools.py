@@ -585,6 +585,16 @@ class SetupTests(unittest.TestCase):
         self.assertEqual(check['empty'], [])
         self.assertTrue(check['skill_name_ok'])
 
+    def test_personal_patch_is_wired_into_skill_and_claude_block(self):
+        # 個人パッチの規則が SKILL.md の起動時手順・境界と、CLAUDE.md の管理ブロックの両方にあること
+        skill = (ROOT / 'SKILL.md').read_text(encoding='utf-8')
+        block = (ROOT / 'setup' / 'CLAUDE.block.md').read_text(encoding='utf-8')
+        self.assertTrue((ROOT / 'references' / 'personal-patch.md').is_file())
+        self.assertIn('references/personal-patch.md', skill)
+        self.assertIn('skill-patch.md', skill)
+        self.assertIn('skill-patch.md', block)
+        self.assertIn('references/personal-patch.md', block)
+
     def test_manifest_matches_deployable_files_exactly(self):
         excluded = {'README.md', 'NOTICE.md', 'VALIDATION.md', '.gitignore', 'tests/scenarios.md'}
         deployable = {p.relative_to(ROOT).as_posix() for p in ROOT.rglob('*')

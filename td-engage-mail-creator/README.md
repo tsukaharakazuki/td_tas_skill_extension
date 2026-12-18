@@ -48,6 +48,7 @@ td-engage-mail-creator/
     editor-spec.md            # 経路B の仕組み・安全装置・tdx の挙動
     editor-blocks.md          # ブロック型の設計データ（design.json）の項目
     editor-ai-studio.md       # AI Studio への入れ方と使い方（経路B）
+    personal-patch.md         # 担当者の変更要望の扱い（個人パッチ・全体への通知）
   scripts/
     beefree_to_design.py      # inspectとbeefreeJson→design.jsonの近似変換（標準ライブラリのみ）
     extract_email.py          # parse-url / extract / draft / compare（オフライン）
