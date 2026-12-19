@@ -8,7 +8,7 @@ import { compile, newDesign } from './model.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 export const MAX_PAYLOAD_BYTES = 2 * 1024 * 1024;
-export const REQUIRED_FILES = ['SKILL.md', 'scripts/model.mjs', 'scripts/le.mjs', 'assets/editor.html', 'assets/editor.js', 'tests/core.test.mjs', 'references/design.md', 'references/message-types.md', 'references/richmenu.md', 'references/dam-images.md', 'references/handoff.md', 'references/team-operation.md', 'references/imagemap.md'];
+export const REQUIRED_FILES = ['SKILL.md', 'scripts/model.mjs', 'scripts/le.mjs', 'assets/editor.html', 'assets/editor.js', 'assets/line-brand-icon.png', 'assets/line-brand-icon.NOTICE.md', 'tests/core.test.mjs', 'references/design.md', 'references/message-types.md', 'references/richmenu.md', 'references/dam-images.md', 'references/handoff.md', 'references/team-operation.md', 'references/imagemap.md'];
 const fail = (code, message) => { const e = new Error(message); e.code = code; throw e; };
 const own = (v, k) => Object.prototype.hasOwnProperty.call(v, k);
 const json = v => JSON.stringify(v, null, 2) + '\n';
@@ -153,10 +153,13 @@ export function buildEditor(data, root = ROOT) {
   const html = fs.readFileSync(path.join(root, 'assets', 'editor.html'), 'utf8');
   const model = fs.readFileSync(path.join(root, 'scripts', 'model.mjs'), 'utf8').replace(/^export\s+/gm, '');
   const app = fs.readFileSync(path.join(root, 'assets', 'editor.js'), 'utf8');
-  for (const marker of ['/*__MODEL__*/', '/*__APP__*/', '__DATA__']) if (!html.includes(marker)) fail('EDITOR_TEMPLATE', 'Editor HTML is missing ' + marker);
+  const logo = fs.readFileSync(path.join(root, 'assets', 'line-brand-icon.png'));
+  const logoUri = 'data:image/png;base64,' + logo.toString('base64');
+  for (const marker of ['/*__MODEL__*/', '/*__APP__*/', '__DATA__', '__LINE_LOGO__']) if (!html.includes(marker)) fail('EDITOR_TEMPLATE', 'Editor HTML is missing ' + marker);
   // Function replacers keep literal $&, $`, and $' in user content intact.
-  const substitutions = { '/*__MODEL__*/': model, '/*__APP__*/': app, '__DATA__': scriptSafe(data), '"__DATA__"': scriptSafe(data) };
-  return html.replace(/\/\*__MODEL__\*\/|\/\*__APP__\*\/|"__DATA__"|__DATA__/g, marker => substitutions[marker]);
+  // Embed the unmodified official image so sandbox viewers need no network or sibling-file access.
+  const substitutions = { '/*__MODEL__*/': model, '/*__APP__*/': app, '__DATA__': scriptSafe(data), '"__DATA__"': scriptSafe(data), '__LINE_LOGO__': logoUri };
+  return html.replace(/\/\*__MODEL__\*\/|\/\*__APP__\*\/|"__DATA__"|__DATA__|__LINE_LOGO__/g, marker => substitutions[marker]);
 }
 function editor(state) {
   const file = safePath(state.base, 'line-edit', state.slug, 'editor.html');

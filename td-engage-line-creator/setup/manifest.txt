@@ -7,6 +7,8 @@ NOTICE.md
 VALIDATION.md
 assets/editor.html
 assets/editor.js
+assets/line-brand-icon.png
+assets/line-brand-icon.NOTICE.md
 scripts/le.mjs
 scripts/model.mjs
 scripts/richmenu_activation.mjs
@@ -24,6 +26,7 @@ setup/CLAUDE.block.md
 setup/manifest.txt
 tests/core.test.mjs
 tests/activation.test.mjs
+tests/editor.test.mjs
 tests/test_tools.py
 tests/make_demo.mjs
 tests/scenarios.md

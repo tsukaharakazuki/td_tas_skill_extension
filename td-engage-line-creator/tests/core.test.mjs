@@ -235,7 +235,8 @@ test('plan and export directories cannot be redirected by symlinks', t => {
 
 test('editor embedding escapes script injection and uses literal function replacements', t => {
   const fixture=temp(t);fs.mkdirSync(path.join(fixture,'assets'));fs.mkdirSync(path.join(fixture,'scripts'));
-  fs.writeFileSync(path.join(fixture,'assets/editor.html'),'<script>/*__MODEL__*/\nconst INITIAL = "__DATA__";\n/*__APP__*/</script>');
+  fs.copyFileSync(path.join(ROOT,'assets/line-brand-icon.png'),path.join(fixture,'assets/line-brand-icon.png'));
+  fs.writeFileSync(path.join(fixture,'assets/editor.html'),'<script>/*__MODEL__*/\nconst INITIAL = "__DATA__";\n/*__APP__*/\n// __LINE_LOGO__\n</script>');
   fs.writeFileSync(path.join(fixture,'assets/editor.js'),'globalThis.result = INITIAL; // $&');
   fs.writeFileSync(path.join(fixture,'scripts/model.mjs'),'export const PRESETS = []; // $&');
   const design=newDesign();design.name='</script><script>alert(1)</script> $& $` $\' \u2028\u2029';

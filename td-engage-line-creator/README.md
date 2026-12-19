@@ -63,7 +63,7 @@ Flex代替は、ネイティブの画像・動画・音声・スタンプ・位�
 
 ```bash
 node scripts/le.mjs check
-node --test tests/core.test.mjs
+node --test tests/*.test.mjs
 python3 -I tests/test_tools.py
 tdx engage campaign validate <exports/<planId>/campaign.yaml>   # ローカル検証のみ
 ```

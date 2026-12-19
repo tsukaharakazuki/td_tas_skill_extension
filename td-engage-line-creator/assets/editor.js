@@ -3,6 +3,7 @@
 let design = structuredClone(INITIAL.design);
 let selectedMessage = 0, selectedCard = 0, selectedTab = 0, selectedArea = 0;
 let dirty = false, jsonApply = null, lastFocus = null;
+let pendingChange = null, confirmFocus = null;
 const $ = id => document.getElementById(id);
 const el = (tag, text, cls) => { const n = document.createElement(tag); if (text !== undefined) n.textContent = text; if (cls) n.className = cls; return n; };
 const clear = n => n.replaceChildren();
@@ -18,8 +19,9 @@ function field(parent, label, value, change, options = {}) {
   const input = el(options.multiline ? 'textarea' : options.choices ? 'select' : 'input');
   if (options.choices) options.choices.forEach(v => { const [key, name] = Array.isArray(v) ? v : [v, v]; const opt = el('option', name); opt.value = key; input.append(opt); });
   if (options.type) input.type = options.type;
+  for (const key of ['min', 'max', 'step']) if (options[key] !== undefined) input[key] = String(options[key]);
   input.value = value ?? ''; if (options.placeholder) input.placeholder = options.placeholder;
-  input.addEventListener(options.choices ? 'change' : 'input', () => { change(options.type === 'number' ? Number(input.value) : input.value); mark(); if (options.redraw) render(); });
+  input.addEventListener(options.choices ? 'change' : 'input', () => { if (change(options.type === 'number' ? Number(input.value) : input.value) === false) return; mark(); if (options.redraw) render(); });
   wrap.append(input); parent.append(wrap); return input;
 }
 function assetHelp(parent) {
@@ -42,8 +44,8 @@ function renderMenu() {
     menu.append(el('p', '画像とタップ領域は別管理です。生成したメニューをLINE側に登録した後、コネクタでユーザーとの紐付けを更新します。', 'muted'));
     const rm = design.richMenu;
     field(menu, '領域の構成', rm.layout, v => { rm.layout = v; }, { choices: [['grid', 'グリッド'], ['grid-tabs', 'グリッド＋タブ']], redraw: true });
-    field(menu, '横のマス数', rm.columns, v => resizeGrid('columns', v), { type: 'number', redraw: true });
-    field(menu, '縦のマス数', rm.rows, v => resizeGrid('rows', v), { type: 'number', redraw: true });
+    field(menu, '横のマス数', rm.columns, v => resizeGrid('columns', v), { type: 'number', min: 1, max: 6, step: 1 });
+    field(menu, '縦のマス数', rm.rows, v => resizeGrid('rows', v), { type: 'number', min: 1, max: 6, step: 1 });
     field(menu, '画像の幅 (px)', rm.width, v => { rm.width = v; }, { type: 'number' });
     field(menu, '画像の高さ (px)', rm.height, v => { rm.height = v; }, { type: 'number' });
     field(menu, 'メニューバーの表示名（14文字まで）', rm.chatBarText || 'メニュー', v => { rm.chatBarText = v; });
@@ -57,11 +59,20 @@ function renderMenu() {
 function resizeGrid(key, value) {
   const rm = design.richMenu;
   const next = Math.max(1, Math.min(6, Number.isFinite(value) ? Math.floor(value) : 1));
-  if (next < rm[key] && !window.confirm('グリッドを小さくすると末尾のタップ領域設定を削除します。必要ならキャンセルして先に下書き保存してください。変更しますか？')) return;
-  rm[key] = next;
-  const count = rm.rows * rm.columns;
-  rm.tabs.forEach(t => { t.actions = Array.from({length: count}, (_, i) => t.actions[i] || {type:'uri',label:'リンク' + (i + 1),uri:''}); });
-  selectedArea = 0;
+  const apply = () => {
+    rm[key] = next;
+    const count = rm.rows * rm.columns;
+    rm.tabs.forEach(t => { t.actions = Array.from({length: count}, (_, i) => t.actions[i] || {type:'uri',label:'リンク' + (i + 1),uri:''}); });
+    selectedArea = 0;
+    mark(); render();
+  };
+  if (next < rm[key]) {
+    // Restore the committed value while the in-editor confirmation is pending.
+    render();
+    confirmChange('グリッドを小さくすると末尾のタップ領域設定を削除します。必要ならキャンセルして先に下書き保存してください。変更しますか？', apply);
+  } else if (next !== rm[key]) apply();
+  else render();
+  return false; // This handler owns rendering/dirty state, including cancellation.
 }
 function renderSettings() {
   const panel = $('settings'); clear(panel); panel.append(el('h2', 'コンテンツ設定'));
@@ -129,7 +140,7 @@ function renderSettings() {
   field(panel, '縦位置（gravity）', c.gravity || 'top', v => { c.gravity = v; }, {choices:[['top','上'],['center','中央'],['bottom','下']]});
   panel.append(el('p', 'gravityは親ボックスの方向・高さ等に依存します。LINE実機で確認してください。', 'muted'));
   panel.append(el('h3', '高度な編集'), button('Flex contents JSONを編集', () => { const entry = compile(design).flexMessages?.find(x => x.index === selectedMessage); const contents = m.flexOverride || entry?.contents || {type:'bubble',body:{type:'box',layout:'vertical',contents:[]}}; openTransfer('Flex contents JSON', 'bubble / carouselのcontentsだけを編集します。適用後はこのメッセージのフォーム編集よりJSONが優先されます。', JSON.stringify(contents,null,2), text => { const obj = JSON.parse(text); if (!['bubble','carousel'].includes(obj?.type)) throw Error('bubbleまたはcarouselを指定してください'); m.flexOverride = obj; mark(); render(); }); }, 'wide'));
-  if (m.flexOverride) panel.append(el('p', 'このメッセージは高度なJSONが優先されています。フォームの変更は出力に反映されません。', 'warn muted'), button('フォーム生成に戻す', () => { if(window.confirm('高度なJSONを解除します。必要なら先に下書き保存してください。')) { m.flexOverride = null; mark(); render(); } }, 'small'));
+  if (m.flexOverride) panel.append(el('p', 'このメッセージは高度なJSONが優先されています。フォームの変更は出力に反映されません。', 'warn muted'), button('フォーム生成に戻す', () => confirmChange('高度なJSONを解除します。必要なら先に下書き保存してください。', () => { m.flexOverride = null; mark(); render(); }), 'small'));
 }
 function imagemapSettings(panel, m) {
   m.imagemap ||= { baseUrl: '', baseHeight: 1040, areas: [] };
@@ -164,7 +175,7 @@ function richSettings(panel) {
   field(panel, 'エイリアスID（半角英数・_・-）', tab.alias, v => { tab.alias = v; });
   field(panel, 'メニュー画像URL（DAM / HTTPS）', tab.imageUrl, v => { tab.imageUrl = v; }); assetHelp(panel);
   panel.append(el('p', '画像内にタブの見た目も含めてください。点線や番号はプレビュー専用で、画像や配信内容には追加されません。', 'muted'));
-  if (rm.tabs.length > 1) panel.append(button('このメニューを削除', () => { if(window.confirm('このタブの設定を削除します。必要なら先に下書き保存してください。')) { rm.tabs.splice(selectedTab,1); selectedTab = 0; mark(); render(); } }, 'small'));
+  if (rm.tabs.length > 1) panel.append(button('このメニューを削除', () => confirmChange('このタブの設定を削除します。必要なら先に下書き保存してください。', () => { rm.tabs.splice(selectedTab,1); selectedTab = 0; selectedArea = 0; mark(); render(); }), 'small'));
   panel.append(el('h3', 'タップ領域 ' + (selectedArea + 1)));
   const action = tab.actions[selectedArea]; if (!action) return;
   field(panel, '動作', action.type, v => { tab.actions[selectedArea] = {type:v,label:action.label || '',uri:'',text:'',data:'',richMenuAliasId:''}; }, {choices:[['uri','URLを開く'],['message','テキスト送信'],['postback','Postback'],['richmenuswitch','タブ切り替え']],redraw:true});
@@ -260,6 +271,35 @@ $('copy-dialog').onclick=copyCurrent; $('select-dialog').onclick=()=>{$('transfe
 function closeDialog(){$('dialog').hidden=true;jsonApply=null;lastFocus?.focus();}
 $('close-dialog').onclick=closeDialog;
 $('apply-json').onclick=()=>{try{jsonApply?.($('transfer').value);closeDialog();}catch(error){$('copy-status').textContent='適用できません: '+error.message;}};
-document.addEventListener('keydown',e=>{if($('dialog').hidden)return;if(e.key==='Escape'){closeDialog();return;}if(e.key==='Tab'){const targets=[...$('dialog').querySelectorAll('button,textarea')].filter(n=>!n.hidden);const first=targets[0],last=targets.at(-1);if(e.shiftKey&&document.activeElement===first){e.preventDefault();last.focus();}else if(!e.shiftKey&&document.activeElement===last){e.preventDefault();first.focus();}}});
+function confirmChange(message, action) {
+  confirmFocus = document.activeElement;
+  pendingChange = action;
+  $('confirm-message').textContent = message;
+  $('confirm-dialog').hidden = false;
+  $('confirm-cancel').focus();
+}
+function finishConfirmation(accepted) {
+  const action = pendingChange;
+  pendingChange = null;
+  $('confirm-dialog').hidden = true;
+  const previous = confirmFocus;
+  confirmFocus = null;
+  if (accepted && action) action();
+  if (previous?.isConnected) previous.focus();
+}
+$('confirm-cancel').onclick = () => finishConfirmation(false);
+$('confirm-accept').onclick = () => finishConfirmation(true);
+document.addEventListener('keydown', e => {
+  const confirming = !$('confirm-dialog').hidden;
+  const dialog = confirming ? $('confirm-dialog') : !$('dialog').hidden ? $('dialog') : null;
+  if (!dialog) return;
+  if (e.key === 'Escape') { e.preventDefault(); if (confirming) finishConfirmation(false); else closeDialog(); return; }
+  if (e.key === 'Tab') {
+    const targets = [...dialog.querySelectorAll('button,textarea')].filter(n => !n.hidden && !n.disabled);
+    const first = targets[0], last = targets.at(-1);
+    if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
+    else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
+  }
+});
 window.addEventListener('beforeunload',e=>{if(dirty){e.preventDefault();e.returnValue='';}});
 render();

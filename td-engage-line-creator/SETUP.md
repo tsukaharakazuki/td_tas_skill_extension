@@ -23,7 +23,7 @@ python3 -I "$SKILL_DIR/scripts/setup_workspace.py" --workspace "$WORKSPACE_ROOT"
 
 ```bash
 python3 -I "$SKILL_DIR/scripts/setup_workspace.py" --workspace "$WORKSPACE_ROOT" --skill-dir "$SKILL_DIR" --apply
-node --test "$SKILL_DIR/tests/core.test.mjs"
+node --test "$SKILL_DIR/tests/core.test.mjs" "$SKILL_DIR/tests/activation.test.mjs" "$SKILL_DIR/tests/editor.test.mjs"
 python3 -I "$SKILL_DIR/tests/test_tools.py"
 ```
 

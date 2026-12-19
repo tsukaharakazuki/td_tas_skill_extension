@@ -15,7 +15,7 @@
 
 ### オフラインのテスト
 
-- `node --test tests/core.test.mjs tests/activation.test.mjs`: **60件成功、0件失敗**（core 48件、activation 12件）
+- `CHROME_BIN="<Chrome実行ファイル>" node --test tests/core.test.mjs tests/activation.test.mjs tests/editor.test.mjs`: **68件成功、0件失敗**（core 48件、activation 12件、editor 8件）。CHROME_BIN未指定時は実ブラウザの1件だけスキップし、残り67件を実行する。
 - `python3 -I tests/test_tools.py`: **8件成功、0件失敗**
 - `node --check`（editor.js / model.mjs / le.mjs）: 成功
 - `node scripts/le.mjs check`: `ok: true`（必須13ファイル、参照7資料）
@@ -25,6 +25,19 @@
 - 読み込みで例外なし。メッセージの経路表示は、テキストが「テキスト（ネイティブ）」、カルーセルが「Flex代替」。
 - イメージマップのプリセットを追加すると、「イメージマップ（ネイティブ）」と表示。領域の編集欄と、baseUrlの未設定表示が出る。
 - 領域を持つイメージマップの重なり表示は、画面では未確認（デモに領域がないため）。
+
+### iframe内のマス数減少・確認操作の修正
+
+- 原因: 行・列を減らす際にwindow.confirmを使っており、allow-modalsのないiframeでは常にキャンセルになっていた。
+- ブラウザ標準のダイアログを廃止し、エディタ内の確認UIに統一。キャンセルは設定・未保存状態を変更しない。
+- 実際のChromeでsandbox="allow-scripts"のiframeを起動し、標準confirmが禁止されること、行・列のstepDown、キャンセル、繰り返し縮小、全タブの領域数更新、タブ削除、Flex override解除を確認。合成データのみで、外部通信はローカルホストへの接続だけ。
+- これはAI Studioと同じ制約のiframeでの検証であり、AI Studio実機の確認ではない。既存のeditor.htmlはSkill更新後に再生成する。
+
+### ヘッダーのLINE公式ロゴ
+
+- 公式配布の`LINE_Brand_icon.png`（1001×1000、22,239 bytes、SHA-256 `5e93437e…1d8a39`）を無加工で同梱し、生成するeditor.htmlにbase64で埋め込む。外部取得・別ファイル参照なし。
+- テスト: 原本のSHA-256一致、埋め込みのバイト列が原本と一致、CSPの`img-src`に`data:`を許可、テキストの「LINE」を残さない、Chromeのallow-scriptsのiframe内で画像が読み込まれ、縦横比と高さ40px以上を保つ。
+- 公式ガイドラインに基づく。出典・権利・条件は`assets/line-brand-icon.NOTICE.md`に記載。
 
 ### リッチメニューの紐付け（A：コピーの準備まで）
 
