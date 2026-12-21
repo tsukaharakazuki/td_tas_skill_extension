@@ -1,0 +1,21 @@
+# __TITLE__
+# 生成: td-wf-line-creator（このファイルは wf_project.py が作成。設定は creatives/__CREATIVE_ID__/ を編集）
+timezone: Asia/Tokyo
+
+_export:
+  !include : config/common.yml
+  creative_id: __CREATIVE_ID__
+  run_mode: __RUN_MODE__
+  lw_action: __ACTION__
+
+__ERROR_BLOCK__
++ensure_tables:
+  +store:
+    td>: common/sql/ddl_store.sql
+  +mapping:
+    td>: common/sql/ddl_mapping.sql
+  +registry:
+    td>: common/sql/ddl_registry.sql
+
++run:
+  call>: creatives/__CREATIVE_ID__/run.dig

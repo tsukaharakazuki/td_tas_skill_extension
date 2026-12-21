@@ -1,0 +1,11 @@
+# エラー通知（wf_project.py init がセットアップの宛先で作成）。TDのmail>は送信元・宛先の制約があるため、届くことをテスト送信で確認する。
++send_mail:
+  mail>:
+    data: |
+      td-wf-line-creator でエラーが発生しました。
+      ワークフロー: ${session_id} / ${task_name}
+      日時: ${session_local_time}
+      https://console.treasuredata.com/app/workflows/sessions/${session_id}
+  subject: "[td-wf-line-creator] WFエラー ${creative_id} (${run_mode})"
+  to:
+__NOTIFY_TO_YAML__

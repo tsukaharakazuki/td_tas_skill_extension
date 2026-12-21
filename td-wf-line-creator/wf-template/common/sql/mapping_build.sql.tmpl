@@ -1,0 +1,31 @@
+-- LINEのリンクに付けたクリックKEY（__PARAM__）をWebログと突合し、LINE UID ↔ Cookie ↔ 会員ID を作る
+-- LINE UIDそのものはURLに載せていない。KEYは line_uid のHMAC-SHA256（秘密値はTDのシークレット）
+WITH map AS (
+  SELECT DISTINCT line_uid, trk_id FROM ${lw.main_db}.${lw.mapping_table}
+)
+, clicks AS (
+  SELECT
+    __COOKIE_COL__ AS cookie_id,
+    URL_EXTRACT_PARAMETER(__URL_COL__, '__PARAM__') AS trk_id,
+    MIN(time) AS first_click_time,
+    MAX(time) AS last_click_time,
+    COUNT(1) AS pageviews
+  FROM __WEBLOG_DB__.__WEBLOG_TABLE__
+  WHERE TD_INTERVAL(time, '-__DAYS__d', 'JST')
+    AND URL_EXTRACT_PARAMETER(__URL_COL__, '__PARAM__') IS NOT NULL
+  GROUP BY 1, 2
+)
+, members AS (
+__MEMBERS_CTE__
+)
+SELECT
+  m.line_uid,
+  c.trk_id,
+  c.cookie_id,
+  mem.member_id,
+  c.first_click_time,
+  c.last_click_time,
+  c.pageviews
+FROM clicks c
+JOIN map m ON m.trk_id = c.trk_id
+LEFT JOIN members mem ON mem.cookie_id = c.cookie_id

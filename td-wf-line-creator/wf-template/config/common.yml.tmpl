@@ -1,0 +1,10 @@
+# td-wf-line-creator 共通設定（シークレットは書かない。値はTDコンソールのWorkflowシークレットに登録する）
+td:
+  database: __MAIN_DB__
+  endpoint: __TD_ENDPOINT__
+lw:
+  main_db: __MAIN_DB__
+  store_table: store_messaging_api        # 送信結果（効果検証用）
+  mapping_table: line_uid_mapping         # LINE UID ↔ クリックKEY（マッピングモード）
+  registry_table: store_richmenu_registry # 作成したリッチメニューID
+  line_connection: "__LINE_CONNECTION__"  # リッチメニュー紐付け用のLINE Messaging認証名（コネクタ方式のみ）
