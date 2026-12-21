@@ -1,0 +1,14 @@
+# LINE UID ↔ Web行動（Cookie）↔ 会員ID のマッピングを作る（マッピングモード用・送信はしない）
+# 毎日1回の実行を想定。スケジュールは承認後に有効化する。
+timezone: Asia/Tokyo
+
+#schedule:
+#  daily>: 05:00:00
+
+_export:
+  !include : config/common.yml
+
++build_member_map:
+  td>: common/sql/mapping_build.sql
+  database: ${lw.main_db}
+  create_table: line_uid_member_map

@@ -1,0 +1,31 @@
+-- コネクタで紐付けを依頼した宛先を記録する（コネクタは宛先ごとの結果を返さないため status = submitted）
+-- insert_into は列の位置で入るため、store_messaging_api（common/sql/ddl_store.sql）と同じ順序で全列を並べる
+SELECT
+  CAST(TO_UNIXTIME(now()) AS BIGINT) AS time,
+  FORMAT_DATETIME(now() AT TIME ZONE 'Asia/Tokyo', 'yyyy-MM-dd HH:mm:ss') AS sent_at,
+  '${session_id}' AS send_id,
+  '${attempt_id}' AS attempt_id,
+  '${creative_id}' AS creative_id,
+  CAST(NULL AS VARCHAR) AS creative_name,
+  CAST(NULL AS VARCHAR) AS plan_id,
+  CAST(NULL AS VARCHAR) AS design_sha,
+  '${run_mode}' AS run_mode,
+  '${creative_id}' AS send_key,
+  'richmenu_connector_${lw_action}' AS method,
+  line_uid,
+  CAST(NULL AS VARCHAR) AS trk_id,
+  'richmenu' AS message_types,
+  CAST(0 AS BIGINT) AS message_count,
+  '${rich_menu_id}' AS richmenu_id,
+  CAST(NULL AS VARCHAR) AS utm_source,
+  CAST(NULL AS VARCHAR) AS utm_medium,
+  CAST(NULL AS VARCHAR) AS utm_campaign,
+  CAST(NULL AS VARCHAR) AS utm_content,
+  CAST(NULL AS VARCHAR) AS utm_term,
+  'submitted' AS status,
+  CAST(NULL AS BIGINT) AS http_status,
+  CAST(NULL AS VARCHAR) AS line_request_id,
+  CAST(NULL AS VARCHAR) AS retry_key,
+  CAST(NULL AS VARCHAR) AS error_message,
+  CAST(NULL AS VARCHAR) AS messages_json
+FROM ${lw.main_db}.lw_aud_${creative_id}_${run_mode}

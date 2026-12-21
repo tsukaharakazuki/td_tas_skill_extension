@@ -1,0 +1,26 @@
+# リッチメニュー: __TITLE__（作成・エイリアスはPython、紐付けはLINE Messagingコネクタ）
++audience:
+  td>: audience_${run_mode}.sql
+  database: ${lw.main_db}
+  create_table: lw_aud_${creative_id}_${run_mode}
+
++prepare:
+  docker:
+    image: "digdag/digdag-python:3.9"
+  _env:
+    TD_API_KEY: ${secret:__SECRET_TD_APIKEY__}
+    TD_ENDPOINT: ${td.endpoint}
+    LINE_CHANNEL_ACCESS_TOKEN: ${secret:__SECRET_LINE_TOKEN__}
+  py>: lw_entry.richmenu
+  link_method: connector
+
++link:
+  td>: link_richmenu.sql
+  database: ${lw.main_db}
+  result_connection: ${lw.line_connection}
+  result_settings:
+__RESULT_SETTINGS__
++record:
+  td>: record_richmenu.sql
+  database: ${lw.main_db}
+  insert_into: ${lw.store_table}

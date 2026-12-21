@@ -1,0 +1,15 @@
+# メッセージ送信: __TITLE__
+# 送信はPython（LINE Messaging API直接）。TDのコネクタは使わない。
++audience:
+  td>: audience_${run_mode}.sql
+  database: ${lw.main_db}
+  create_table: lw_aud_${creative_id}_${run_mode}
+
++send:
+  docker:
+    image: "digdag/digdag-python:3.9"
+  _env:
+    TD_API_KEY: ${secret:__SECRET_TD_APIKEY__}
+    TD_ENDPOINT: ${td.endpoint}
+    LINE_CHANNEL_ACCESS_TOKEN: ${secret:__SECRET_LINE_TOKEN__}
+__MAPPING_ENV__  py>: lw_entry.send
