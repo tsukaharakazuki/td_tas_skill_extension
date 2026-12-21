@@ -46,6 +46,20 @@
 | `imagemap` | イメージマップ | `imagemap`（ネイティブ） | `imagemap.baseUrl`・`baseHeight`・`areas`、`altText` |
 | `image`, `video`, `audio`, `sticker`, `location`, `coupon`, `buttons`, `confirm`, `carousel`, `outfit_carousel`, `image_button_carousel`, `image_carousel`, `flex` | 各名称（Flex代替） | `flex` | `cards`。`flex`は`flexOverride`も可 |
 
+画像カルーセル（`image_carousel`）は、LINEの基本カルーセルの形（[carousel](https://developers.line.biz/ja/reference/messaging-api/#carousel)）で出力する。各カードは画像だけの`bubble`で、`hero.action`にリンク先を持つ。画像をタップするとリンク先に移動する。見出し・本文・ボタンは使わず、画像URLと`linkUrl`（https・必須）を入れる。1〜12枚、同じサイズ（mega）。
+
+商品カルーセル（`carousel`）とコーディネートカルーセル（`outfit_carousel`）は、次のように出力を分ける。
+
+| 項目 | 商品カルーセル（`carousel`） | コーディネートカルーセル（`outfit_carousel`） |
+|---|---|---|
+| 構成 | 画像＋ブランド＋商品名＋説明＋ボタン（CTA） | 画像＋紹介文のみ |
+| 画像 | 画像URL（必須）。タップの動作は付けない | 画像URL（必須）。画像をタップするとリンク先に移動 |
+| 欄 | ブランド（任意）、商品名（必須）、説明（任意）、ボタン名（必須）、ボタンのリンク先（https・必須） | 紹介文（必須）、画像をタップした時のリンク先（https・必須） |
+| ボタン | 1つのURLボタン（CTA） | なし |
+| 使わない欄 | — | 商品名、ブランド、ボタン名 |
+
+どちらも1〜12枚、同じサイズ（mega）。Flex代替として`flex`経路に出し、`flexMessages`と`engage.campaign`の対応は従来どおり。
+
 - `text_v2`は廃止。テキストは`text`を使う。
 - 旧版のFlex代替の「イメージマップ風」は廃止。イメージマップは常にネイティブの`imagemap`。
 
@@ -125,6 +139,15 @@
 ```
 
 タブを追加するときは、各タブの`actions`数を`rows × columns`に合わせる。グリッドを小さくすると末尾の設定は削除されるので、先に下書き保存する。
+
+線の位置と隙間（任意。未設定は等分・隙間0）:
+
+- `colWidths`: 整数の配列。長さは`columns`、合計は`width`。
+- `rowHeights`: 整数の配列。長さは`rows`、合計は`height − tabHeight`（グリッド＋タブのとき。通常は`height`）。
+- `tabWidths`: 整数の配列。長さはタブ数、合計は`width`（グリッド＋タブのときだけ使う）。
+- `gap`: 0〜60の整数。領域どうしの境界に、両側それぞれ`gap/2`（切り捨て）の余白を入れる。外枠は入れない。
+
+線をドラッグすると、その線の両隣の2つの値だけが変わる（合計は変わらない）。各領域は40px以上。
 
 ## コピー保存の封筒
 

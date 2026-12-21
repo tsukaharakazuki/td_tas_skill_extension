@@ -6,7 +6,7 @@ import path from 'node:path';
 import vm from 'node:vm';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { PRESETS, newMessage, newDesign, compile as compileModel } from '../scripts/model.mjs';
+import { PRESETS, newMessage, newDesign, compile as compileModel, richLayout, richCellBounds, moveBoundary, moveStrip, rescaleSizes, RICH_MIN, RICH_GAP_MAX } from '../scripts/model.mjs';
 // Legacy Flex assertions read the flex-route fallback array; native shape is asserted separately via compileModel.
 const compile = d => { const r = compileModel(d); return { ...r, messages: r.flexMessages }; };
 const SENDER = '123e4567-e89b-42d3-a456-426614174000';
@@ -307,8 +307,8 @@ test('find is bounded to provided operator base, uses complete IDs/prefixes, and
   code(()=>call('find',{base:operatorA,id:'L-12'}),'INVALID_ID');
 });
 
-test('brand, coupon, image aspect options and four reference carousel presets compile honestly', () => {
-  for (const id of ['carousel','image_carousel','outfit_carousel','image_button_carousel']) {
+test('brand, coupon, image aspect options and the generic carousel-card presets compile honestly', () => {
+  for (const id of ['carousel','image_button_carousel']) {
     const d = validMessage(id), card = d.messages[0].cards[0];
     Object.assign(card, {brand:'ブランド', aspectRatio:'4:5', aspectMode:'fit'});
     const c = compile(d); assert.deepEqual(c.errors, []); assert.equal(c.messages[0].contents.type,'carousel');
@@ -404,6 +404,180 @@ test('confirmation defaults and compilation require exactly two explicit actions
   const d=validMessage('confirm');assert.deepEqual(compile(d).errors,[]);assert.equal(compile(d).messages[0].contents.footer.contents.length,2);
   d.messages[0].cards[0].actions.pop();assert.match(compile(d).errors.join(),/exactly 2 actions/);
   d.messages[0].cards[0].actions.push({type:'uri',label:'いいえ',uri:LINK});d.messages[0].cards[0].linkUrl=LINK;assert.match(compile(d).errors.join(),/no additional generic linkUrl/);
+});
+
+function imageCarouselDesign(cards) {
+  const d = newDesign(); d.lineSenderAccountId = SENDER; d.messages = [newMessage('image_carousel')];
+  d.messages[0].cards = cards;
+  return d;
+}
+const imageCard = (over = {}) => ({ title: '', body: '', brand: '', couponCode: '', imageUrl: URL, aspectRatio: '20:13', aspectMode: 'cover', linkUrl: LINK, buttonLabel: '', videoMode: 'link', videoUrl: '', previewUrl: '', latitude: '', longitude: '', address: '', backgroundColor: '#FFFFFF', color: '#222222', gravity: 'top', layout: 'vertical', ...over });
+
+test('image_carousel is a LINE basic carousel: mega hero-only bubbles that tap linkUrl', () => {
+  const c = compileModel(imageCarouselDesign([imageCard(), imageCard({ imageUrl: 'https://cdn.test.jp/b.png', linkUrl: 'https://shop.test.jp/b' }), imageCard({ imageUrl: 'https://cdn.test.jp/c.png', linkUrl: 'https://shop.test.jp/c', aspectRatio: '4:5', aspectMode: 'fit' })]));
+  assert.deepEqual(c.errors, []);
+  const flex = c.flexMessages[0];
+  assert.equal(c.routes[0].route, 'flex'); assert.equal(flex.contents.type, 'carousel'); assert.equal(flex.contents.contents.length, 3);
+  for (const bubble of flex.contents.contents) {
+    assert.deepEqual(Object.keys(bubble).sort(), ['hero', 'size', 'type']);
+    assert.equal(bubble.type, 'bubble'); assert.equal(bubble.size, 'mega');
+    assert.deepEqual(Object.keys(bubble.hero).sort(), ['action', 'aspectMode', 'aspectRatio', 'size', 'type', 'url']);
+    assert.deepEqual(Object.keys(bubble.hero.action), ['type', 'uri']);
+    assert.match(bubble.hero.action.uri, /^https:\/\/shop\.test\.jp\//);
+  }
+  assert.equal(flex.contents.contents[0].hero.action.uri, LINK);
+  assert.equal(flex.contents.contents[2].hero.aspectRatio, '4:5'); assert.equal(flex.contents.contents[2].hero.aspectMode, 'fit');
+  assert.deepEqual(c.engage.messages, [{ type: 'flex', alt_text: 'LINEからのお知らせ', contents: flex.contents }]);
+});
+
+test('image_carousel ignores title, body, brand, and button fields so they never block or appear', () => {
+  const placeholders = imageCard({ title: 'タイトル', body: '本文を入力してください', brand: 'ブランド', buttonLabel: 'TODO', couponCode: 'X', actions: [{ type: 'uri', label: 'x', uri: 'https://example.com/x' }] });
+  const c = compileModel(imageCarouselDesign([placeholders]));
+  assert.deepEqual(c.errors, []);
+  assert.doesNotMatch(JSON.stringify(c.flexMessages), /ブランド|タイトル|本文|TODO|example\.com/);
+  assert.deepEqual(Object.keys(c.flexMessages[0].contents.contents[0]).sort(), ['hero', 'size', 'type']);
+});
+
+test('image_carousel blocks export when linkUrl is missing, not https, or placeholder', () => {
+  for (const linkUrl of ['', 'http://shop.test.jp/a', 'javascript:alert(1)', 'https://example.com/a', 'https://shop.test.jp/{{TODO}}']) {
+    assert.ok(compileModel(imageCarouselDesign([imageCard({ linkUrl })])).errors.some(e => /cards\[0\]\.linkUrl/.test(e)), JSON.stringify(linkUrl));
+  }
+  for (const imageUrl of ['', 'http://cdn.test.jp/a.png', 'https://example.com/a.png', 'YOUR_IMAGE']) {
+    assert.ok(compileModel(imageCarouselDesign([imageCard({ imageUrl })])).errors.some(e => /cards\[0\]\.imageUrl/.test(e)), JSON.stringify(imageUrl));
+  }
+});
+
+test('image_carousel keeps 1-12 bubble bounds, altText requirement and aspect validation', () => {
+  assert.deepEqual(compileModel(imageCarouselDesign(Array.from({ length: 12 }, () => imageCard()))).errors, []);
+  assert.match(compileModel(imageCarouselDesign(Array.from({ length: 13 }, () => imageCard()))).errors.join(), /1 to 12 cards/);
+  assert.match(compileModel(imageCarouselDesign([])).errors.join(), /1 to 12 cards/);
+  const eleven = compileModel(imageCarouselDesign(Array.from({ length: 11 }, () => imageCard())));
+  assert.deepEqual(eleven.errors, []); assert.match(eleven.warnings.join(), /10 cards/);
+  const noAlt = imageCarouselDesign([imageCard()]); noAlt.altText = ''; noAlt.messages[0].altText = '';
+  assert.match(compileModel(noAlt).errors.join(), /altText/);
+  assert.match(compileModel(imageCarouselDesign([imageCard({ aspectRatio: '100:1' })])).errors.join(), /aspectRatio/);
+  assert.match(compileModel(imageCarouselDesign([imageCard({ aspectMode: 'stretch' })])).errors.join(), /aspectMode/);
+});
+
+test('image_carousel missing linkUrl blocks plan and export end to end', t => {
+  const draft = create(t), e = envelope(draft);
+  e.design.lineSenderAccountId = SENDER; e.design.messages = [newMessage('image_carousel')];
+  e.design.messages[0].cards = [imageCard({ linkUrl: '' }), imageCard()];
+  transfer(draft, e);
+  const planned = call('plan', { base: draft.base, draft: draft.slug });
+  assert.ok(planned.errors.some(x => /cards\[0\]\.linkUrl/.test(x)));
+  code(() => call('export', { base: draft.base, draft: draft.slug, plan: planned.planId }), 'VALIDATION_ERRORS');
+  const fixed = envelope(draft); fixed.design.messages[0].cards[0].linkUrl = LINK; transfer(draft, fixed);
+  const replanned = call('plan', { base: draft.base, draft: draft.slug });
+  assert.deepEqual(replanned.errors, []);
+  assert.equal(call('export', { base: draft.base, draft: draft.slug, plan: replanned.planId }).remoteRegistration, false);
+});
+
+function carouselDesign(preset, cards) { const d = newDesign(); d.lineSenderAccountId = SENDER; d.messages = [newMessage(preset)]; d.messages[0].cards = cards; return d; }
+const productCard = (over = {}) => Object.assign(newMessage('carousel').cards[0], { title: '春の新作ワンピース', body: '軽やかな素材', brand: 'Sakura', imageUrl: URL, linkUrl: LINK, buttonLabel: '詳しく見る' }, over);
+const outfitCard = (over = {}) => Object.assign(newMessage('outfit_carousel').cards[0], { body: '春のコーディネート', imageUrl: URL, linkUrl: LINK }, over);
+
+test('carousel (商品) bubbles: untappable hero, brand → title → body text, one footer button to linkUrl, mega', () => {
+  const c = compileModel(carouselDesign('carousel', [productCard(), productCard({ title: '2品目', brand: '', body: '', imageUrl: 'https://cdn.test.jp/b.png', linkUrl: 'https://shop.test.jp/b', buttonLabel: '購入する' }), productCard({ title: '3品目', body: '', imageUrl: 'https://cdn.test.jp/c.png', linkUrl: 'https://shop.test.jp/c' })]));
+  assert.deepEqual(c.errors, []);
+  assert.equal(c.routes[0].route, 'flex');
+  const carousel = c.flexMessages[0].contents;
+  assert.equal(carousel.type, 'carousel'); assert.equal(carousel.contents.length, 3);
+  const first = carousel.contents[0];
+  assert.deepEqual(Object.keys(first).sort(), ['body', 'footer', 'hero', 'size', 'type']);
+  assert.deepEqual(first.hero, { type: 'image', url: URL, size: 'full', aspectRatio: '20:13', aspectMode: 'cover' });
+  assert.ok(!own(first.hero, 'action'), 'the product image is not tappable');
+  assert.deepEqual(first.body.contents.map(x => x.text), ['Sakura', '春の新作ワンピース', '軽やかな素材']);
+  assert.equal(first.body.contents[0].size, 'sm'); assert.equal(first.body.contents[1].weight, 'bold');
+  assert.deepEqual(first.footer.contents, [{ type: 'button', action: { type: 'uri', label: '詳しく見る', uri: LINK } }]);
+  assert.deepEqual(carousel.contents[1].body.contents.map(x => x.text), ['2品目'], 'brand and body are optional');
+  assert.equal(carousel.contents[1].footer.contents[0].action.label, '購入する');
+  for (const bubble of carousel.contents) { assert.equal(bubble.size, 'mega'); assert.ok(!own(bubble.hero, 'action')); }
+  assert.equal(c.engage.messages[0].type, 'flex');
+});
+
+test('outfit_carousel (コーディネート) bubbles: hero image taps linkUrl, one body text, no title, brand, footer, or buttons', () => {
+  const c = compileModel(carouselDesign('outfit_carousel', [outfitCard(), outfitCard({ body: '夏のコーディネート', imageUrl: 'https://cdn.test.jp/b.png', linkUrl: 'https://shop.test.jp/b' }), outfitCard({ title: 'ignored', brand: 'ignored', buttonLabel: 'ignored', body: '秋のコーディネート' })]));
+  assert.deepEqual(c.errors, []);
+  assert.equal(c.routes[0].route, 'flex');
+  const carousel = c.flexMessages[0].contents;
+  assert.equal(carousel.type, 'carousel'); assert.equal(carousel.contents.length, 3);
+  const first = carousel.contents[0];
+  assert.deepEqual(Object.keys(first).sort(), ['body', 'hero', 'size', 'type']);
+  assert.deepEqual(first.hero, { type: 'image', url: URL, size: 'full', aspectRatio: '20:13', aspectMode: 'cover', action: { type: 'uri', uri: LINK } });
+  assert.deepEqual(first.body.contents.map(x => x.text), ['春のコーディネート']);
+  assert.ok(!own(first, 'footer'));
+  assert.doesNotMatch(JSON.stringify(carousel), /ignored/, 'title, brand, and buttonLabel never reach the output');
+  for (const bubble of carousel.contents) assert.equal(bubble.size, 'mega');
+  assert.equal(carousel.contents[2].body.contents[0].text, '秋のコーディネート');
+});
+
+test('carousel (商品) and outfit_carousel (コーディネート) produce different bubble shapes', () => {
+  const product = compileModel(carouselDesign('carousel', [productCard()])).flexMessages[0].contents.contents[0];
+  const outfit = compileModel(carouselDesign('outfit_carousel', [outfitCard()])).flexMessages[0].contents.contents[0];
+  assert.notDeepEqual(Object.keys(product).sort(), Object.keys(outfit).sort());
+  assert.ok(product.footer && !outfit.footer);
+  assert.ok(!own(product.hero, 'action') && own(outfit.hero, 'action'));
+  assert.ok(product.body.contents.length > outfit.body.contents.length);
+});
+
+test('carousel blocks export on missing or placeholder title, buttonLabel, linkUrl, or imageUrl; brand and body stay optional', () => {
+  const errs = over => compileModel(carouselDesign('carousel', [productCard(over)])).errors.join('\n');
+  assert.match(errs({ title: '' }), /cards\[0\]\.title: is required/);
+  assert.match(errs({ title: 'タイトル' }), /visible draft placeholder/);
+  assert.match(errs({ buttonLabel: '' }), /cards\[0\]\.buttonLabel: is required/);
+  assert.match(errs({ buttonLabel: 'TODO' }), /cards\[0\]\.buttonLabel/);
+  assert.match(errs({ linkUrl: '' }), /cards\[0\]\.linkUrl/);
+  assert.match(errs({ linkUrl: 'http://shop.test.jp/x' }), /cards\[0\]\.linkUrl/);
+  assert.match(errs({ imageUrl: '' }), /cards\[0\]\.imageUrl/);
+  assert.match(errs({ imageUrl: 'http://cdn.test.jp/x.png' }), /cards\[0\]\.imageUrl/);
+  assert.match(errs({ body: '本文を入力してください' }), /visible draft placeholder/);
+  assert.match(errs({ actions: [{ type: 'uri', label: 'x', uri: LINK }] }), /card\.actions is not supported/);
+  assert.deepEqual(compileModel(carouselDesign('carousel', [productCard({ brand: '', body: '' })])).errors, []);
+});
+
+test('outfit_carousel blocks export on missing body, linkUrl, or imageUrl; title, brand, and buttonLabel are ignored', () => {
+  const errs = over => compileModel(carouselDesign('outfit_carousel', [outfitCard(over)])).errors.join('\n');
+  assert.match(errs({ body: '' }), /cards\[0\]\.body: is required/);
+  assert.match(errs({ body: '本文を入力してください' }), /visible draft placeholder/);
+  assert.match(errs({ linkUrl: '' }), /cards\[0\]\.linkUrl/);
+  assert.match(errs({ linkUrl: 'https://example.com/x' }), /cards\[0\]\.linkUrl/);
+  assert.match(errs({ imageUrl: '' }), /cards\[0\]\.imageUrl/);
+  assert.match(errs({ imageUrl: 'https://example.com/a.png' }), /cards\[0\]\.imageUrl/);
+  assert.equal(errs({ title: '', brand: '', buttonLabel: '' }), '');
+  assert.equal(errs({ title: 'タイトル', brand: 'ブランド', buttonLabel: 'TODO' }), '');
+});
+
+test('carousel and outfit_carousel keep 1-12 bounds, uniform mega bubbles, flex-route fallbacks, and altText', () => {
+  for (const [preset, make] of [['carousel', productCard], ['outfit_carousel', outfitCard]]) {
+    const twelve = compileModel(carouselDesign(preset, Array.from({ length: 12 }, () => make())));
+    assert.deepEqual(twelve.errors, [], preset);
+    assert.equal(twelve.flexMessages[0].contents.contents.length, 12);
+    assert.deepEqual([...new Set(twelve.flexMessages[0].contents.contents.map(b => b.size))], ['mega']);
+    assert.match(compileModel(carouselDesign(preset, Array.from({ length: 13 }, () => make()))).errors.join(), /1 to 12 cards/);
+    assert.match(compileModel(carouselDesign(preset, [])).errors.join(), /1 to 12 cards/);
+    assert.match(compileModel(carouselDesign(preset, Array.from({ length: 11 }, () => make()))).warnings.join(), /10 cards/);
+    assert.equal(twelve.routes[0].route, 'flex'); assert.equal(twelve.routes[0].engageType, 'flex');
+    assert.equal(twelve.flexMessages[0].index, 0); assert.equal(twelve.flexMessages[0].type, 'flex');
+    assert.equal(twelve.engage.messages[0].alt_text, 'LINEからのお知らせ');
+  }
+});
+
+test('carousel and outfit_carousel missing required fields block plan and export end to end', t => {
+  const draft = create(t), e = envelope(draft);
+  e.design.lineSenderAccountId = SENDER;
+  e.design.messages = [{ ...newMessage('carousel'), cards: [productCard({ linkUrl: '' })] }, { ...newMessage('outfit_carousel'), cards: [outfitCard({ body: '' })] }];
+  transfer(draft, e);
+  const planned = call('plan', { base: draft.base, draft: draft.slug });
+  assert.ok(planned.errors.some(x => /messages\[0\]\.cards\[0\]\.linkUrl/.test(x)));
+  assert.ok(planned.errors.some(x => /messages\[1\]\.cards\[0\]\.body/.test(x)));
+  code(() => call('export', { base: draft.base, draft: draft.slug, plan: planned.planId }), 'VALIDATION_ERRORS');
+  const fixed = envelope(draft);
+  fixed.design.messages[0].cards[0].linkUrl = LINK; fixed.design.messages[1].cards[0].body = '春のコーディネート';
+  transfer(draft, fixed);
+  const replanned = call('plan', { base: draft.base, draft: draft.slug });
+  assert.deepEqual(replanned.errors, []);
+  assert.equal(call('export', { base: draft.base, draft: draft.slug, plan: replanned.planId }).remoteRegistration, false);
 });
 
 test('image-centered defaults allow hero-only output and image carousels preserve tap links without buttons', () => {
@@ -594,6 +768,309 @@ test('richmenu designs still require valid richMenu tabs and actions', t => {
   for (const mutate of [e => { delete e.design.richMenu; }, e => { e.design.richMenu.tabs = []; }, e => { e.design.richMenu.tabs[0].actions = [null]; }]) {
     const e = envelope(draft); mutate(e); code(() => transfer(draft, e), 'INVALID_SCHEMA');
   }
+});
+
+/* Imagemap registry: the file lives beside the case folder (operator level). Each test gets its own operator folder. */
+const REG_FORMAT = 'td-engage-line-imagemap-registry';
+const REG_URL = n => 'https://cdn.test.jp/imagemap/' + n;
+let assetSeq = 0;
+function operatorCase(t) {
+  const op = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'line-op-test-')));
+  t.after(() => fs.rmSync(op, { recursive: true, force: true }));
+  const caseDir = path.join(op, 'case-a'); fs.mkdirSync(caseDir);
+  return { op, base: fs.realpathSync(caseDir), registry: path.join(op, 'imagemap-assets.json') };
+}
+function assetFile(dir, input) { const file = path.join(dir, 'asset-' + (++assetSeq) + '.json'); fs.writeFileSync(file, typeof input === 'string' ? input : JSON.stringify(input)); return file; }
+const registerFrom = (dir, base, input) => call('imagemap-register', { base, file: assetFile(dir, input) });
+function initialOf(html) { return JSON.parse(html.match(/^const INITIAL = (.*);$/m)[1]); }
+
+test('imagemap-register creates, updates, dedupes and orders newest-first', t => {
+  const { base, registry } = operatorCase(t), inbox = temp(t);
+  const a = registerFrom(inbox, base, { baseUrl: REG_URL('a'), name: 'A', sourceWidth: 2080, sourceHeight: 1400, uploadedAt: '2026-12-20T01:00:00Z' });
+  assert.deepEqual(Object.keys(a).sort(), ['baseUrl', 'command', 'count', 'registry', 'remoteRegistration']);
+  assert.equal(a.command, 'imagemap-register'); assert.equal(a.count, 1); assert.equal(a.remoteRegistration, false);
+  assert.equal(a.registry, registry); assert.equal(a.baseUrl, REG_URL('a'));
+  assert.equal(read(registry).entries[0].baseHeight, 700);
+  assert.equal(registerFrom(inbox, base, { baseUrl: REG_URL('b') }).count, 2);
+  const again = registerFrom(inbox, base, { baseUrl: REG_URL('a'), name: 'A2', sourceWidth: 1040, sourceHeight: 1040, uploadedAt: '2026-12-21T02:00:00Z' });
+  assert.equal(again.count, 2, 'dedupe by baseUrl, no duplicate entry');
+  const reg = read(registry);
+  assert.equal(reg.format, REG_FORMAT); assert.equal(reg.version, 1);
+  assert.deepEqual(reg.entries.map(e => e.baseUrl), [REG_URL('a'), REG_URL('b')], 'the re-registered entry moves to the top');
+  assert.deepEqual(reg.entries[0], { name: 'A2', baseUrl: REG_URL('a'), sourceWidth: 1040, sourceHeight: 1040, baseHeight: 1040, uploadedAt: '2026-12-21T02:00:00.000Z' });
+  assert.deepEqual(Object.keys(reg.entries[1]).sort(), ['baseUrl', 'name', 'uploadedAt'], 'no size keys when sizes are unknown');
+  assert.equal(reg.entries[1].name, '');
+  const stamp = Date.parse(reg.entries[1].uploadedAt);
+  assert.ok(Math.abs(stamp - Date.now()) < 60_000, 'uploadedAt defaults to now');
+});
+
+test('imagemap-register keeps at most 100 entries, newest first', t => {
+  const { base, registry } = operatorCase(t), inbox = temp(t);
+  for (let i = 0; i < 101; i++) registerFrom(inbox, base, { baseUrl: REG_URL(i) });
+  const reg = read(registry);
+  assert.equal(reg.entries.length, 100);
+  assert.equal(reg.entries[0].baseUrl, REG_URL(100));
+  assert.equal(reg.entries[99].baseUrl, REG_URL(1), 'the oldest entry is dropped');
+  assert.ok(!reg.entries.some(e => e.baseUrl === REG_URL(0)));
+  assert.equal(new Set(reg.entries.map(e => e.baseUrl)).size, 100);
+});
+
+test('imagemap-register rejects non-HTTPS, credentials, placeholders, undersized images and bad fields without writing', t => {
+  const { base, registry } = operatorCase(t), inbox = temp(t), ok = REG_URL('ok');
+  const invalid = [
+    { baseUrl: 'http://cdn.test.jp/x' }, { baseUrl: 'file:///etc/passwd' }, { baseUrl: 'javascript:alert(1)' },
+    { baseUrl: 'https://user:pw@cdn.test.jp/x' }, { baseUrl: 'https://example.com/x' }, { baseUrl: 'https://cdn.test.jp/YOUR_IMAGE' },
+    { baseUrl: 'https://cdn.test.jp/TODO' }, { baseUrl: 'https://cdn.test.jp/a b' }, { baseUrl: 'https://cdn.test.jp/a"b' },
+    { baseUrl: 'https://cdn.test.jp/' + 'a'.repeat(2000) }, { baseUrl: '' }, {},
+    { baseUrl: ok, sourceWidth: 1039, sourceHeight: 500 }, { baseUrl: ok, sourceWidth: 1040.5, sourceHeight: 500 },
+    { baseUrl: ok, sourceWidth: 1040, sourceHeight: 0 }, { baseUrl: ok, sourceWidth: 1040, sourceHeight: 50000 },
+    { baseUrl: ok, name: 'x'.repeat(81) }, { baseUrl: ok, uploadedAt: 'yesterday' }, { baseUrl: ok, width: 1040 },
+    { baseUrl: ok, baseHeight: 700 }, '[]'
+  ];
+  for (const input of invalid) code(() => registerFrom(inbox, base, input), 'INVALID_IMAGEMAP_ASSET');
+  assert.equal(fs.existsSync(registry), false, 'nothing is written for rejected input');
+  code(() => call('imagemap-register', { base }), 'FILE_REQUIRED');
+  assert.equal(registerFrom(inbox, base, { baseUrl: ok, name: '  整\n理\u0000済み  ' }).count, 1);
+  assert.equal(read(registry).entries[0].name, '整 理 済み', 'control characters and line breaks are sanitized to spaces');
+});
+
+test('imagemap-register and editor never follow a symlinked registry', t => {
+  const { base, registry } = operatorCase(t), outside = temp(t), target = path.join(outside, 'elsewhere.json');
+  fs.writeFileSync(target, '{"keep":true}');
+  fs.symlinkSync(target, registry);
+  code(() => registerFrom(temp(t), base, { baseUrl: REG_URL('x') }), 'UNSAFE_PATH');
+  assert.equal(fs.readFileSync(target, 'utf8'), '{"keep":true}');
+  const created = call('new', { base, name: '記号リンク' });
+  const html = fs.readFileSync(created.editor, 'utf8');
+  assert.deepEqual(initialOf(html).imagemapCandidates, []);
+  assert.doesNotMatch(html, /"keep":true/);
+  assert.equal(fs.readFileSync(target, 'utf8'), '{"keep":true}');
+});
+
+test('editor embeds only valid registry candidates and survives a corrupt registry', t => {
+  const { base, registry } = operatorCase(t), inbox = temp(t);
+  const first = call('new', { base, name: '最初' });
+  assert.deepEqual(initialOf(fs.readFileSync(first.editor, 'utf8')).imagemapCandidates, [], 'no registry yields []');
+  fs.writeFileSync(registry, JSON.stringify({ format: REG_FORMAT, version: 1, entries: [
+    { name: 'good1', baseUrl: REG_URL(1), uploadedAt: '2026-12-20T00:00:00.000Z', sourceWidth: 2080, sourceHeight: 1400, baseHeight: 700 },
+    { name: 'bad scheme', baseUrl: 'http://cdn.test.jp/2', uploadedAt: '2026-12-20T00:00:00.000Z' },
+    { name: 'narrow', baseUrl: REG_URL(3), uploadedAt: '2026-12-20T00:00:00.000Z', sourceWidth: 1039, sourceHeight: 500 },
+    { name: 'no date', baseUrl: REG_URL(4) },
+    'not-an-object',
+    { name: 'duplicate of good1', baseUrl: REG_URL(1), uploadedAt: '2026-12-20T00:00:00.000Z' },
+    { name: 'good2', baseUrl: REG_URL(5), uploadedAt: '2026-12-19T00:00:00.000Z' },
+    { name: 'unknown key', baseUrl: REG_URL(6), uploadedAt: '2026-12-19T00:00:00.000Z', extra: 1 }
+  ] }));
+  const synced = call('editor', { base, draft: first.slug });
+  const candidates = initialOf(fs.readFileSync(synced.editor, 'utf8')).imagemapCandidates;
+  assert.deepEqual(candidates.map(c => c.baseUrl), [REG_URL(1), REG_URL(5)]);
+  assert.deepEqual(candidates[0], { name: 'good1', baseUrl: REG_URL(1), sourceWidth: 2080, sourceHeight: 1400, baseHeight: 700, uploadedAt: '2026-12-20T00:00:00.000Z' });
+  assert.deepEqual(Object.keys(candidates[1]).sort(), ['baseUrl', 'name', 'uploadedAt']);
+  fs.writeFileSync(registry, '{not json');
+  assert.deepEqual(initialOf(fs.readFileSync(call('editor', { base, draft: first.slug }).editor, 'utf8')).imagemapCandidates, []);
+  code(() => registerFrom(inbox, base, { baseUrl: REG_URL(9) }), 'CORRUPT_REGISTRY');
+  assert.equal(fs.readFileSync(registry, 'utf8'), '{not json', 'a corrupt registry is never overwritten');
+  fs.writeFileSync(registry, JSON.stringify({ format: 'something-else', version: 1, entries: [] }));
+  assert.deepEqual(initialOf(fs.readFileSync(call('editor', { base, draft: first.slug }).editor, 'utf8')).imagemapCandidates, []);
+});
+
+test('editor, new, and import embed the newest 20 valid candidates', t => {
+  const { base } = operatorCase(t), inbox = temp(t);
+  for (let i = 0; i < 25; i++) registerFrom(inbox, base, { baseUrl: REG_URL(i) });
+  const created = call('new', { base, name: '候補確認' });
+  const initial = initialOf(fs.readFileSync(created.editor, 'utf8'));
+  assert.equal(initial.imagemapCandidates.length, 20);
+  assert.equal(initial.imagemapCandidates[0].baseUrl, REG_URL(24));
+  assert.equal(initial.imagemapCandidates[19].baseUrl, REG_URL(5));
+  for (const c of initial.imagemapCandidates) assert.deepEqual(Object.keys(c).sort(), ['baseUrl', 'name', 'uploadedAt']);
+  registerFrom(inbox, base, { baseUrl: REG_URL('new-top'), name: '最新', sourceWidth: 1040, sourceHeight: 520 });
+  assert.equal(initialOf(fs.readFileSync(call('editor', { base, draft: created.slug }).editor, 'utf8')).imagemapCandidates[0].baseUrl, REG_URL('new-top'), 'editor refreshes after registration');
+  const draft = { base, ...created };
+  const e = envelope(draft); e.design.name = '候補の更新'; transfer(draft, e);
+  const afterImport = initialOf(fs.readFileSync(created.editor, 'utf8'));
+  assert.equal(afterImport.imagemapCandidates.length, 20);
+  assert.equal(afterImport.imagemapCandidates[0].baseUrl, REG_URL('new-top'));
+  assert.equal(afterImport.design.name, '候補の更新');
+});
+
+/* Rich menu geometry: draggable dividers (colWidths, rowHeights, tabWidths), gap insets, and the editor helpers. */
+const menuDesign = (tabs, over = {}) => { const d = validMenu(tabs); Object.assign(d.richMenu, over); return d; };
+const geometryErrors = (over, tabs = 1) => compileModel(menuDesign(tabs, over)).errors.join('\n');
+const boxesOf = d => compileModel(d).richMenus[0].create.areas.map(a => a.bounds);
+function tilesExactly(boxes, W, H) {
+  assert.equal(boxes.reduce((n, b) => n + b.width * b.height, 0), W * H, 'areas sum to the menu size');
+  for (const b of boxes) assert.ok(b.width > 0 && b.height > 0 && b.x >= 0 && b.y >= 0 && b.x + b.width <= W && b.y + b.height <= H, 'inside the menu');
+  for (let i = 0; i < boxes.length; i++) for (let j = i + 1; j < boxes.length; j++) {
+    const a = boxes[i], b = boxes[j];
+    assert.ok(!(a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height), 'no overlap');
+  }
+}
+
+test('rich menu constants and richLayout defaults match the equal split compile uses', () => {
+  assert.equal(RICH_MIN, 40); assert.equal(RICH_GAP_MAX, 60);
+  assert.deepEqual(richLayout(newDesign().richMenu), { gap: 0, tabHeight: 0, colWidths: [833, 833, 834], rowHeights: [843, 843], tabWidths: [] });
+  const tabbed = validMenu(2);
+  assert.deepEqual(richLayout(tabbed.richMenu), { gap: 0, tabHeight: 240, colWidths: [833, 833, 834], rowHeights: [723, 723], tabWidths: [1250, 1250] });
+  const boxes = boxesOf(tabbed);
+  assert.deepEqual(boxes.slice(0, 2).map(b => b.width), [1250, 1250]);
+  assert.deepEqual(boxes[2].y, 240); assert.deepEqual(boxes[5].y, 240 + 723);
+});
+
+test('custom colWidths, rowHeights, and tabWidths tile the menu exactly with gap 0', () => {
+  const d = menuDesign(2, { tabHeight: 300, tabWidths: [1000, 1500], colWidths: [600, 900, 1000], rowHeights: [600, 786] });
+  const c = compileModel(d); assert.deepEqual(c.errors, []);
+  const boxes = c.richMenus[0].create.areas.map(a => a.bounds);
+  assert.equal(boxes.length, 8);
+  tilesExactly(boxes, 2500, 1686);
+  assert.deepEqual(boxes[0], { x: 0, y: 0, width: 1000, height: 300 });
+  assert.deepEqual(boxes[1], { x: 1000, y: 0, width: 1500, height: 300 });
+  assert.deepEqual(boxes.slice(2, 5).map(b => [b.x, b.width]), [[0, 600], [600, 900], [1500, 1000]]);
+  assert.deepEqual(boxes.slice(2, 5).map(b => [b.y, b.height]), [[300, 600], [300, 600], [300, 600]]);
+  assert.deepEqual(boxes.slice(5, 8).map(b => [b.y, b.height]), [[900, 786], [900, 786], [900, 786]]);
+});
+
+test('gap insets internal boundaries only; outer edges stay at the menu bounds', () => {
+  const b = boxesOf(menuDesign(1, { colWidths: [600, 900, 1000], rowHeights: [800, 886], gap: 20 }));
+  assert.deepEqual(b[0], { x: 0, y: 0, width: 590, height: 790 });
+  assert.deepEqual(b[1], { x: 610, y: 0, width: 880, height: 790 });
+  assert.deepEqual(b[2], { x: 1510, y: 0, width: 990, height: 790 });
+  assert.deepEqual(b[3], { x: 0, y: 810, width: 590, height: 876 });
+  assert.equal(b[2].x + b[2].width, 2500, 'right outer edge is not inset');
+  assert.equal(b[3].y + b[3].height, 1686, 'bottom outer edge is not inset');
+  assert.equal(b[1].x - (b[0].x + b[0].width), 20, 'internal column gap is 2*floor(gap/2)');
+  assert.equal(b[4].y - (b[1].y + b[1].height), 20, 'internal row gap is 2*floor(gap/2)');
+  const odd = boxesOf(menuDesign(1, { colWidths: [600, 900, 1000], rowHeights: [800, 886], gap: 21 }));
+  assert.equal(odd[0].width, 590, 'odd gap insets each side by floor(gap/2)');
+  assert.equal(odd[1].x - (odd[0].x + odd[0].width), 20);
+});
+
+test('gap with grid-tabs insets the strip, the strip-to-body line, and the tab-to-tab line', () => {
+  const b = boxesOf(menuDesign(2, { layout: 'grid-tabs', tabHeight: 300, tabWidths: [1000, 1500], gap: 20 }));
+  assert.deepEqual(b[0], { x: 0, y: 0, width: 990, height: 290 });
+  assert.deepEqual(b[1], { x: 1010, y: 0, width: 1490, height: 290 });
+  assert.deepEqual(b[2], { x: 0, y: 310, width: 823, height: 673 });
+  assert.deepEqual(b[3], { x: 843, y: 310, width: 813, height: 673 });
+  assert.deepEqual(b[4], { x: 1676, y: 310, width: 824, height: 673 });
+  assert.deepEqual(b[5], { x: 0, y: 1003, width: 823, height: 683 });
+  assert.equal(b[5].y + b[5].height, 1686, 'bottom outer edge is not inset');
+});
+
+test('sample: 3x2 grid with colWidths [600,900,1000], rowHeights [800,886], gap 20', () => {
+  const c = compileModel(menuDesign(1, { colWidths: [600, 900, 1000], rowHeights: [800, 886], gap: 20 }));
+  assert.deepEqual(c.errors, []);
+  assert.deepEqual(c.richMenus[0].create.areas.map(a => a.bounds), [
+    { x: 0, y: 0, width: 590, height: 790 }, { x: 610, y: 0, width: 880, height: 790 }, { x: 1510, y: 0, width: 990, height: 790 },
+    { x: 0, y: 810, width: 590, height: 876 }, { x: 610, y: 810, width: 880, height: 876 }, { x: 1510, y: 810, width: 990, height: 876 }
+  ]);
+});
+
+test('sample: grid-tabs 2-tab menu with tabHeight 300, tabWidths [1000,1500], gap 0', () => {
+  const c = compileModel(menuDesign(2, { layout: 'grid-tabs', tabHeight: 300, tabWidths: [1000, 1500], gap: 0 }));
+  assert.deepEqual(c.errors, []);
+  const areas = c.richMenus[0].create.areas;
+  assert.deepEqual(areas.slice(0, 2).map(a => [a.bounds, a.action.type]), [[{ x: 0, y: 0, width: 1000, height: 300 }, 'richmenuswitch'], [{ x: 1000, y: 0, width: 1500, height: 300 }, 'richmenuswitch']]);
+  assert.deepEqual(areas.slice(2, 5).map(a => a.bounds), [{ x: 0, y: 300, width: 833, height: 693 }, { x: 833, y: 300, width: 833, height: 693 }, { x: 1666, y: 300, width: 834, height: 693 }]);
+  assert.deepEqual(areas.slice(5, 8).map(a => a.bounds.y), [993, 993, 993]);
+});
+
+test('richCellBounds is exactly the box list compile emits, for grid and grid-tabs at several gaps', () => {
+  for (const d of [menuDesign(1, { gap: 60 }), menuDesign(2, { gap: 7, tabHeight: 300, tabWidths: [1000, 1500], colWidths: [600, 900, 1000], rowHeights: [600, 786] }), menuDesign(3, { gap: 21, tabHeight: 240 })]) {
+    const c = compileModel(d); assert.deepEqual(c.errors, []);
+    const expected = richCellBounds(d.richMenu);
+    assert.deepEqual(c.richMenus[0].create.areas.map(a => a.bounds), [...expected.tabs, ...expected.cells]);
+  }
+  const grid = richCellBounds(newDesign().richMenu);
+  assert.deepEqual(grid.tabs, []); assert.equal(grid.cells.length, 6);
+});
+
+test('richLayout reports the effective arrays that compile tiles with; gap insets come after', () => {
+  const custom = menuDesign(2, { layout: 'grid-tabs', tabHeight: 300, tabWidths: [1000, 1500], colWidths: [600, 900, 1000], rowHeights: [600, 786], gap: 0 });
+  assert.deepEqual(richLayout(custom.richMenu), { gap: 0, tabHeight: 300, colWidths: [600, 900, 1000], rowHeights: [600, 786], tabWidths: [1000, 1500] });
+  const areas = boxesOf(custom);
+  assert.deepEqual(areas.slice(0, 2).map(b => b.width), [1000, 1500]);
+  assert.deepEqual(areas.slice(2, 5).map(b => b.width), [600, 900, 1000]);
+  assert.deepEqual([areas[2].height, areas[5].height], [600, 786]);
+  const gapped = menuDesign(2, { layout: 'grid-tabs', tabHeight: 300, tabWidths: [1000, 1500], colWidths: [600, 900, 1000], rowHeights: [600, 786], gap: 20 });
+  assert.deepEqual(richLayout(gapped.richMenu).colWidths, [600, 900, 1000], 'richLayout stays raw');
+  assert.deepEqual(boxesOf(gapped).slice(2, 5).map(b => b.width), [590, 880, 990]);
+});
+
+test('moveBoundary keeps the total, changes only the two neighbours, and clamps against neighbours and min', () => {
+  const s = [600, 900, 1000];
+  assert.deepEqual(moveBoundary(s, 0, 800, 40), [800, 700, 1000]);
+  assert.deepEqual(moveBoundary(s, 1, 2000, 40), [600, 1400, 500]);
+  assert.deepEqual(moveBoundary(s, 0, 10, 40), [40, 1460, 1000], 'lower clamp: left neighbour keeps min');
+  assert.deepEqual(moveBoundary(s, 0, 5000, 40), [1460, 40, 1000], 'upper clamp: right neighbour keeps min');
+  assert.deepEqual(moveBoundary(s, 1, 0, 40), [600, 40, 1860]);
+  assert.deepEqual(moveBoundary(s, 1, 99999, 40), [600, 1860, 40]);
+  assert.deepEqual(moveBoundary(s, 0, 5000), [1460, 40, 1000], 'default min is RICH_MIN');
+  for (const pos of [0, 10, 800, 5000, 99999]) assert.equal(moveBoundary(s, 0, pos, 40).reduce((a, b) => a + b, 0), 2500);
+  assert.deepEqual(s, [600, 900, 1000], 'input is not mutated');
+  assert.deepEqual(moveBoundary([30, 30, 100], 0, 40, 40), [30, 30, 100], 'infeasible pair leaves sizes unchanged');
+  assert.throws(() => moveBoundary(s, 2, 100), RangeError);
+  assert.throws(() => moveBoundary(s, -1, 100), RangeError);
+  assert.throws(() => moveBoundary(s, 0.5, 100), RangeError);
+  assert.throws(() => moveBoundary(s, 0, NaN), RangeError);
+});
+
+test('moveStrip keeps the body total, moves rowHeights[0] by the opposite delta, and clamps', () => {
+  const total = r => r.tabHeight + r.rowHeights.reduce((a, b) => a + b, 0);
+  assert.deepEqual(moveStrip(300, [693, 693], 400, 40), { tabHeight: 400, rowHeights: [593, 693] });
+  const low = moveStrip(300, [693, 693], 10, 40);
+  assert.deepEqual(low, { tabHeight: 40, rowHeights: [953, 693] }, 'strip keeps min');
+  const high = moveStrip(300, [693, 693], 5000, 40);
+  assert.deepEqual(high, { tabHeight: 953, rowHeights: [40, 693] }, 'first row keeps min');
+  for (const r of [low, high, moveStrip(300, [693, 693], 400, 40)]) assert.equal(total(r), 1686);
+  const rows = [693, 693];
+  moveStrip(300, rows, 400, 40); assert.deepEqual(rows, [693, 693], 'input is not mutated');
+  assert.deepEqual(moveStrip(20, [30, 30], 10, 40), { tabHeight: 20, rowHeights: [30, 30] }, 'infeasible leaves values unchanged');
+  assert.throws(() => moveStrip(300, [], 400), RangeError);
+});
+
+test('rescaleSizes sums exactly, is proportional with largest-remainder rounding, and keeps each size at least 1', () => {
+  assert.deepEqual(rescaleSizes([1, 1, 1], 10), [4, 3, 3]);
+  assert.deepEqual(rescaleSizes([600, 900, 1000], 2500), [600, 900, 1000]);
+  const r = rescaleSizes([600, 900, 1000], 1686);
+  assert.deepEqual(r, [405, 607, 674]);
+  assert.equal(r.reduce((a, b) => a + b, 0), 1686);
+  const ideal = [600, 900, 1000].map(v => v * 1686 / 2500);
+  r.forEach((v, i) => assert.ok(Math.abs(v - ideal[i]) < 1, 'within one unit of the proportional size'));
+  assert.deepEqual(rescaleSizes([1, 100], 10), [1, 9]);
+  for (const [sizes, total] of [[[1, 2, 3, 97], 7], [[1, 2, 3, 97], 100], [[5, 5, 5, 5, 5], 9]]) {
+    const out = rescaleSizes(sizes, total);
+    assert.equal(out.reduce((a, b) => a + b, 0), total); assert.ok(out.every(v => Number.isInteger(v) && v >= 1));
+  }
+  assert.throws(() => rescaleSizes([5, 5, 5], 2), RangeError);
+  assert.throws(() => rescaleSizes([5, 0], 10), RangeError);
+});
+
+test('rich menu geometry validation reports lengths, entries, sums, gap range, and cells below RICH_MIN', () => {
+  assert.match(geometryErrors({ colWidths: [1250, 1250] }), /richMenu\.colWidths: must be an array of exactly 3/);
+  assert.match(geometryErrors({ colWidths: [600, 900, 0] }), /richMenu\.colWidths\[2\]: must be a positive integer/);
+  assert.match(geometryErrors({ colWidths: [600.5, 899.5, 1000] }), /richMenu\.colWidths\[0\]: must be a positive integer/);
+  assert.match(geometryErrors({ colWidths: [600, 900, 999] }), /richMenu\.colWidths: must sum to 2500 \(width\)/);
+  assert.match(geometryErrors({ rowHeights: [1686] }, 1), /richMenu\.rowHeights: must be an array of exactly 2/);
+  assert.match(geometryErrors({ layout: 'grid-tabs', tabHeight: 300, rowHeights: [800, 800] }, 2), /richMenu\.rowHeights: must sum to 1386/);
+  assert.match(geometryErrors({ layout: 'grid-tabs', tabHeight: 300, tabWidths: [2500] }, 2), /richMenu\.tabWidths: must be an array of exactly 2/);
+  assert.match(geometryErrors({ layout: 'grid-tabs', tabHeight: 300, tabWidths: [1000, 1000] }, 2), /richMenu\.tabWidths: must sum to 2500/);
+  for (const gap of [61, -1, 1.5, '20']) assert.match(geometryErrors({ gap }), /richMenu\.gap: must be an integer from 0 to 60/, String(gap));
+  assert.equal(geometryErrors({ gap: 60 }), '', 'gap 60 is valid');
+  assert.match(geometryErrors({ colWidths: [600, 41, 1859], gap: 60 }), /richMenu\.colWidths\[1\]: cell too small/);
+  assert.match(geometryErrors({ rowHeights: [49, 1637], gap: 20 }), /richMenu\.rowHeights\[0\]: cell too small/);
+  assert.equal(geometryErrors({ rowHeights: [50, 1636], gap: 20 }), '', 'a row of exactly RICH_MIN after inset is valid');
+  assert.match(geometryErrors({ layout: 'grid-tabs', tabHeight: 40, gap: 20 }, 2), /richMenu\.tabHeight: cell too small/);
+  assert.equal(geometryErrors({ layout: 'grid-tabs', tabHeight: 60, gap: 20 }, 2), '');
+  assert.match(geometryErrors({ layout: 'grid-tabs', tabHeight: 300, tabWidths: [20, 2480] }, 2), /richMenu\.tabWidths\[0\]: cell too small/);
+  assert.equal(compileModel(menuDesign(1, { colWidths: [1] })).richMenus.length, 0, 'structural errors emit no areas');
+});
+
+test('tabWidths on a grid layout only warns and does not change the areas', () => {
+  const d = menuDesign(1, { tabWidths: [1000, 1500] });
+  const c = compileModel(d);
+  assert.deepEqual(c.errors, []);
+  assert.match(c.warnings.join(), /richMenu\.tabWidths: ignored on grid layout/);
+  assert.equal(c.richMenus[0].create.areas.length, 6);
+  assert.deepEqual(richLayout(d.richMenu).tabWidths, []);
 });
 
 test('CLI argument failures are JSON-serializable and offline check does not invoke tdx', () => {

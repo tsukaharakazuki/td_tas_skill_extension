@@ -149,6 +149,104 @@ function load(baseValue, slugValue, allowDiskEdits = false) {
   return { base, slug, dir, design, meta, dirty };
 }
 
+/* Operator-level imagemap registry: records baseUrls this skill registered after its own uploads.
+   LINE/tdx offers no list command for imagemap assets, so this is candidate material only. */
+const REGISTRY_FILE = 'imagemap-assets.json', REGISTRY_FORMAT = 'td-engage-line-imagemap-registry';
+const REGISTRY_MAX = 100, CANDIDATE_MAX = 20;
+const ASSET_INPUT_KEYS = ['baseUrl', 'name', 'sourceWidth', 'sourceHeight', 'uploadedAt'];
+const ASSET_STORED_KEYS = [...ASSET_INPUT_KEYS, 'baseHeight'];
+const PLACEHOLDER_URL = /(?:example\.(?:com|org|net)|\.invalid(?:\/|$)|__REQUIRED|YOUR_|TODO)/i;
+const ISO_DATE_TIME = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2}(?:\.\d{1,9})?)?(?:Z|[+-]\d{2}:\d{2})$/;
+const isObject = v => v !== null && typeof v === 'object' && !Array.isArray(v);
+const invalidAsset = message => fail('INVALID_IMAGEMAP_ASSET', message);
+function assetBaseUrl(v) {
+  if (typeof v !== 'string' || !v) invalidAsset('baseUrl is required');
+  if (v.length > 2000) invalidAsset('baseUrl must be at most 2000 characters');
+  if (/[\u0000- \u007f<>"'`\\{}]/.test(v)) invalidAsset('baseUrl must not contain spaces, control, quote, angle, or brace characters');
+  if (PLACEHOLDER_URL.test(v)) invalidAsset('baseUrl looks like placeholder text; paste the baseUrl returned by line-imagemap-image upload');
+  let parsed;
+  try { parsed = new URL(v); } catch { invalidAsset('baseUrl must be an absolute URL'); }
+  if (parsed.protocol !== 'https:' || !parsed.hostname || parsed.username || parsed.password) invalidAsset('baseUrl must be HTTPS without credentials');
+  return v;
+}
+function assetName(v) {
+  if (v === undefined) return '';
+  if (typeof v !== 'string') invalidAsset('name must be a string');
+  const name = v.replace(/[\u0000-\u001f\u007f-\u009f\u2028\u2029]+/g, " ").replace(/\s+/g, " ").trim();
+  if (Array.from(name).length > 80) invalidAsset('name must be at most 80 characters after sanitizing');
+  return name;
+}
+function assetInteger(v, key, min, max = Infinity) {
+  if (v === undefined) return undefined;
+  if (!Number.isInteger(v) || v < min || v > max) invalidAsset(key + ' must be an integer from ' + min + (max === Infinity ? ' upward' : ' to ' + max));
+  return v;
+}
+function assetUploadedAt(v, required) {
+  if (v === undefined) { if (required) invalidAsset('uploadedAt is required'); return undefined; }
+  if (typeof v !== 'string' || !ISO_DATE_TIME.test(v)) invalidAsset('uploadedAt must be an ISO 8601 date-time string');
+  const time = Date.parse(v);
+  if (!Number.isFinite(time)) invalidAsset('uploadedAt is not a valid date');
+  return new Date(time).toISOString();
+}
+/* Input (register) entries take now-default uploadedAt; stored entries must already carry one. */
+export function normalizeAsset(raw, { stored = false, now = null } = {}) {
+  if (!isObject(raw)) invalidAsset('entry must be a JSON object');
+  const allowed = stored ? ASSET_STORED_KEYS : ASSET_INPUT_KEYS;
+  for (const key of Object.keys(raw)) if (!allowed.includes(key)) invalidAsset('unknown field: ' + key);
+  const baseUrl = assetBaseUrl(raw.baseUrl), name = assetName(raw.name);
+  const sourceWidth = assetInteger(raw.sourceWidth, 'sourceWidth', 1040), sourceHeight = assetInteger(raw.sourceHeight, 'sourceHeight', 1);
+  let baseHeight;
+  if (sourceWidth !== undefined && sourceHeight !== undefined) {
+    baseHeight = Math.round(1040 * sourceHeight / sourceWidth);
+    if (baseHeight < 1 || baseHeight > 10000) invalidAsset('derived baseHeight must be from 1 to 10000');
+  } else if (stored) baseHeight = assetInteger(raw.baseHeight, 'baseHeight', 1, 10000);
+  const uploadedAt = assetUploadedAt(raw.uploadedAt, stored) ?? (now ? now.toISOString() : undefined);
+  const entry = { name, baseUrl };
+  if (sourceWidth !== undefined) entry.sourceWidth = sourceWidth;
+  if (sourceHeight !== undefined) entry.sourceHeight = sourceHeight;
+  if (baseHeight !== undefined) entry.baseHeight = baseHeight;
+  entry.uploadedAt = uploadedAt;
+  return entry;
+}
+function validAssets(list, stored) {
+  const seen = new Set(), out = [];
+  for (const raw of Array.isArray(list) ? list : []) {
+    let entry;
+    try { entry = normalizeAsset(raw, { stored }); } catch { continue; }
+    if (seen.has(entry.baseUrl)) continue;
+    seen.add(entry.baseUrl); out.push(entry);
+    if (out.length === REGISTRY_MAX) break;
+  }
+  return out;
+}
+const operatorFolder = base => path.dirname(base);
+function registryPath(base) { return safePath(operatorFolder(base), REGISTRY_FILE); }
+/* strict (register): refuse symlinks and unparseable files so existing candidates are never silently discarded.
+   lenient (editor): any problem yields no candidates and never crashes the editor. */
+function registryEntries(base, strict) {
+  const refuse = (code, message) => { if (strict) fail(code, message); return []; };
+  let file;
+  try { file = registryPath(base); } catch (e) { if (strict) throw e; return []; }
+  let parsed;
+  try { parsed = readJSON(file); } catch (e) {
+    if (e.code === 'ENOENT') return [];
+    return refuse('CORRUPT_REGISTRY', 'Imagemap registry cannot be read or parsed; move it aside to rebuild it');
+  }
+  if (!isObject(parsed) || parsed.format !== REGISTRY_FORMAT || parsed.version !== 1 || !Array.isArray(parsed.entries)) return refuse('CORRUPT_REGISTRY', 'Imagemap registry has an unexpected format; move it aside to rebuild it');
+  return validAssets(parsed.entries, true);
+}
+export function readImagemapCandidates(base) { return registryEntries(base, false).slice(0, CANDIDATE_MAX); }
+function imagemapRegister(options) {
+  const base = rootBase(options.base);
+  if (!options.file) fail('FILE_REQUIRED', '--file is required');
+  const asset = normalizeAsset(readJSON(path.resolve(options.file)), { stored: false, now: new Date() });
+  const file = registryPath(base);
+  const current = registryEntries(base, true);
+  const entries = [asset, ...current.filter(entry => entry.baseUrl !== asset.baseUrl)].slice(0, REGISTRY_MAX);
+  replace(operatorFolder(base), file, json({ format: REGISTRY_FORMAT, version: 1, entries }));
+  return { command: 'imagemap-register', registry: file, count: entries.length, baseUrl: asset.baseUrl, remoteRegistration: false };
+}
+
 export function buildEditor(data, root = ROOT) {
   const html = fs.readFileSync(path.join(root, 'assets', 'editor.html'), 'utf8');
   const model = fs.readFileSync(path.join(root, 'scripts', 'model.mjs'), 'utf8').replace(/^export\s+/gm, '');
@@ -158,12 +256,13 @@ export function buildEditor(data, root = ROOT) {
   for (const marker of ['/*__MODEL__*/', '/*__APP__*/', '__DATA__', '__LINE_LOGO__']) if (!html.includes(marker)) fail('EDITOR_TEMPLATE', 'Editor HTML is missing ' + marker);
   // Function replacers keep literal $&, $`, and $' in user content intact.
   // Embed the unmodified official image so sandbox viewers need no network or sibling-file access.
-  const substitutions = { '/*__MODEL__*/': model, '/*__APP__*/': app, '__DATA__': scriptSafe(data), '"__DATA__"': scriptSafe(data), '__LINE_LOGO__': logoUri };
+  const payload = { ...data, imagemapCandidates: validAssets((data || {}).imagemapCandidates, true).slice(0, CANDIDATE_MAX) };
+  const substitutions = { '/*__MODEL__*/': model, '/*__APP__*/': app, '__DATA__': scriptSafe(payload), '"__DATA__"': scriptSafe(payload), '__LINE_LOGO__': logoUri };
   return html.replace(/\/\*__MODEL__\*\/|\/\*__APP__\*\/|"__DATA__"|__DATA__|__LINE_LOGO__/g, marker => substitutions[marker]);
 }
 function editor(state) {
   const file = safePath(state.base, 'line-edit', state.slug, 'editor.html');
-  const data = { editorId: state.meta.editorId, baseSha: designSha(state.design), revision: (state.meta.revision || 0) + (state.dirty ? 1 : 0), design: state.design, slug: state.slug };
+  const data = { editorId: state.meta.editorId, baseSha: designSha(state.design), revision: (state.meta.revision || 0) + (state.dirty ? 1 : 0), design: state.design, slug: state.slug, imagemapCandidates: readImagemapCandidates(state.base) };
   const html = buildEditor(data);
   let snapshot;
   if (state.dirty) {
@@ -205,7 +304,7 @@ function importDraft(options) {
   schema(incoming.design, state.design.kind);
   const nextMeta = envelope(state.meta, incoming.design, 'save', (state.meta.revision || 0) + 1);
   safePath(state.base, 'line-edit', state.slug, 'editor.html');
-  const html = buildEditor({ editorId: state.meta.editorId, baseSha: nextMeta.baseSha, revision: nextMeta.revision, design: incoming.design, slug: state.slug });
+  const html = buildEditor({ editorId: state.meta.editorId, baseSha: nextMeta.baseSha, revision: nextMeta.revision, design: incoming.design, slug: state.slug, imagemapCandidates: readImagemapCandidates(state.base) });
   const versions = directory(state.base, 'line-edit', state.slug, 'versions');
   const snapshot = path.join(versions, new Date().toISOString().replace(/[:.]/g, '-') + '-' + token() + '.json');
   writeNew(state.base, snapshot, json({ ...envelope(state.meta, state.design), savedAt: new Date().toISOString() }));
@@ -300,8 +399,8 @@ function findDraft(options) {
 }
 export function run(argv = process.argv.slice(2)) {
   const [command, ...args] = argv, options = {};
-  const allowed = { check: [], new: ['base', 'name', 'kind'], editor: ['base', 'draft'], import: ['base', 'draft', 'file'], plan: ['base', 'draft'], export: ['base', 'draft', 'plan'], find: ['base', 'id'] };
-  if (!own(allowed, command)) fail('USAGE', 'Commands: check, new, editor, import, plan, export, find (all offline)');
+  const allowed = { check: [], new: ['base', 'name', 'kind'], editor: ['base', 'draft'], import: ['base', 'draft', 'file'], plan: ['base', 'draft'], export: ['base', 'draft', 'plan'], find: ['base', 'id'], 'imagemap-register': ['base', 'file'] };
+  if (!own(allowed, command)) fail('USAGE', 'Commands: check, new, editor, import, plan, export, find, imagemap-register (all offline)');
   for (let i = 0; i < args.length; i += 2) {
     const key = args[i].startsWith('--') ? args[i].slice(2) : '';
     if (!allowed[command].includes(key) || own(options, key) || args[i + 1] === undefined || args[i + 1].startsWith('--')) fail('USAGE', 'Invalid, duplicate, or missing argument: ' + args[i]);
@@ -313,6 +412,7 @@ export function run(argv = process.argv.slice(2)) {
   if (command === 'plan') return plan(options);
   if (command === 'export') return exportPlan(options);
   if (command === 'find') return findDraft(options);
+  if (command === 'imagemap-register') return imagemapRegister(options);
   return { command: 'editor', ...editor(load(options.base, options.draft, true)), remoteRegistration: false };
 }
 const invokedDirectly = process.argv[1] && (() => { try { return fs.realpathSync(process.argv[1]) === fs.realpathSync(fileURLToPath(import.meta.url)); } catch { return false; } })();

@@ -15,7 +15,7 @@
 
 ### オフラインのテスト
 
-- `CHROME_BIN="<Chrome実行ファイル>" node --test tests/core.test.mjs tests/activation.test.mjs tests/editor.test.mjs`: **68件成功、0件失敗**（core 48件、activation 12件、editor 8件）。CHROME_BIN未指定時は実ブラウザの1件だけスキップし、残り67件を実行する。
+- `CHROME_BIN="<Chrome実行ファイル>" node --test tests/core.test.mjs tests/activation.test.mjs tests/editor.test.mjs`: **88件成功、0件失敗**（core 66件、activation 12件、editor 10件）。CHROME_BIN未指定時は実ブラウザのテストをスキップする。
 - `python3 -I tests/test_tools.py`: **8件成功、0件失敗**
 - `node --check`（editor.js / model.mjs / le.mjs）: 成功
 - `node scripts/le.mjs check`: `ok: true`（必須13ファイル、参照7資料）
@@ -32,6 +32,27 @@
 - ブラウザ標準のダイアログを廃止し、エディタ内の確認UIに統一。キャンセルは設定・未保存状態を変更しない。
 - 実際のChromeでsandbox="allow-scripts"のiframeを起動し、標準confirmが禁止されること、行・列のstepDown、キャンセル、繰り返し縮小、全タブの領域数更新、タブ削除、Flex override解除を確認。合成データのみで、外部通信はローカルホストへの接続だけ。
 - これはAI Studioと同じ制約のiframeでの検証であり、AI Studio実機の確認ではない。既存のeditor.htmlはSkill更新後に再生成する。
+
+### リッチメニューの線で大きさを調整（今回の修正）
+
+- リッチメニューのプレビューから「線を動かして大きさを調整（モーダル）」で開く。白い線（列・行・タブの境界、タブ領域の下端）をドラッグすると、両隣の領域だけが連動して大きさが変わり、全体の大きさは変わらない。矢印キーでも動かせる（1px、Shiftで10px）。
+- 交差する線は、縦の線を優先して選ぶ（横の線は縦の線の間をつかむ）。
+- 隙間（0〜60px）は領域どうしの境界に入れる。外枠には入れない。ドラッグの下限は、隙間を引いた後の領域が40px以上になるように計算する。
+- 線の位置はモデルの関数（richLayout・richCellBounds・moveBoundary・moveStrip・rescaleSizes）で計算し、出力の領域とプレビューが同じ値になる。
+- テスト: Node 102件（core 79、activation 12、editor 11）、Python 8件。すべて成功。
+- 実マウス（Playwright）で、列の線をドラッグすると隣の列だけが変わり（833/833/834 → 1356/310/834、合計2500）、タブ領域の下端をドラッグすると上の行が縮むことを確認。
+- 合成データでの確認。AI Studio実機、Engageの受付、LINEでの表示は未確認。
+
+### メッセージのプレビュー・モーダル（今回の修正）
+
+- メッセージのプレビューをクリックすると、モーダルで開く。テキスト・イメージマップの代替テキスト・カードの見出し等はモーダル内で直接編集できる。削除はモーダル内の「このメッセージを削除」（確認あり）。Escで閉じる。
+- イメージマップの領域は、実際のマウスで操作できる（Playwrightの実マウス操作で確認）: 空き領域のドラッグで新規作成、領域のドラッグで移動、角のドラッグで大きさ変更、矢印キーで1px移動（Shiftで10px）、Deleteで削除。座標は1040基準で保存される。
+- 登録済みのイメージマップ素材を、新しい順に候補として表示し、選ぶと`baseUrl`と基準の高さを設定する。候補は`imagemap-register`で記録されたもの（tdxにはLINEの素材一覧を取得するコマンドがない）。
+- 画像カルーセルは基本カルーセルの形（画像だけのカード、タップでリンク）。モーダルとサイドパネルには、画像URL・縦横比・表示方法・タップ時のリンク先だけを出す。
+- コピーボタンの表示を「push用にコピー」に変更。
+- 商品カルーセルとコーディネートカルーセルの出力を分けた（承認済みの仕様）。商品：ブランド・商品名・説明＋ボタン（CTA）、画像にはタップ動作なし。コーディネート：画像（タップでリンク）＋紹介文、ボタンなし。エディタの欄も、それぞれの仕様に合わせて出し分ける（実ブラウザのテストで確認）。
+- テスト: `node --test tests/core.test.mjs tests/activation.test.mjs tests/editor.test.mjs`（Chromeの実ブラウザのテストを含む）で**80件成功、0件失敗**。`tests/test_tools.py`で8件成功。
+- 画面確認は合成データ（イメージマップのbaseUrlは到達できないURL）。LINEの画像の表示や、AI Studio実機での確認は未実施。
 
 ### ヘッダーのLINE公式ロゴ
 

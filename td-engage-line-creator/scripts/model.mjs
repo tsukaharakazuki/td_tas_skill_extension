@@ -13,7 +13,7 @@ export const PRESETS = [
   { id: 'carousel', label: '商品カルーセル', note: 'Flex商品カルーセル（最大12枚、Engageは10枚までを推奨）', route: 'flex' },
   { id: 'outfit_carousel', label: 'コーディネートカルーセル', note: 'Flexコーディネートカード（最大12枚）', route: 'flex' },
   { id: 'image_button_carousel', label: '画像＋ボタンカルーセル', note: 'Flex画像とリンクボタン（最大12枚）', route: 'flex' },
-  { id: 'image_carousel', label: '画像カルーセル', note: 'Flex画像カルーセル（最大12枚）', route: 'flex' },
+  { id: 'image_carousel', label: '画像カルーセル', note: 'LINE基本カルーセル形式（最大12枚、各画像のタップでリンク先へ。タイトル・本文・ボタンは使わない）', route: 'flex' },
   { id: 'flex', label: '自由なFlex', note: 'カードまたは検証対象のFlex JSON', route: 'flex' }
 ];
 
@@ -35,6 +35,76 @@ const chars = v => Array.from(v).length;
 const visiblePlaceholder = v => typeof v === 'string' && /^(?:タイトル|本文を入力してください|未設定)$/.test(v.trim());
 const placeholder = v => !v || visiblePlaceholder(v) || /(?:example\.(?:com|org|net)|\.invalid(?:\/|$)|__REQUIRED|YOUR[_ -]|TODO)|^\.{2,}$/i.test(v);
 const colorOK = v => /^#[0-9a-f]{6}(?:[0-9a-f]{2})?$/i.test(v);
+
+/* Rich menu geometry. Absent colWidths/rowHeights/tabWidths mean an equal split; gap insets internal boundaries only. */
+export const RICH_MIN = 40, RICH_GAP_MAX = 60;
+const equalSplit = (total, n) => Number.isInteger(total) && total > 0 && Number.isInteger(n) && n > 0 ? Array.from({ length: n }, (_, i) => Math.floor((i + 1) * total / n) - Math.floor(i * total / n)) : [];
+// Effective sizes before gap insets. Field names: gap, tabHeight, colWidths, rowHeights, tabWidths.
+export function richLayout(rm) {
+  const menu = object(rm) ? rm : {};
+  const grid = menu.layout === 'grid-tabs';
+  const tabHeight = grid ? menu.tabHeight : 0;
+  const given = (value, fallback) => value === undefined ? fallback : Array.isArray(value) ? value.slice() : [];
+  return {
+    gap: menu.gap === undefined ? 0 : menu.gap,
+    tabHeight,
+    colWidths: given(menu.colWidths, equalSplit(menu.width, menu.columns)),
+    rowHeights: given(menu.rowHeights, equalSplit(menu.height - tabHeight, menu.rows)),
+    tabWidths: grid ? given(menu.tabWidths, equalSplit(menu.width, Array.isArray(menu.tabs) ? menu.tabs.length : 0)) : []
+  };
+}
+// The exact integer boxes compile() emits for richMenus areas: strip cells in tab order, body cells row-major.
+export function richCellBounds(rm) {
+  const L = richLayout(rm), half = Math.floor(L.gap / 2), strip = L.tabHeight;
+  const columns = L.colWidths.length, rows = L.rowHeights.length, tabCount = L.tabWidths.length;
+  const ranges = sizes => { let acc = 0; return sizes.map(s => { const r = { from: acc, to: acc + s }; acc += s; return r; }); };
+  const tabs = ranges(L.tabWidths).map((r, t) => {
+    const x = r.from + (t > 0 ? half : 0), right = r.to - (t < tabCount - 1 ? half : 0);
+    return { x, y: 0, width: right - x, height: strip - half };
+  });
+  const colR = ranges(L.colWidths), rowR = ranges(L.rowHeights), cells = [];
+  rowR.forEach((rr, r) => colR.forEach((cr, c) => {
+    const x = cr.from + (c > 0 ? half : 0), right = cr.to - (c < columns - 1 ? half : 0);
+    const y = strip + rr.from + (r > 0 || strip > 0 ? half : 0), bottom = strip + rr.to - (r < rows - 1 ? half : 0);
+    cells.push({ x, y, width: right - x, height: bottom - y });
+  }));
+  return { tabs: strip ? tabs : [], cells };
+}
+// Moves the boundary between sizes[k] and sizes[k+1] to pos, changing only those two and keeping the total.
+export function moveBoundary(sizes, k, pos, min = RICH_MIN) {
+  if (!Array.isArray(sizes) || sizes.length < 2 || !Number.isInteger(k) || k < 0 || k > sizes.length - 2) throw new RangeError('moveBoundary: k must index a boundary between two sizes');
+  if (!Number.isFinite(pos)) throw new RangeError('moveBoundary: pos must be a finite number');
+  const before = sizes.slice(0, k).reduce((a, b) => a + b, 0), through = before + sizes[k] + sizes[k + 1];
+  const lo = before + min, hi = through - min;
+  if (hi < lo) return sizes.slice();
+  const target = Math.min(hi, Math.max(lo, Math.round(pos)));
+  const out = sizes.slice();
+  out[k] = target - before;
+  out[k + 1] = through - target;
+  return out;
+}
+// Moves the strip/body line. rowHeights[0] absorbs the opposite delta so the total stays fixed.
+export function moveStrip(tabHeight, rowHeights, newTabHeight, min = RICH_MIN) {
+  if (!Array.isArray(rowHeights) || rowHeights.length < 1) throw new RangeError('moveStrip: rowHeights must have at least one row');
+  const total = tabHeight + rowHeights.reduce((a, b) => a + b, 0);
+  const lo = min, hi = Math.min(total - min, tabHeight + rowHeights[0] - min);
+  if (hi < lo || !Number.isFinite(newTabHeight)) return { tabHeight, rowHeights: rowHeights.slice() };
+  const target = Math.min(hi, Math.max(lo, Math.round(newTabHeight)));
+  const rows = rowHeights.slice();
+  rows[0] = rowHeights[0] + tabHeight - target;
+  return { tabHeight: target, rowHeights: rows };
+}
+// Integers summing exactly to total, proportional to sizes (largest-remainder), each at least 1.
+export function rescaleSizes(sizes, total) {
+  if (!Array.isArray(sizes) || sizes.length < 1 || !Number.isInteger(total) || total < sizes.length || sizes.some(s => !Number.isFinite(s) || s <= 0)) throw new RangeError('rescaleSizes requires positive sizes and an integer total of at least the number of sizes');
+  const sum = sizes.reduce((a, b) => a + b, 0);
+  const ideal = sizes.map(s => s * total / sum);
+  const out = ideal.map(v => Math.max(1, Math.floor(v)));
+  let diff = total - out.reduce((a, b) => a + b, 0);
+  while (diff > 0) { let best = 0; for (let i = 1; i < out.length; i++) if (ideal[i] - out[i] > ideal[best] - out[best]) best = i; out[best]++; diff--; }
+  while (diff < 0) { let best = -1; for (let i = 0; i < out.length; i++) if (out[i] > 1 && (best < 0 || out[i] - ideal[i] > out[best] - ideal[best])) best = i; out[best]--; diff++; }
+  return out;
+}
 
 export function compile(design) {
   const messages = [];
@@ -108,6 +178,70 @@ export function compile(design) {
     }
     error(path, switchAliases ? 'supported action types are uri, message, postback, richmenuswitch' : 'supported Flex action types are uri, message, postback; richmenuswitch is richmenu-only');
     return { type: 'message', label, text: '未設定' };
+  };
+  const aspectOf = (card, cp) => {
+    const aspectRatio = card.aspectRatio || '20:13', aspectMode = card.aspectMode || 'cover';
+    const ratio = typeof aspectRatio === 'string' && /^(?:\d+(?:\.\d+)?):(?:\d+(?:\.\d+)?)$/.test(aspectRatio) ? aspectRatio.split(':').map(Number) : [];
+    if (ratio.length !== 2 || ratio[0] <= 0 || ratio[1] <= 0 || ratio[0] / ratio[1] < 0.1 || ratio[0] / ratio[1] > 10) error(cp + '.aspectRatio', 'requires width:height with ratio 1:10..10:1');
+    if (!['cover', 'fit'].includes(aspectMode)) error(cp + '.aspectMode', 'must be cover or fit');
+    return { aspectRatio, aspectMode };
+  };
+  // LINE basic carousel shape: each bubble is a mega bubble whose only content is a hero image tapping linkUrl.
+  // Title, body, brand, and button fields are ignored for this preset, so they never block export.
+  const imageCarouselBubble = (card, cp) => {
+    const { aspectRatio, aspectMode } = aspectOf(card, cp);
+    const imageUrl = url(card.imageUrl, cp + '.imageUrl', true);
+    const linkUrl = url(card.linkUrl, cp + '.linkUrl', true);
+    return { type: 'bubble', size: 'mega', hero: { type: 'image', url: imageUrl, size: 'full', aspectRatio, aspectMode, action: { type: 'uri', uri: linkUrl } } };
+  };
+  // Carousel-card helpers: gravity, layout, and colors follow the generic Flex card rules.
+  const cardBox = (card, cp) => {
+    const gravity = card.gravity || 'top', layout = card.layout || 'vertical';
+    if (!['top', 'center', 'bottom'].includes(gravity)) error(cp + '.gravity', 'must be top, center, or bottom');
+    if (!['vertical', 'horizontal', 'baseline'].includes(layout)) error(cp + '.layout', 'must be vertical, horizontal, or baseline');
+    if (card.backgroundColor && !colorOK(card.backgroundColor)) error(cp + '.backgroundColor', 'requires #RRGGBB or #RRGGBBAA');
+    if (card.color && !colorOK(card.color)) error(cp + '.color', 'requires #RRGGBB or #RRGGBBAA');
+    const box = { type: 'box', layout, contents: [], spacing: 'md' };
+    if (layout === 'vertical') box.justifyContent = ({ top: 'flex-start', center: 'center', bottom: 'flex-end' })[gravity] || 'flex-start';
+    else if (layout === 'baseline') warn(cp, 'baseline layout ignores gravity; text follows the common baseline');
+    if (card.backgroundColor) box.backgroundColor = card.backgroundColor;
+    const line = (value, { bold = false, small = false } = {}) => {
+      if (!value) return;
+      box.contents.push({ type: 'text', text: value, wrap: true, flex: 0, ...(layout !== 'baseline' ? { gravity: ['top', 'center', 'bottom'].includes(gravity) ? gravity : 'top' } : {}), ...(small ? { size: 'sm' } : {}), ...(bold ? { weight: 'bold', size: 'lg' } : {}), ...(card.color ? { color: card.color } : {}) });
+    };
+    return { box, line };
+  };
+  const noCardActions = (card, cp) => { if (card.actions !== undefined && (!Array.isArray(card.actions) || card.actions.length)) error(cp + '.actions', 'carousel presets use buttonLabel and linkUrl; card.actions is not supported here'); };
+  // 商品カルーセル: the hero image has no tap action. Brand (optional) → title (required) → body (optional) text, and one footer button opens linkUrl.
+  const productBubble = (card, cp) => {
+    noCardActions(card, cp);
+    const { aspectRatio, aspectMode } = aspectOf(card, cp);
+    const imageUrl = url(card.imageUrl, cp + '.imageUrl', true);
+    const brand = text(card.brand, cp + '.brand', 200);
+    const title = text(card.title, cp + '.title', 200, true);
+    const body = text(card.body, cp + '.body', 2000);
+    if (title && visiblePlaceholder(title)) error(cp + '.title', 'replace the visible draft placeholder');
+    if (body && visiblePlaceholder(body)) error(cp + '.body', 'replace the visible draft placeholder');
+    const buttonLabel = text(card.buttonLabel, cp + '.buttonLabel', 40, true);
+    if (buttonLabel && placeholder(buttonLabel)) error(cp + '.buttonLabel', 'replace the draft placeholder');
+    const linkUrl = url(card.linkUrl, cp + '.linkUrl', true);
+    const { box, line } = cardBox(card, cp);
+    line(brand, { small: true }); line(title, { bold: true }); line(body);
+    if (!box.contents.length) box.contents.push({ type: 'text', text: '未設定' });
+    return { type: 'bubble', size: 'mega', hero: { type: 'image', url: imageUrl, size: 'full', aspectRatio, aspectMode }, body: box, footer: { type: 'box', layout: 'vertical', contents: [{ type: 'button', action: { type: 'uri', label: buttonLabel, uri: linkUrl } }] } };
+  };
+  // コーディネートカルーセル: the hero image itself opens linkUrl. The only text is the required 紹介文 body. Title, brand, and buttonLabel are ignored.
+  const coordinateBubble = (card, cp) => {
+    noCardActions(card, cp);
+    const { aspectRatio, aspectMode } = aspectOf(card, cp);
+    const imageUrl = url(card.imageUrl, cp + '.imageUrl', true);
+    const linkUrl = url(card.linkUrl, cp + '.linkUrl', true);
+    const body = text(card.body, cp + '.body', 2000, true);
+    if (body && visiblePlaceholder(body)) error(cp + '.body', 'replace the visible draft placeholder');
+    const { box, line } = cardBox(card, cp);
+    line(body);
+    if (!box.contents.length) box.contents.push({ type: 'text', text: '未設定' });
+    return { type: 'bubble', size: 'mega', hero: { type: 'image', url: imageUrl, size: 'full', aspectRatio, aspectMode, action: { type: 'uri', uri: linkUrl } }, body: box };
   };
   if (!object(design)) { error('design', 'must be an object'); return result; }
   if (design.schemaVersion !== 1) error('schemaVersion', 'must be 1');
@@ -185,6 +319,9 @@ export function compile(design) {
         const bubbles = (Array.isArray(msg.cards) ? msg.cards.slice(0, 13) : []).map((card, j) => {
           const cp = p + '.cards[' + j + ']';
           if (!object(card)) { error(cp, 'must be an object'); card = {}; }
+          if (msg.preset === 'image_carousel') return imageCarouselBubble(card, cp);
+          if (msg.preset === 'carousel') return productBubble(card, cp);
+          if (msg.preset === 'outfit_carousel') return coordinateBubble(card, cp);
           const title = text(card.title, cp + '.title', 200);
           const body = text(card.body, cp + '.body', 2000);
           if (visiblePlaceholder(title)) error(cp + '.title', 'replace the visible draft placeholder');
@@ -205,14 +342,11 @@ export function compile(design) {
           if (msg.preset === 'coupon' && card.couponCode) addText('コード: ' + text(card.couponCode, cp + '.couponCode', 200));
           if (msg.preset === 'coupon') warn(cp, 'coupon is a visual code card only; no native coupon issuance, redemption, validity, or lifecycle management');
           const bubble = { type: 'bubble', size: 'mega', body: box };
-          const imageRequired = ['image', 'sticker', 'carousel', 'image_carousel', 'image_button_carousel', 'outfit_carousel', 'video'].includes(msg.preset);
+          const imageRequired = ['image', 'sticker', 'image_button_carousel', 'video'].includes(msg.preset);
           const videoHero = msg.preset === 'video' && card.videoMode === 'hero';
           if (msg.preset === 'video' && !['link', 'hero'].includes(card.videoMode || 'link')) error(cp + '.videoMode', 'must be link or hero');
           const imageUrl = msg.preset === 'video' ? (videoHero ? card.previewUrl : card.previewUrl || card.imageUrl) : card.imageUrl;
-          const aspectRatio = card.aspectRatio || '20:13', aspectMode = card.aspectMode || 'cover';
-          const ratio = typeof aspectRatio === 'string' && /^(?:\d+(?:\.\d+)?):(?:\d+(?:\.\d+)?)$/.test(aspectRatio) ? aspectRatio.split(':').map(Number) : [];
-          if (ratio.length !== 2 || ratio[0] <= 0 || ratio[1] <= 0 || ratio[0] / ratio[1] < 0.1 || ratio[0] / ratio[1] > 10) error(cp + '.aspectRatio', 'requires width:height with ratio 1:10..10:1');
-          if (!['cover', 'fit'].includes(aspectMode)) error(cp + '.aspectMode', 'must be cover or fit');
+          const { aspectRatio, aspectMode } = aspectOf(card, cp);
           if (imageUrl || imageRequired) bubble.hero = { type: 'image', url: url(imageUrl, cp + (msg.preset === 'video' ? '.previewUrl' : '.imageUrl'), true), size: 'full', aspectRatio, aspectMode };
           let link = card.linkUrl;
           if (videoHero) {
@@ -239,7 +373,7 @@ export function compile(design) {
           const actionable = carousel || ['image', 'sticker', 'coupon', 'buttons', 'confirm'].includes(msg.preset);
           const plannedCTA = actionable && typeof card.buttonLabel === 'string' && card.buttonLabel.trim() !== '';
           const linkRequired = (msg.preset === 'video' && !videoHero) || ['audio', 'location'].includes(msg.preset) || plannedCTA || (['buttons', 'image_button_carousel'].includes(msg.preset) && !buttons.length);
-          const heroTap = ['image', 'image_carousel', 'sticker'].includes(msg.preset) && link && !card.buttonLabel && bubble.hero;
+          const heroTap = ['image', 'sticker'].includes(msg.preset) && link && !card.buttonLabel && bubble.hero;
           if (heroTap) bubble.hero.action = { type: 'uri', uri: url(link, cp + '.linkUrl') };
           else if (link || linkRequired) {
             const label = text(card.buttonLabel, cp + '.buttonLabel', 40, true);
@@ -286,7 +420,31 @@ export function compile(design) {
       if (aliases.has(tab.alias)) error('richMenu.tabs[' + i + '].alias', 'must be unique');
       aliases.add(tab.alias);
     }
-    if (!result.errors.some(e => /richMenu\.(size|grid|tabHeight|areas)/.test(e))) {
+    // Custom geometry. Each list is checked only when the grid dimensions are valid.
+    const dimsOK = [width, height, rows, columns].every(Number.isInteger) && (menu.layout !== 'grid-tabs' || Number.isInteger(menu.tabHeight));
+    const sizeList = (value, path, count, total, label) => {
+      if (!Array.isArray(value) || value.length !== count) { error(path, 'must be an array of exactly ' + count + ' positive integers'); return; }
+      let valid = true;
+      value.forEach((v, i) => { if (!Number.isInteger(v) || v <= 0) { error(path + '[' + i + ']', 'must be a positive integer'); valid = false; } });
+      if (valid && value.reduce((a, b) => a + b, 0) !== total) error(path, 'must sum to ' + total + ' (' + label + ')');
+    };
+    if (menu.gap !== undefined && (!Number.isInteger(menu.gap) || menu.gap < 0 || menu.gap > RICH_GAP_MAX)) error('richMenu.gap', 'must be an integer from 0 to ' + RICH_GAP_MAX);
+    if (dimsOK) {
+      if (menu.colWidths !== undefined) sizeList(menu.colWidths, 'richMenu.colWidths', columns, width, 'width');
+      if (menu.rowHeights !== undefined) sizeList(menu.rowHeights, 'richMenu.rowHeights', rows, height - (menu.layout === 'grid-tabs' ? menu.tabHeight : 0), 'height minus tabHeight');
+      if (menu.layout === 'grid-tabs') { if (menu.tabWidths !== undefined) sizeList(menu.tabWidths, 'richMenu.tabWidths', tabs.length, width, 'width'); }
+      else if (menu.tabWidths !== undefined) warn('richMenu.tabWidths', 'ignored on grid layout; tabWidths applies only to grid-tabs');
+    }
+    const layoutOK = !result.errors.some(e => /^richMenu\.(size|grid|tabHeight|areas|colWidths|rowHeights|tabWidths|gap)[:\[]/.test(e));
+    let cells = null;
+    if (layoutOK) {
+      cells = richCellBounds(menu);
+      cells.tabs.forEach((box, t) => { if (box.width < RICH_MIN) error('richMenu.tabWidths[' + t + ']', 'cell too small: width ' + box.width + ' after gap inset is below ' + RICH_MIN); });
+      if (cells.tabs.length && cells.tabs[0].height < RICH_MIN) error('richMenu.tabHeight', 'cell too small: tab strip height ' + cells.tabs[0].height + ' after gap inset is below ' + RICH_MIN);
+      for (let c = 0; c < columns; c++) if (cells.cells[c].width < RICH_MIN) error('richMenu.colWidths[' + c + ']', 'cell too small: width ' + cells.cells[c].width + ' after gap inset is below ' + RICH_MIN);
+      for (let r = 0; r < rows; r++) if (cells.cells[r * columns].height < RICH_MIN) error('richMenu.rowHeights[' + r + ']', 'cell too small: height ' + cells.cells[r * columns].height + ' after gap inset is below ' + RICH_MIN);
+    }
+    if (layoutOK) {
       for (const [i, tab] of tabs.slice(0, 10).entries()) {
         if (!object(tab)) continue;
         const p = 'richMenu.tabs[' + i + ']';
@@ -294,16 +452,15 @@ export function compile(design) {
         const chatBarText = text(menu.chatBarText || 'メニュー', 'richMenu.chatBarText', 14, true);
         const imageUrl = url(tab.imageUrl, p + '.imageUrl', true);
         const areas = [];
-        if (strip) tabs.forEach((target, t) => {
-          const x = Math.floor(t * width / tabs.length), right = Math.floor((t + 1) * width / tabs.length);
-          areas.push({ bounds: { x, y: 0, width: right - x, height: strip }, action: { type: 'richmenuswitch', richMenuAliasId: target && target.alias, data: 'tab=' + encodeURIComponent(target && target.alias || '') } });
+        const box = b => ({ x: b.x, y: b.y, width: b.width, height: b.height });
+        cells.tabs.forEach((b, t) => {
+          const target = tabs[t];
+          areas.push({ bounds: box(b), action: { type: 'richmenuswitch', richMenuAliasId: target && target.alias, data: 'tab=' + encodeURIComponent(target && target.alias || '') } });
         });
         if (!Array.isArray(tab.actions) || tab.actions.length !== rows * columns) error(p + '.actions', 'requires exactly rows * columns actions');
-        for (let r = 0; r < rows; r++) for (let c = 0; c < columns; c++) {
-          const x = Math.floor(c * width / columns), right = Math.floor((c + 1) * width / columns);
-          const y = strip + Math.floor(r * (height - strip) / rows), bottom = strip + Math.floor((r + 1) * (height - strip) / rows);
-          areas.push({ bounds: { x, y, width: right - x, height: bottom - y }, action: action(tab.actions && tab.actions[r * columns + c], p + '.actions[' + (r * columns + c) + ']', 20, aliases) });
-        }
+        cells.cells.forEach((b, k) => {
+          areas.push({ bounds: box(b), action: action(tab.actions && tab.actions[k], p + '.actions[' + k + ']', 20, aliases) });
+        });
         const symbolicId = 'richmenu-' + (i + 1);
         result.richMenus.push({ symbolicId, alias: tab.alias, imageUrl, create: { size: { width, height }, selected: false, name: name + ' / ' + tabName, chatBarText, areas } });
         if (chars(name + ' / ' + tabName) > 300) error(p + '.name', 'combined rich menu name exceeds 300 characters');

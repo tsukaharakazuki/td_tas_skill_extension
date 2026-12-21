@@ -24,9 +24,17 @@ Engageの`imagemap`は、画像を1040px幅の座標系に載せ、矩形の領�
    ```
    出力の`baseUrl: https://profile.line-scdn.net/…`を記録する。出力されたリサイズ済みURL（240／300／460／700／1040px）は使わない。YAMLには`baseUrl`だけを使う。失敗した場合は自動で再実行せず、出力を利用者へ見せる。
 
+   登録済み素材の候補は、この手順で成功したものだけが記録される（LINEの素材一覧を取得するtdxコマンドはないため）。成功後、次を実行する。
+
+   ```bash
+   node "$LE" imagemap-register --base "$CASE_DIR" --file "$CASE_DIR/source/imagemap-<名前>.json"
+   ```
+
+   JSONには`baseUrl`（必須）、`name`、`sourceWidth`・`sourceHeight`（手順1の元画像の寸法）、`uploadedAt`を入れる。登録先は担当者フォルダの`imagemap-assets.json`で、同じ`baseUrl`は上書きせず先頭へ移す。エディタの「登録済みの素材」に新しい順で並ぶ。
+
 4. **design.jsonに記録し、editorで同期**
-   - `messages[i].imagemap.baseUrl`に記録する。
-   - `baseHeight`は手順1の`imagemap_base_height`と合わせる。
+   - `messages[i].imagemap.baseUrl`に記録する。エディタでは候補の選択、または入力で指定してもよい。
+   - `baseHeight`は手順1の`imagemap_base_height`と合わせる。候補を選んだ場合は、登録した寸法から自動で決まる。
    - `node "$LE" editor --base "$CASE_DIR" --draft "<slug>"`で取り込む。
 
 5. **領域を設定**
