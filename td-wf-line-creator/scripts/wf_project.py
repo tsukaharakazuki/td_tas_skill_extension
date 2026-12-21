@@ -26,6 +26,8 @@ COLUMN = re.compile(r"^[A-Za-z_][A-Za-z0-9_]{0,127}$")
 CREATIVE_ID = re.compile(r"^[a-z][a-z0-9_]{1,39}$")
 SECRET = re.compile(r"^[A-Za-z0-9_.-]{1,100}$")
 TEST_MAX = 20
+# TD current stable custom-script image (docs: workflows/customscript/custom-scripts-docker-images). Keep in sync with wf-template/creative/*.tmpl
+DOCKER_IMAGE = "treasuredata/customscript-python:3.12.11-td4"
 
 
 class Fail(Exception):
@@ -342,6 +344,9 @@ def cmd_check(a):
             for m in re.finditer(r"\$\{secret:([^}]+)\}", text):
                 if m.group(1) not in secret_names:
                     warnings.append(f"{rel}: シークレット {m.group(1)} が lw-settings.json の一覧にありません")
+            for m in re.finditer(r'image:\s*"?([^"\s]+)', text):
+                if m.group(1) != DOCKER_IMAGE:
+                    warnings.append(f"{rel}: Dockerイメージ {m.group(1)} は推奨の {DOCKER_IMAGE} ではありません（add-creative --update で更新）")
             for line in text.splitlines():
                 if re.search(r":\s+\$\{[^}]*\?[^}]*:[^}]*\}\s*$", line) and not re.search(r":\s+[\"'].*\$\{", line):
                     errors.append(f"{rel}: 三項演算子の式は引用符で囲んでください: {line.strip()}")

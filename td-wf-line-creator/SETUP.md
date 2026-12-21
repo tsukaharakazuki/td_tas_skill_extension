@@ -2,7 +2,8 @@
 
 ## 動作条件
 
-- Node.js 20以降、Python 3.9以降。追加のnpm／pipパッケージ・外部CDNは不要（WF内のPythonは実行時に`pytd`を導入）。
+- Node.js 20以降、Python 3.9以降（ローカルのスクリプト用）。追加のnpm／pipパッケージ・外部CDNは不要。
+- WFの実行環境は`treasuredata/customscript-python:3.12.11-td4`（TDの[サポート対象イメージ](https://docs.treasure.ai/products/customer-data-platform/data-workbench/workflows/customscript/custom-scripts-docker-images#supported-docker-images)のcurrent stable）。`pytd`・`pandas`は同梱済みで、実行時のpip installは不要。
 - エディタ・計画・WFファイルの生成はオフライン。push・実行・読み取りクエリに、現在の接続先のtdxを使う。
 - TD: WFを登録・実行できる権限、メインDBへの書き込み権限のあるAPIキー（シークレットに登録）。
 - LINE: 対象チャネルのチャネルアクセストークン（長期）。テスト用のLINE UID。

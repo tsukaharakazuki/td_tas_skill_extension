@@ -27,7 +27,7 @@
 
 ## 使い始める
 
-[SETUP.md](SETUP.md)に従って作業フォルダの`.claude/skills/td-wf-line-creator/`へ配置します。Node.js 20以降、Python 3.9以降。WFの実行環境は`digdag/digdag-python:3.9`（pytdをWF内で導入）。
+[SETUP.md](SETUP.md)に従って作業フォルダの`.claude/skills/td-wf-line-creator/`へ配置します。Node.js 20以降、Python 3.9以降。WFの実行環境は`treasuredata/customscript-python:3.12.11-td4`（TDのcurrent stable。pytd・pandas同梱）。
 
 チャットの例:
 

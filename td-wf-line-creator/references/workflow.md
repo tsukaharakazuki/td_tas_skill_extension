@@ -55,7 +55,7 @@ _error:
 ## メッセージ送信（run.dig）
 
 1. `+audience`: `audience_${run_mode}.sql`を実行し、`lw_aud_<id>_<mode>`へ保存する（`line_uid`と差し込み列）。
-2. `+send`: `digdag/digdag-python:3.9`のコンテナで`lw_entry.send`。シークレットは`_env`で渡す。
+2. `+send`: `treasuredata/customscript-python:3.12.11-td4`（Python 3.12、pytd・pandas同梱）のコンテナで`lw_entry.send`。シークレットは`_env`で渡す。
 
 Pythonの処理（`common/line_send.py`）:
 

@@ -195,6 +195,9 @@ test('wf_project: init → add-creative → check builds a nested project withou
   const digs = fs.readdirSync(proj).filter(f => f.endsWith('.dig')).map(f => fs.readFileSync(path.join(proj, f), 'utf8')).join('\n');
   assert.doesNotMatch(digs, /\$\{[^}'"]*\?[^}]*\}/, 'no unquoted ternaries');
   assert.match(fs.readFileSync(path.join(cdir, 'audience_test.sql'), 'utf8'), new RegExp(UID));
+  assert.match(fs.readFileSync(path.join(cdir, 'run.dig'), 'utf8'), /image: "treasuredata\/customscript-python:3\.12\.11-td4"/, 'current stable TD custom-script image');
+  assert.ok(!check.warnings.some(w => /Dockerイメージ/.test(w)));
+  for (const f of fs.readdirSync(path.join(ROOT, 'wf-template/creative')).filter(f => f.endsWith('.tmpl'))) assert.doesNotMatch(fs.readFileSync(path.join(ROOT, 'wf-template/creative', f), 'utf8'), /digdag-python/, f);
   assert.equal(read(path.join(proj, 'tdx.json')).workflow_project, 'td-wf-line-creator');
   assert.match(fs.readFileSync(path.join(proj, '.gitignore'), 'utf8'), /test_recipients\.json/);
   py('enable-prod', '--project-dir', proj, '--creative-id', 'spring_sale', '--max-recipients', '1000');

@@ -34,7 +34,7 @@ TDのWF実行とLINEへの送信は、まだ一度も行っていない。初回
 |---|---|
 | `!include` と `_export` の併用 | ランチャーで`!include : config/common.yml`と`creative_id`などを並べた形がサーバーで解釈されるか |
 | 入れ子の`py>` | `call>`先（`creatives/<id>/`）のフォルダで`lw_entry.py`が読み込まれ、`common/`を見つけるか |
-| `digdag/digdag-python:3.9`での`pytd` | 実行時の`pip install`が可能か（ネットワーク制限のある環境では失敗する） |
+| `treasuredata/customscript-python:3.12.11-td4`での実行 | 同梱の`pytd` 2.2.0・`pandas` 2.3での`query`と`load_table_from_dataframe(writer="bulk_import")`（同梱のためpip installは発生しない想定） |
 | `td>`の`CREATE TABLE IF NOT EXISTS` | 権限と、`database:`無しでの完全修飾名 |
 | `${rich_menu_id}`の受け渡し | Pythonの`digdag.env.store`から`result_settings`へ |
 | コネクタでのリッチメニュー紐付け | `result_connection`＋`result_settings`の形、`line_uid`列の受け付け |
