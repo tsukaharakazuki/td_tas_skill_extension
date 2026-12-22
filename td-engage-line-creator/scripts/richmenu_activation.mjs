@@ -97,9 +97,10 @@ export function prepare(argv) {
   const outParent = fs.realpathSync(path.dirname(path.resolve(options.out)));
   const out = path.join(outParent, path.basename(path.resolve(options.out)));
   if (fs.existsSync(out)) fail('OUT_EXISTS', '--out must not exist yet');
-  const rawRelative = path.relative(project, out);
-  if (!rawRelative.startsWith('..') && !path.isAbsolute(rawRelative)) fail('UNSAFE_PATH', '--out must be outside the project');
-  if (!path.relative(out, project).startsWith('..') && !path.isAbsolute(path.relative(out, project))) fail('UNSAFE_PATH', 'The project must not be inside --out');
+  // A sibling named like "..copy" also starts with "..", so compare whole path segments.
+  const inside = (parent, child) => { const r = path.relative(parent, child); return r === '' || (r !== '..' && !r.startsWith('..' + path.sep) && !path.isAbsolute(r)); };
+  if (inside(project, out)) fail('UNSAFE_PATH', '--out must be outside the project');
+  if (inside(out, project)) fail('UNSAFE_PATH', 'The project must not be inside --out');
 
   copyTree(project, out);
   const target = path.join(out, rel);

@@ -15,7 +15,7 @@
 
 ### オフラインのテスト
 
-- `CHROME_BIN="<Chrome実行ファイル>" node --test tests/core.test.mjs tests/activation.test.mjs tests/editor.test.mjs`: **88件成功、0件失敗**（core 66件、activation 12件、editor 10件）。CHROME_BIN未指定時は実ブラウザのテストをスキップする。
+- `CHROME_BIN="<Chrome実行ファイル>" node --test tests/core.test.mjs tests/activation.test.mjs tests/editor.test.mjs`: **108件成功、0件失敗**（core 84件、activation 12件、editor 12件。2026-12-22時点）。CHROME_BIN未指定時は実ブラウザのテスト5件をスキップする。下の各節の件数は、その修正の時点の件数。
 - `python3 -I tests/test_tools.py`: **8件成功、0件失敗**
 - `node --check`（editor.js / model.mjs / le.mjs）: 成功
 - `node scripts/le.mjs check`: `ok: true`（必須13ファイル、参照7資料）
@@ -66,6 +66,17 @@
 - `tdx connection list`（読み取り）で、LINE Messaging接続の存在を確認。実際に使用する接続は利用者が選択する。実環境の接続名・利用者情報は配布物に含めない。
 - `tdx connection schema line_messaging --json`（読み取り）と`tdx sg push --help`（`--dry-run`あり）を確認。
 - アクティベーションの書き方（`activations:`の下の`name` / `connection` / `columns` / `connector_config`）は、公式コマンドのドキュメントで確認。
+
+### 入力の検査とリッチメニュー編集の修正（2026-12-22）
+
+- 下書きの仮の文字の判定を、大文字の`TODO`・`YOUR_`などに限定した。「Thank you for your order.」「Todoroki店」や、`/your-account`を含むURLが止まらない。
+- テキスト（textV2）の5,000文字と代替テキストの1,500文字を、LINEと同じUTF-16の単位で数える（絵文字は2文字）。
+- タップ先のURL（イメージマップの領域、商品・コーディネート・画像カルーセルのリンク）は1,000文字まで。画像のURLは2,000文字のまま。
+- プリセットのカードの画像の縦横比は1:3〜10:1（各値は1以上）。縦の上限は、LINEの「高さは幅の3倍まで」に合わせた。横長の上限10:1は変えていない。自由なFlexのhero動画は、各値1〜100000・高さは幅の3倍まで。自由なFlexの画像の縦横比は、これまでどおり検査しない。
+- テキストに`{`・`}`が単独で残るときは警告を出す。LINEのtextV2は`{…}`を置き換えの指定として読むため。Engageでの扱いは未確認。
+- リッチメニュー: 横の線を初めてつかんだときに線が大きく飛ぶ、ドラッグ前に矢印キーが効かない、構成を切り替えると行の高さの合計が合わずエラーになる（合わせ直しで最小の高さを割るときは等分に戻す）、マス数の欄を空にすると縮小の確認が出る、の4点を修正した。小さいイメージマップの領域を角でつかむと座標が負になる点も修正した。
+- 紐付けの準備（richmenu_activation.mjs）: `--out`がプロジェクト内の`..copy`のような名前でも外と判定されていたのを修正した。
+- テスト: Node 108件（core 84、activation 12、editor 12）、Python 8件。すべて成功。core・editorに追加したテストは、修正前のコードで落ちることを確認した。
 
 ### 途中で見つかって修正した不具合
 

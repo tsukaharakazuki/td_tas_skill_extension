@@ -96,6 +96,11 @@ test('the output must be new and outside the project', () => {
   fs.mkdirSync(path.join(p.root, 'already'));
   assert.throws(() => prepare(argvOf(good(p, { out: path.join(p.root, 'already') }))), { code: 'OUT_EXISTS' });
   assert.throws(() => prepare(argvOf(good(p, { out: path.join(p.dir, 'nested-copy') }))), { code: 'UNSAFE_PATH' });
+  assert.throws(() => prepare(argvOf(good(p, { out: path.join(p.dir, '..copy') }))), { code: 'UNSAFE_PATH' });
+  assert.equal(fs.existsSync(path.join(p.dir, '..copy')), false);
+  const sibling = path.join(p.root, '..sibling-copy');
+  prepare(argvOf(good(p, { out: sibling })));
+  assert.ok(fs.existsSync(path.join(sibling, 'tdx.json')));
 });
 
 test('a project without tdx.json is refused', () => {

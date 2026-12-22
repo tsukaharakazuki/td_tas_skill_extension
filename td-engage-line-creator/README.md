@@ -48,7 +48,7 @@ Flex代替は、ネイティブの画像・動画・音声・スタンプ・位�
 | ファイル／フォルダ | 用途 |
 |---|---|
 | SKILL.md | チャットの進行・境界・承認・登録手順 |
-| scripts/le.mjs | new / editor / import / find / plan / export / check |
+| scripts/le.mjs | new / editor / import / find / plan / export / check / imagemap-register |
 | scripts/model.mjs | 経路判定、textV2・imagemap・Flexのコンパイル、ローカル検査 |
 | scripts/richmenu_activation.mjs | リッチメニューの紐付けを、セグメントのコピーに準備する（送信・pushはしない） |
 | assets/editor.html, editor.js | ネットワーク書き込みを持たない自己完結エディタ |
