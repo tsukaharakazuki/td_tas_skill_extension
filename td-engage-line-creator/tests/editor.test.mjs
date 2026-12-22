@@ -400,3 +400,62 @@ test('Chromium rich menu modal: dividers move neighbours together, gap and keybo
   assert.equal(result.ok, true, JSON.stringify(result));
   assert.equal(result.results.length, 14, JSON.stringify(result));
 });
+
+test('Chromium rich menu: first horizontal drag, keyboard before any drag, layout switch, emptied grid field', {skip: !process.env.CHROME_BIN, timeout: 60000}, async t => {
+  const temp = fs.mkdtempSync(path.join(os.tmpdir(), 'line-richmenu-regress-'));
+  t.after(() => fs.rmSync(temp, {recursive:true,force:true}));
+  const check = function () {
+    const results = [];
+    const ok = (condition, message) => { if (!condition) throw Error(message); results.push(message); };
+    const pe = (node, type, x, y) => node.dispatchEvent(new PointerEvent(type, {bubbles:true,cancelable:true,clientX:x,clientY:y,button:0,buttons:type==='pointerup'?0:1,pointerId:1,isPrimary:true}));
+    const sum = a => a.reduce((x, y) => x + y, 0);
+    const open = () => [...document.querySelectorAll('button')].find(b => b.textContent.includes('線を動かして大きさを調整')).click();
+    const line = k => document.querySelector(`#rich-body .rich-line[data-line="${k}"]`);
+    const esc = () => document.dispatchEvent(new KeyboardEvent('keydown', {key:'Escape', bubbles:true}));
+    try {
+      open();
+      const edit = document.querySelector('#rich-body .rich-edit-canvas');
+      const b = line('row:0').getBoundingClientRect(), x = b.left + b.width / 2, y = b.top + b.height / 2;
+      pe(line('row:0'), 'pointerdown', x, y); pe(edit, 'pointermove', x, y + 30); pe(edit, 'pointerup', x, y + 30);
+      const scale = design.richMenu.height / edit.getBoundingClientRect().height, moved = design.richMenu.rowHeights[0] - 843;
+      ok(moved > 0 && Math.abs(moved - 30 * scale) <= scale + 1, 'the first drag of a horizontal line follows the pointer distance only');
+      esc();
+
+      delete design.richMenu.colWidths; delete design.richMenu.rowHeights; richSelected = null; richFocusKey = null;
+      open();
+      const c0 = line('col:0'); c0.focus();
+      c0.dispatchEvent(new KeyboardEvent('keydown', {key:'ArrowRight', bubbles:true, cancelable:true}));
+      ok(design.richMenu.colWidths && design.richMenu.colWidths[0] === 834 && sum(design.richMenu.colWidths) === 2500, 'arrow keys work before any drag');
+      ok([...document.querySelectorAll('#rich-body label')].some(l => l.querySelector('span')?.textContent.startsWith('位置')), 'the form shows the selected line position');
+      esc();
+
+      design.richMenu.rowHeights = [40, 1646];
+      const layout = [...document.querySelectorAll('#menu label')].find(l => l.querySelector('span')?.textContent === '領域の構成').querySelector('select');
+      layout.value = 'grid-tabs'; layout.dispatchEvent(new Event('change', {bubbles:true}));
+      const rows = richLayout(design.richMenu).rowHeights;
+      ok(sum(rows) === 1686 - design.richMenu.tabHeight && rows.every(h => h >= 40), 'switching to grid-tabs refits row heights to the body height without a row below the minimum');
+      ok(!compile(design).errors.some(e => e.startsWith('richMenu.rowHeights')), 'switching to grid-tabs leaves no row height error, even for a minimum-height row');
+      layout.value = 'grid'; layout.dispatchEvent(new Event('change', {bubbles:true}));
+      ok(sum(richLayout(design.richMenu).rowHeights) === 1686, 'switching back to grid refits row heights to the full height');
+
+      const cols = [...document.querySelectorAll('#menu label')].find(l => l.querySelector('span')?.textContent === '横のマス数').querySelector('input');
+      cols.value = ''; cols.dispatchEvent(new Event('input', {bubbles:true}));
+      ok($('confirm-dialog').hidden && design.richMenu.columns === 3, 'an emptied grid field neither asks to shrink nor changes the grid');
+      parent.postMessage({lineRichTest:true,ok:true,results}, '*');
+    } catch (error) { parent.postMessage({lineRichTest:true,ok:false,error:String(error),results}, '*'); }
+  };
+  const design = newDesign('richmenu');
+  design.richMenu.tabs[0].actions = design.richMenu.tabs[0].actions.map((a, j) => ({ ...a, uri: 'https://shop.test.jp/' + j }));
+  // Under load the iframe can fire load before it has a size; wait a few frames for layout.
+  const waitLayout = 'function waitLayout(run, n = 0) { const c = document.querySelector(".layout"); if ((!innerWidth || !c || !c.getBoundingClientRect().height) && n < 120) return requestAnimationFrame(() => waitLayout(run, n + 1)); run(); }';
+  const child = buildEditor({editorId:'L-12345678',baseSha:'abc',revision:0,design}).replace('</body>', '<script>' + waitLayout + ';window.addEventListener("load", () => waitLayout(' + check.toString() + '));</script></body>');
+  const host = '<!doctype html><html><head><meta charset="utf-8"><link rel="icon" href="data:,"></head><body><pre id="result">waiting</pre><script>addEventListener("message",e=>{if(e.source===document.querySelector("iframe").contentWindow&&e.data?.lineRichTest)document.getElementById("result").textContent=JSON.stringify(e.data);});</script><iframe sandbox="allow-scripts" src="/child.html" style="width:1400px;height:1000px"></iframe></body></html>';
+  const server = http.createServer((req,res)=>{res.setHeader('Content-Type','text/html; charset=utf-8');res.end(req.url==='/child.html'?child:host);});
+  t.after(()=>server.close()); await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
+  const {stdout} = await promisify(execFile)(process.env.CHROME_BIN, ['--headless=new','--no-first-run','--no-default-browser-check','--disable-gpu','--window-size=1400,1000','--user-data-dir='+path.join(temp,'profile'),'--dump-dom','--virtual-time-budget=4000','http://127.0.0.1:'+server.address().port], {timeout:50000,maxBuffer:8*1024*1024});
+  const raw = stdout.match(/<pre id="result">([\s\S]*?)<\/pre>/)?.[1];
+  assert.ok(raw && raw !== 'waiting', 'Sandbox did not report a result');
+  const result = JSON.parse(raw.replace(/&lt;/g,'<').replace(/&gt;/g,'>').replace(/&amp;/g,'&'));
+  assert.equal(result.ok, true, JSON.stringify(result));
+  assert.equal(result.results.length, 7, JSON.stringify(result));
+});

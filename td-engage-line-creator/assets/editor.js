@@ -21,7 +21,7 @@ function field(parent, label, value, change, options = {}) {
   if (options.type) input.type = options.type;
   for (const key of ['min', 'max', 'step']) if (options[key] !== undefined) input[key] = String(options[key]);
   input.value = value ?? ''; if (options.placeholder) input.placeholder = options.placeholder;
-  input.addEventListener(options.choices ? 'change' : 'input', () => { if (change(options.type === 'number' ? Number(input.value) : input.value) === false) return; mark(); if (options.redraw) render(); });
+  input.addEventListener(options.choices ? 'change' : 'input', () => { if (options.type === 'number' && (String(input.value).trim() === '' || !Number.isFinite(Number(input.value)))) return; if (change(options.type === 'number' ? Number(input.value) : input.value) === false) return; mark(); if (options.redraw) render(); });
   wrap.append(input); parent.append(wrap); return input;
 }
 function assetHelp(parent) {
@@ -43,7 +43,7 @@ function renderMenu() {
   } else {
     menu.append(el('p', '画像とタップ領域は別管理です。生成したメニューをLINE側に登録した後、コネクタでユーザーとの紐付けを更新します。', 'muted'));
     const rm = design.richMenu;
-    field(menu, '領域の構成', rm.layout, v => { rm.layout = v; }, { choices: [['grid', 'グリッド'], ['grid-tabs', 'グリッド＋タブ']], redraw: true });
+    field(menu, '領域の構成', rm.layout, v => setRichLayout(v), { choices: [['grid', 'グリッド'], ['grid-tabs', 'グリッド＋タブ']], redraw: true });
     field(menu, '横のマス数', rm.columns, v => resizeGrid('columns', v), { type: 'number', min: 1, max: 6, step: 1 });
     field(menu, '縦のマス数', rm.rows, v => resizeGrid('rows', v), { type: 'number', min: 1, max: 6, step: 1 });
     numberOnChange(menu, '画像の幅 (px)', rm.width, v => resizeCanvas('width', v));
@@ -58,6 +58,16 @@ function renderMenu() {
   }
   menu.append(el('p', 'テキストはLINEのtextV2、イメージマップはLINEのimagemapとして出力します。それ以外はFlex代替で、ネイティブ型と同じ動作にはなりません。', 'muted'), el('div', 'Treasure Work · LINE Creator v2', 'version'));
 }
+// The body height depends on the layout (tab strip or not), so explicit row heights are refit to it.
+function fitRowHeights() {
+  const rm = design.richMenu; if (!rm.rowHeights) return;
+  const total = rm.height - (rm.layout === 'grid-tabs' ? rm.tabHeight : 0);
+  // Keep every row at least RICH_MIN after the gap inset; otherwise fall back to an equal split.
+  const floor = RICH_MIN + (rm.gap || 0);
+  const next = Number.isInteger(total) && total >= floor * rm.rowHeights.length ? rescaleSizes(rm.rowHeights, total) : null;
+  if (next && next.every(h => h >= floor)) rm.rowHeights = next; else delete rm.rowHeights;
+}
+function setRichLayout(value) { design.richMenu.layout = value; fitRowHeights(); }
 function resizeGrid(key, value) {
   const rm = design.richMenu;
   const next = Math.max(1, Math.min(6, Number.isFinite(value) ? Math.floor(value) : 1));
@@ -423,9 +433,9 @@ function attachCanvasHandlers(canvas) {
       a.y = clamp(Math.round(d.orig.y + p.y - d.start.y), 0, H - d.orig.height);
     } else {
       const o = d.orig; let left = o.x, right = o.x + o.width, top = o.y, bottom = o.y + o.height;
-      if (d.handle.includes('w')) left = clamp(p.x, 0, right - 4);
+      if (d.handle.includes('w')) left = clamp(p.x, 0, Math.max(0, right - 4));
       if (d.handle.includes('e')) right = clamp(p.x, left + 4, IMAGEMAP_W);
-      if (d.handle.includes('n')) top = clamp(p.y, 0, bottom - 4);
+      if (d.handle.includes('n')) top = clamp(p.y, 0, Math.max(0, bottom - 4));
       if (d.handle.includes('s')) bottom = clamp(p.y, top + 4, H);
       Object.assign(a, { x: left, y: top, width: right - left, height: bottom - top });
     }
@@ -602,8 +612,10 @@ function resizeCanvas(key, value) {
   rm[key] = v;
   const stripH = rm.layout === 'grid-tabs' ? rm.tabHeight : 0;
   // Keep the proportions of explicit line positions when the canvas size changes.
-  if (key === 'width') { if (rm.colWidths && v >= RICH_MIN * rm.colWidths.length) rm.colWidths = rescaleSizes(rm.colWidths, v); if (rm.tabWidths && v >= RICH_MIN * rm.tabWidths.length) rm.tabWidths = rescaleSizes(rm.tabWidths, v); }
-  else if (rm.rowHeights && v - stripH >= RICH_MIN * rm.rowHeights.length) rm.rowHeights = rescaleSizes(rm.rowHeights, v - stripH);
+  if (key === 'width') {
+    if (rm.colWidths) { if (v >= RICH_MIN * rm.colWidths.length) rm.colWidths = rescaleSizes(rm.colWidths, v); else delete rm.colWidths; }
+    if (rm.tabWidths) { if (v >= RICH_MIN * rm.tabWidths.length) rm.tabWidths = rescaleSizes(rm.tabWidths, v); else delete rm.tabWidths; }
+  } else fitRowHeights();
 }
 function setStripHeight(value) {
   const rm = design.richMenu; ensureLayout();
@@ -708,6 +720,7 @@ function renderRichForm() {
   form.append(el('p', '白い線（縦・横）をクリックして選び、ドラッグで動かします。線の両側の領域は連動して大きさが変わり、全体の大きさは変わりません。矢印キーで1px（Shiftで10px）動かせます。', 'muted'));
   const sel = richSelected && richLinesOf(rm).find(l => l.key === richSelected);
   if (sel) {
+    ensureLayout();
     const info = lineInfo(sel.key);
     form.append(el('h3', sel.label));
     const wrap = el('label', undefined, 'field'); wrap.append(el('span', '位置（px・画像の左・上基準）'));
@@ -739,11 +752,14 @@ function attachRichCanvas(canvas) {
     richDrag = { key: richSelected, axis: node.classList.contains('v') ? 'x' : 'y', moved: false };
     try { canvas.setPointerCapture(e.pointerId); } catch { /* synthetic or unsupported pointer */ }
     e.preventDefault(); renderRichOverlay(); renderRichForm();
+    // The form re-render can move the centred dialog, so measure the grab point after it.
+    const p = pxOf(e, canvas, rm.width, rm.height);
+    richDrag.offset = lineInfo(richDrag.key).pos - (richDrag.axis === 'x' ? p.x : p.y);
   });
   canvas.addEventListener('pointermove', e => {
     if (!richDrag) return;
     const rm = design.richMenu, p = pxOf(e, canvas, rm.width, rm.height);
-    setLinePos(richDrag.key, richDrag.axis === 'x' ? p.x : p.y);
+    setLinePos(richDrag.key, (richDrag.axis === 'x' ? p.x : p.y) + richDrag.offset);
     richDrag.moved = true; markSoft(); renderRichOverlay();
     if (richRefs.posInput) richRefs.posInput.value = String(lineInfo(richDrag.key).pos);
   });
@@ -762,7 +778,7 @@ function attachRichCanvas(canvas) {
     if ((vertical && !dir[0]) || (!vertical && !dir[1])) return;
     e.preventDefault();
     const key = node.dataset.line, step = (dir[0] || dir[1]) * (e.shiftKey ? 10 : 1);
-    richSelected = key; richFocusKey = key;
+    richSelected = key; richFocusKey = key; ensureLayout();
     setLinePos(key, lineInfo(key).pos + step);
     mark(); renderRichOverlay(); renderRichForm();
   });
