@@ -1,0 +1,4 @@
+# Python 3.10+ recommended. Install only into a project virtual environment.
+python-pptx>=1.0.2,<2
+Pillow>=11,<13
+lxml>=5.3,<7
