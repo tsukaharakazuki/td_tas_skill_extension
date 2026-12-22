@@ -1080,3 +1080,45 @@ test('CLI argument failures are JSON-serializable and offline check does not inv
   const data=JSON.parse(check.stdout);assert.equal(data.tdxRequired,false);assert.equal(data.offline,true);assert.ok(data.files.length>=6);
   code(()=>run(['new','--base','x','--base','y']),'USAGE');
 });
+
+test('ordinary copy is not mistaken for a draft placeholder', () => {
+  const errs = body => compileModel(campaignDesign([nativeText(body)])).errors.join('\n');
+  for (const body of ['Thank you for your order.', 'Todoroki店オープン', 'TODOKEルール', 'Your-style 特集']) assert.equal(errs(body), '', body);
+  for (const body of ['TODO 本文', 'TODO_URL', 'YOUR_NAME', 'YOUR NAME', '__REQUIRED__']) assert.ok(errs(body), body);
+  const link = campaignDesign([nativeText('ご案内')]); link.messages.push(validMessage('buttons').messages[0]); link.messages[1].cards[0].linkUrl = 'https://shop.test.jp/your-account';
+  assert.deepEqual(compileModel(link).errors, []);
+});
+
+test('textV2 and altText limits count UTF-16 code units like LINE', () => {
+  const errs = body => compileModel(campaignDesign([nativeText(body)])).errors.join('\n');
+  assert.equal(errs('🎉'.repeat(2500)), ''); assert.match(errs('🎉'.repeat(2501)), /5000/);
+  const map = nativeMap(); map.altText = '🎉'.repeat(751);
+  assert.match(compileModel(campaignDesign([map])).errors.join('\n'), /altText.*1500/);
+});
+
+test('tap links are limited to 1000 characters while image URLs keep 2000', () => {
+  const long = 'https://shop.test.jp/' + 'a'.repeat(1000);
+  const map = nativeMap(); map.imagemap.areas[0].linkUri = long;
+  assert.match(compileModel(campaignDesign([map])).errors.join('\n'), /areas\[0\]\.linkUri: exceeds 1000/);
+  for (const preset of ['carousel', 'outfit_carousel', 'image_carousel']) {
+    const d = validMessage(preset); d.messages[0].cards.forEach(c => { c.body = c.body || '紹介文'; }); d.messages[0].cards[0].linkUrl = long;
+    assert.match(compileModel(d).errors.join('\n'), /cards\[0\]\.linkUrl: exceeds 1000/, preset);
+  }
+  const ok = imageCarouselDesign([imageCard({ imageUrl: 'https://cdn.test.jp/' + 'a'.repeat(1500) + '.png' })]);
+  assert.ok(!compileModel(ok).errors.some(e => /imageUrl/.test(e)));
+});
+
+test('aspectRatio follows the LINE limit of height at most three times width', () => {
+  const errs = aspectRatio => compileModel(imageCarouselDesign([imageCard({ aspectRatio })])).errors.join('\n');
+  for (const v of ['1:3', '3:4', '20:13', '10:1', '1.91:1', '1.2:3.6']) assert.ok(!/aspectRatio/.test(errs(v)), v);
+  for (const v of ['1:4', '1:5', '0.5:0.1', '100:1', '1:0', '100001:100000']) assert.match(errs(v), /aspectRatio/, v);
+  const video = ratio => { const d = validMessage('flex'); d.messages[0].flexOverride = { type: 'bubble', size: 'mega', hero: { type: 'video', url: 'https://cdn.test.jp/video.mp4', previewUrl: URL, aspectRatio: ratio, altContent: { type: 'image', url: URL, size: 'full' } } }; return compileModel(d).errors.join('\n'); };
+  assert.doesNotMatch(video('16:9'), /aspectRatio/); assert.doesNotMatch(video('100:1'), /aspectRatio/);
+  assert.match(video('9:28'), /aspectRatio/);
+});
+
+test('single braces in textV2 warn that LINE reads them as substitution keys', () => {
+  const warns = body => compileModel(campaignDesign([nativeText(body)])).warnings.join('\n');
+  assert.match(warns('【{限定}】セール'), /substitution/);
+  assert.doesNotMatch(warns('{{ profile.first_name }}様 {% if profile.vip %}VIP{% endif %}'), /substitution/);
+});

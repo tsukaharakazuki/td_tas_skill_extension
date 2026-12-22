@@ -32,9 +32,12 @@ export function newDesign(kind = 'message', name = 'LINE下書き') {
 const object = v => v !== null && typeof v === 'object' && !Array.isArray(v);
 const bytes = v => unescape(encodeURIComponent(JSON.stringify(v))).length;
 const chars = v => Array.from(v).length;
+const utf16 = v => v.length; // LINE counts message text and altText in UTF-16 code units (an emoji counts as 2).
 const visiblePlaceholder = v => typeof v === 'string' && /^(?:タイトル|本文を入力してください|未設定)$/.test(v.trim());
-const placeholder = v => !v || visiblePlaceholder(v) || /(?:example\.(?:com|org|net)|\.invalid(?:\/|$)|__REQUIRED|YOUR[_ -]|TODO)|^\.{2,}$/i.test(v);
+const placeholder = v => !v || visiblePlaceholder(v) || /example\.(?:com|org|net)|\.invalid(?:\/|$)|^\.{2,}$/i.test(v) || /__REQUIRED|\bYOUR[_ -]|\bTODO(?![A-Za-z])/.test(v);
 const colorOK = v => /^#[0-9a-f]{6}(?:[0-9a-f]{2})?$/i.test(v);
+// LINE image/video aspectRatio: "{width}:{height}", each 1..100000, height at most three times width. maxWide keeps a stricter wide limit.
+export const aspectRatioOK = (v, maxWide = Infinity) => { const m = typeof v === 'string' && /^(\d+(?:\.\d+)?):(\d+(?:\.\d+)?)$/.exec(v); if (!m) return false; const w = Number(m[1]), h = Number(m[2]); return w >= 1 && h >= 1 && w <= 100000 && h <= 100000 && h <= 3 * w + 1e-9 && w <= maxWide * h + 1e-9; };
 
 /* Rich menu geometry. Absent colWidths/rowHeights/tabWidths mean an equal split; gap insets internal boundaries only. */
 export const RICH_MIN = 40, RICH_GAP_MAX = 60;
@@ -138,16 +141,17 @@ export function compile(design) {
     else if (Array.isArray(value)) value.forEach((v, i) => scanStrings(v, path + '[' + i + ']', depth + 1));
     else if (object(value)) Object.keys(value).forEach(k => scanStrings(value[k], path + '.' + k, depth + 1));
   };
-  const text = (v, path, max, required = false) => {
+  const text = (v, path, max, required = false, count = chars) => {
     if (v === undefined || v === null) v = '';
     if (typeof v !== 'string') { error(path, 'must be a string'); return ''; }
     if (required && !v.trim()) error(path, 'is required');
-    if (chars(v) > max) error(path, 'exceeds ' + max + ' characters');
+    if (count(v) > max) error(path, 'exceeds ' + max + (count === utf16 ? ' characters (UTF-16; an emoji counts as 2)' : ' characters'));
     if (/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/.test(v)) error(path, 'contains control characters');
     return v;
   };
-  const url = (v, path, image = false) => {
-    v = text(v, path, image ? 2000 : 1000, true);
+  // image: HTTPS only. max: image URLs allow 2000 characters, tap/link URLs 1000.
+  const url = (v, path, image = false, max = image ? 2000 : 1000) => {
+    v = text(v, path, max, true);
     if (placeholder(v)) error(path, 'replace the draft placeholder with a real URL');
     const hasLiquid = liquid(v, path);
     if (allowLiquid && hasLiquid) warn(path, 'URL after Liquid expansion is unverified; ensure the resolved URL satisfies LINE requirements');
@@ -181,8 +185,7 @@ export function compile(design) {
   };
   const aspectOf = (card, cp) => {
     const aspectRatio = card.aspectRatio || '20:13', aspectMode = card.aspectMode || 'cover';
-    const ratio = typeof aspectRatio === 'string' && /^(?:\d+(?:\.\d+)?):(?:\d+(?:\.\d+)?)$/.test(aspectRatio) ? aspectRatio.split(':').map(Number) : [];
-    if (ratio.length !== 2 || ratio[0] <= 0 || ratio[1] <= 0 || ratio[0] / ratio[1] < 0.1 || ratio[0] / ratio[1] > 10) error(cp + '.aspectRatio', 'requires width:height with ratio 1:10..10:1');
+    if (!aspectRatioOK(aspectRatio, 10)) error(cp + '.aspectRatio', 'requires width:height from 1:3 to 10:1 (height at most 3 times width, each value at least 1)');
     if (!['cover', 'fit'].includes(aspectMode)) error(cp + '.aspectMode', 'must be cover or fit');
     return { aspectRatio, aspectMode };
   };
@@ -191,7 +194,7 @@ export function compile(design) {
   const imageCarouselBubble = (card, cp) => {
     const { aspectRatio, aspectMode } = aspectOf(card, cp);
     const imageUrl = url(card.imageUrl, cp + '.imageUrl', true);
-    const linkUrl = url(card.linkUrl, cp + '.linkUrl', true);
+    const linkUrl = url(card.linkUrl, cp + '.linkUrl', true, 1000);
     return { type: 'bubble', size: 'mega', hero: { type: 'image', url: imageUrl, size: 'full', aspectRatio, aspectMode, action: { type: 'uri', uri: linkUrl } } };
   };
   // Carousel-card helpers: gravity, layout, and colors follow the generic Flex card rules.
@@ -224,7 +227,7 @@ export function compile(design) {
     if (body && visiblePlaceholder(body)) error(cp + '.body', 'replace the visible draft placeholder');
     const buttonLabel = text(card.buttonLabel, cp + '.buttonLabel', 40, true);
     if (buttonLabel && placeholder(buttonLabel)) error(cp + '.buttonLabel', 'replace the draft placeholder');
-    const linkUrl = url(card.linkUrl, cp + '.linkUrl', true);
+    const linkUrl = url(card.linkUrl, cp + '.linkUrl', true, 1000);
     const { box, line } = cardBox(card, cp);
     line(brand, { small: true }); line(title, { bold: true }); line(body);
     if (!box.contents.length) box.contents.push({ type: 'text', text: '未設定' });
@@ -235,7 +238,7 @@ export function compile(design) {
     noCardActions(card, cp);
     const { aspectRatio, aspectMode } = aspectOf(card, cp);
     const imageUrl = url(card.imageUrl, cp + '.imageUrl', true);
-    const linkUrl = url(card.linkUrl, cp + '.linkUrl', true);
+    const linkUrl = url(card.linkUrl, cp + '.linkUrl', true, 1000);
     const body = text(card.body, cp + '.body', 2000, true);
     if (body && visiblePlaceholder(body)) error(cp + '.body', 'replace the visible draft placeholder');
     const { box, line } = cardBox(card, cp);
@@ -268,13 +271,14 @@ export function compile(design) {
       if (route !== 'flex' && (!Array.isArray(msg.cards) || msg.cards.length !== 1 || !object(msg.cards[0]))) error(p + '.cards', 'native presets require exactly one card object');
       if (route !== 'flex' && msg.flexOverride != null) error(p + '.flexOverride', 'native presets do not use Flex overrides; select the flex preset instead');
       if (route === 'native-textv2') {
-        const body = text(Array.isArray(msg.cards) && object(msg.cards[0]) ? msg.cards[0].body : '', p + '.cards[0].body', 5000, true);
+        const body = text(Array.isArray(msg.cards) && object(msg.cards[0]) ? msg.cards[0].body : '', p + '.cards[0].body', 5000, true, utf16);
         if (placeholder(body)) error(p + '.cards[0].body', 'replace the visible draft placeholder');
         if (liquid(body, p + '.cards[0].body')) warn(p, 'textV2 length after Liquid expansion is unverified; resolved text must not exceed 5000 characters');
+        if (/[{}]/.test(body.replace(/\{\{[\s\S]*?\}\}|\{%[\s\S]*?%\}/g, ''))) warn(p + '.cards[0].body', 'LINE textV2 reads {...} as a substitution key; Engage handling of literal braces is unverified. Use full-width ｛ ｝ or confirm with a test send ({{ }} is reserved for Liquid here)');
         messages.push({ type: 'textV2', text: body });
         continue;
       }
-      const altText = text(msg.altText || design.altText, p + '.altText', 1500, true);
+      const altText = text(msg.altText || design.altText, p + '.altText', 1500, true, utf16);
       if (placeholder(altText)) error(p + '.altText', 'replace the visible draft placeholder');
       liquid(altText, p + '.altText');
       if (route === 'native-imagemap') {
@@ -291,7 +295,7 @@ export function compile(design) {
           const bounds = object(entry.area) ? entry.area : entry;
           const area = { x: bounds.x, y: bounds.y, width: bounds.width, height: bounds.height };
           if (!Object.values(area).every(Number.isInteger) || area.x < 0 || area.y < 0 || area.width < 1 || area.height < 1 || area.x + area.width > 1040 || area.y + area.height > map.baseHeight) error(ap + '.area', 'integer bounds must be positive-sized and remain inside 1040 x baseHeight');
-          const action = { type: 'uri', link_uri: url(entry.linkUri, ap + '.linkUri', true) };
+          const action = { type: 'uri', link_uri: url(entry.linkUri, ap + '.linkUri', true, 1000) };
           if (entry.label !== undefined && entry.label !== '') {
             action.label = text(entry.label, ap + '.label', 40);
             if (placeholder(action.label)) error(ap + '.label', 'replace the draft placeholder');
@@ -513,8 +517,7 @@ function validateFlex(root, path, error, text, url) {
       if (!context.directVideoHero) error(p, 'native video is only allowed directly in a root bubble.hero, never in a carousel or nested box');
       if (!['kilo', 'mega', 'giga'].includes(context.bubbleSize)) error(p, 'native video requires bubble size kilo, mega, or giga');
       url(node.url, p + '.url', true); url(node.previewUrl, p + '.previewUrl', true);
-      const ratio = typeof node.aspectRatio === 'string' && /^(?:\d+(?:\.\d+)?):(?:\d+(?:\.\d+)?)$/.test(node.aspectRatio) ? node.aspectRatio.split(':').map(Number) : [];
-      if (ratio.length !== 2 || !ratio.every(v => Number.isFinite(v) && v > 0)) error(p + '.aspectRatio', 'native video requires a positive width:height aspectRatio');
+      if (!aspectRatioOK(node.aspectRatio)) error(p + '.aspectRatio', 'native video requires width:height with each value 1..100000 and height at most 3 times width');
       if (!object(node.altContent) || !['box', 'image'].includes(node.altContent.type)) error(p + '.altContent', 'native video requires an alternative box or image');
       else visit(node.altContent, p + '.altContent', depth + 1);
     } else if (type === 'button') { if (!object(node.action)) error(p, 'button requires an action'); }
