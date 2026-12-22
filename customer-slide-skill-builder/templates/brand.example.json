@@ -1,0 +1,27 @@
+{
+  "slug": "sample-company",
+  "company": "Sample Company",
+  "aspect_ratio": "16:9",
+  "colors": {
+    "primary": "#145A72",
+    "accent": "#BA5A16",
+    "background": "#FFFFFF",
+    "surface": "#F3F6F7",
+    "text": "#202B33",
+    "muted": "#52636E"
+  },
+  "fonts": {"title": "Noto Sans JP", "body": "Noto Sans JP"},
+  "layout": {"margin": 0.6, "title_pt": 30, "body_pt": 18, "logo_width": 1.35},
+  "usage": {
+    "purpose": "営業提案資料と社内説明資料を作成する",
+    "audience": "企業の意思決定者と実務担当者",
+    "language": "ja",
+    "tone": "端的で具体的。根拠と提案を区別する",
+    "required_sections": [],
+    "writing_rules": ["読者が次に判断すべきことを明示する"]
+  },
+  "logo_file": null,
+  "logo_reuse_approved": false,
+  "footer": "Sample Company | Template preview",
+  "closing_title": "ありがとうございました"
+}
