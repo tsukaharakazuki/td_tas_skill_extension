@@ -1,0 +1,13 @@
+SELECT
+  customer.id,
+  campaign.id,
+  campaign.advertising_channel_type,
+  segments.date,
+  metrics.impressions,
+  metrics.clicks,
+  metrics.cost_micros,
+  metrics.conversions,
+  metrics.conversions_value
+FROM campaign
+WHERE segments.date BETWEEN '{{start_date}}' AND '{{end_date}}'
+  AND campaign.advertising_channel_type IN ('SHOPPING', 'PERFORMANCE_MAX')

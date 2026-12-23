@@ -17,6 +17,7 @@ Treasure Data / Treasure AI Studio 向けの Claude スキル・プラグイン�
 | [td-id-unification-setup](./td-id-unification-setup) | 非エンジニアと対話し、information_schemaとマスク済みSQLサンプルから入力/照合キーを提案。公式ID Unification WF・日本語Excel設定台帳・オフラインHTML列リネージュを生成するSkill（実行承認制、ローカル検証済・TD実機未実行） |
 | [td-skills-compact](./td-skills-compact) | Claude Desktopにドラッグ&ドロップで追加できるTD向けSkill 23個(SQL / tdx / Workflow) |
 | [td-ad-purchase-analytics](./td-ad-purchase-analytics) | 広告からの新規Cookie獲得・会員化・長期購買を追跡し、TD WorkflowとブランドHTMLダッシュボードを構築するSkill |
+| [td-programmatic-ads-pdca](./td-programmatic-ads-pdca) | 商品フィードの0〜1スコア/配信用0/1、AI属性/Google会話属性に加え、Google Ads等のAPI取込WFと実適用期間別のWeb・媒体実績による承認制PDCAを構築するSkill（ローカル/mock検証済・TD/媒体実機未実行） |
 | [cart-browser-abandonment-workflow](./cart-browser-abandonment-workflow) | カート放棄のみ／ブラウザ放棄のみ／両方をヒアリングで選び、共通設定・購入除外・頻度キャップを備えたメール配信Workflowを構築するSkill |
 | [td-sql-workflow-reference](./td-sql-workflow-reference) | TD SQL作成・Trino/Hive移行・メモリエラー・Digdagデバッグを統合し、意味互換QAとオフライン補助チェックを備えるSkill |
 | [td2td-region-migration-builder](./td2td-region-migration-builder) | US (us01) → Tokyo (jp01) のテーブル移行を支援するSkill。移行候補とLast Importの確認、Hiveによる全件転送、25表単位の独立バッチ生成（1,000タスク上限対策）、移行完了ログと安全な復旧手順を含む（転送は承認制・既定で無効） |

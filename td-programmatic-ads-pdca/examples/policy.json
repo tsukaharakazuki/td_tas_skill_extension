@@ -1,0 +1,14 @@
+{
+  "policy_version": "example-v1",
+  "objectives": [
+    {
+      "name": "growth",
+      "threshold": 0.65,
+      "max_priority_share": 0.2,
+      "components": [
+        {"field": "sales_velocity_norm", "weight": 0.6},
+        {"field": "freshness_norm", "weight": 0.4}
+      ]
+    }
+  ]
+}

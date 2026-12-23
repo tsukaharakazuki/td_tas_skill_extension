@@ -1,0 +1,13 @@
+# Example only. Replace identifiers and obtain approval before TD writes.
+# No schedule or external export is included.
+allow_td_writes: false
+feature_database: YOUR_FEATURE_DATABASE
+feature_table: YOUR_FEATURE_TABLE
+output_database: YOUR_OUTPUT_DATABASE
+candidate_table: pdca_scores_candidate
+as_of_epoch: 0
+policy_version: example-v1
+sales_weight: 0.6
+freshness_weight: 0.4
+priority_threshold: 0.65
+max_priority_share: 0.2
