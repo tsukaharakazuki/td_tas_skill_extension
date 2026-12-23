@@ -1,0 +1,60 @@
+timezone: Asia/Tokyo
+
+_export:
+  !include : config/params.yml
+
+# This is a scoring-only EXAMPLE. Source-specific marts and AI stages are generated
+# after the interview; they are not silently connected by this workflow.
++require_approval:
+  if>: ${allow_td_writes !== true}
+  _do:
+    fail>: "TD writes are disabled. Review target tables and obtain explicit approval."
+
++require_configuration:
+  if>: ${typeof as_of_epoch != 'number' || !isFinite(as_of_epoch) || as_of_epoch <= 0 || as_of_epoch > 9007199254740991 || as_of_epoch % 1 != 0 || feature_database == 'YOUR_FEATURE_DATABASE' || feature_table == 'YOUR_FEATURE_TABLE' || output_database == 'YOUR_OUTPUT_DATABASE'}
+  _do:
+    fail>: "Set concrete identifiers and one frozen as_of_epoch before running."
+
++require_safe_identifiers:
+  if>: ${!/^[A-Za-z_][A-Za-z0-9_]*$/.test(feature_database) || !/^[A-Za-z_][A-Za-z0-9_]*$/.test(feature_table) || !/^[A-Za-z_][A-Za-z0-9_]*$/.test(output_database) || !/^[A-Za-z_][A-Za-z0-9_]*$/.test(candidate_table) || !/^[A-Za-z0-9_.-]+$/.test(policy_version)}
+  _do:
+    fail>: "Use safe unquoted identifiers and a simple policy version."
+
++require_valid_policy:
+  if>: ${typeof sales_weight != 'number' || typeof freshness_weight != 'number' || typeof priority_threshold != 'number' || typeof max_priority_share != 'number' || !isFinite(sales_weight) || !isFinite(freshness_weight) || !isFinite(sales_weight + freshness_weight) || !isFinite(priority_threshold) || !isFinite(max_priority_share) || sales_weight < 0 || freshness_weight < 0 || sales_weight + freshness_weight <= 0 || priority_threshold < 0 || priority_threshold > 1 || max_priority_share < 0 || max_priority_share > 1 || String(max_priority_share).indexOf('e') >= 0 || String(max_priority_share).length > 19}
+  _do:
+    fail>: "Invalid finite weights, threshold or fixed-decimal capacity share."
+
++effective_policy:
+  echo>: "Scoring-only candidate build. policy=${policy_version}, as_of=${as_of_epoch}, sales_weight=${sales_weight}, freshness_weight=${freshness_weight}, threshold=${priority_threshold}, max_share=${max_priority_share}"
+
++input_checks:
+  td>: queries/validate_features.sql
+  database: ${feature_database}
+  engine: presto
+  store_last_results: true
+
++assert_input:
+  if>: ${td.last_results.violation_count > 0}
+  _do:
+    fail>: "Feature quality gate failed. No candidate was written."
+
++score_candidate:
+  td>: queries/score_growth.sql
+  database: ${output_database}
+  engine: presto
+  create_table: ${candidate_table}
+
++output_checks:
+  td>: queries/validate_scores.sql
+  database: ${output_database}
+  engine: presto
+  store_last_results: true
+
++assert_output:
+  if>: ${td.last_results.violation_count > 0}
+  _do:
+    fail>: "Candidate failed quality checks. Do not promote or export it."
+
++complete:
+  echo>: "Candidate checked. No production promotion, AI calls or external export was performed."

@@ -1,0 +1,34 @@
+# Replace and approve account, dates, endpoint, tables and selected reports.
+# api_read_enabled permits quota-consuming Google Ads read requests.
+# write_enabled separately permits TD RAW staging append. No ads mutations exist.
+ads:
+  api_read_enabled: false
+  write_enabled: false
+  api_version: v26
+  query_version: example-v1
+  customer_id: YOUR_ADS_CUSTOMER_ID
+  login_customer_id: ''
+  run_id: auto
+  start_date: '2026-12-01'
+  end_date: '2026-12-07'
+  raw_database: YOUR_RAW_DATABASE
+  raw_table: google_ads_pdca_raw
+  td_endpoint: YOUR_CURRENT_TD_API_ENDPOINT
+  max_pages: 100
+  max_records: 100000
+  reports:
+    account:
+      enabled: false
+      query_file: queries/account.gaql
+    campaign_daily:
+      enabled: false
+      query_file: queries/campaign_daily.gaql
+    product_daily:
+      enabled: false
+      query_file: queries/product_daily.gaql
+    shopping_terms_daily:
+      enabled: false
+      query_file: queries/shopping_terms_daily.gaql
+    pmax_terms_daily:
+      enabled: false
+      query_file: queries/pmax_terms_daily.gaql

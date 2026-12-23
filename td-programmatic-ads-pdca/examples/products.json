@@ -1,0 +1,8 @@
+[
+  {"product_key":"SKU-001","eligible":true,"sales_velocity_norm":0.9,"freshness_norm":1.0},
+  {"product_key":"SKU-002","eligible":true,"sales_velocity_norm":0.9,"freshness_norm":1.0},
+  {"product_key":"SKU-003","eligible":true,"sales_velocity_norm":0.7,"freshness_norm":0.8},
+  {"product_key":"SKU-004","eligible":true,"sales_velocity_norm":0.1,"freshness_norm":0.2},
+  {"product_key":"SKU-005","eligible":true,"sales_velocity_norm":null,"freshness_norm":1.0},
+  {"product_key":"SKU-006","eligible":false,"sales_velocity_norm":1.0,"freshness_norm":1.0}
+]

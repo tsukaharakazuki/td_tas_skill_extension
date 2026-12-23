@@ -1,0 +1,25 @@
+timezone: Asia/Tokyo
+
+_export:
+  !include : config/params.yml
+
+# No schedule, media mutation, external activation or production-table swap.
++require_read_approval:
+  if>: ${ads.api_read_enabled !== true}
+  _do:
+    fail>: "Google Ads read requests are disabled. Review account, reports, window and quota first."
+
++collect_complete_raw_batch:
+  py>: pyscript.google_ads.run
+  docker:
+    image: "treasuredata/customscript-python:3.12.11-td4"
+  config: ${ads}
+  _env:
+    GADS_CLIENT_ID: ${secret:gads_client_id}
+    GADS_CLIENT_SECRET: ${secret:gads_client_secret}
+    GADS_REFRESH_TOKEN: ${secret:gads_refresh_token}
+    GADS_DEVELOPER_TOKEN: ${secret:gads_developer_token}
+    TD_API_KEY: ${secret:td.apikey}
+
++next_step:
+  echo>: "If writes were approved, RAW candidate batch was appended. Validate manifest counts, normalize by report grain and publish complete date snapshots separately. No score or feed was automatically changed."
